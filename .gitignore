@@ -1,0 +1,42 @@
+# Dependencies and build outputs
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+.eslintcache
+
+# Browser test output
+playwright-report/
+test-results/
+blob-report/
+
+# Runtime data: databases, raw traces, temporary files and logs (AGENTS.md §5).
+# The default demo database, test/benchmark databases and raw traces live under var/.
+var/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.log
+npm-debug.log*
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
+*.swp

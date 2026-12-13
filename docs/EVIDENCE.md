@@ -1,0 +1,29 @@
+# Evidence index
+
+This is the single index of verification evidence (AGENTS.md §5; TASKS.md §1 and §11). The lead, or the designated tracker editor, maintains it, and M5-T07 audits it for completeness.
+
+**Conventions**
+
+- Each task or claim gets one entry: the commands run, the environment, the actual exit status and result, the artifact path, the commit and the reviewer or decision.
+- Longer sanitized reports go in [`docs/evidence/`](evidence/) and are linked from here.
+- Raw traces, temporary databases and logs stay in the ignored `var/` directory.
+- Agents report **Ready for verification**. Only the human owner/lead approves **Verified**, after integrated evidence and any required review. Status is tracked in the TASKS.md index, not here.
+- A check is recorded as passed only if it was actually executed and its output inspected. Unrun checks are listed as unrun.
+- An entry's commit is the commit that contains the work. Where a commit cannot name its own SHA, the tracker editor adds it in a later commit.
+
+## Environments
+
+| ID | Machine | OS / architecture | Runtime | Notes |
+|---|---|---|---|---|
+| E1 | Owner's laptop, Apple M1 Pro | macOS 14.4.1 (23E224), arm64 | Node 26.15.0 official `darwin-arm64` build (SHA-256 verified against nodejs.org `SHASUMS256.txt`), npm 11.21.3 | Installed user-locally and put on `PATH` per command. The machine's default `node` is 17.2.0 x86_64 under Rosetta and is **not** used. git 2.34.1. No Docker. GitHub CLI not installed. |
+| E2 | GitHub Actions `ubuntu` runner | Linux x64 | Pinned by `.nvmrc` | **Pending** private hosting (owner action). No Linux x64 result exists yet. |
+
+## M0 — Foundation
+
+| Task / claim | Commands and method | Environment | Actual result | Artifact | Commit | Reviewer / decision |
+|---|---|---|---|---|---|---|
+| M0-T01 canonical documents unchanged | `shasum -a 256` source vs repository copy, all seven documents | E1 | Identical (7/7) | [m0-t01-repository-setup.md §1](evidence/m0-t01-repository-setup.md) | pending SHA | Owner approval pending |
+| M0-T01 README first line exact (R3.4) | `head -n1 README.md \| xxd` | E1 | `reqs not read` + LF, no BOM or trailing whitespace | [§2](evidence/m0-t01-repository-setup.md) | pending SHA | Owner approval pending |
+| M0-T01 ignore rules | `git check-ignore` on 21 representative paths | E1 | 21/21 as expected | [§3](evidence/m0-t01-repository-setup.md) | pending SHA | Owner approval pending |
+| M0-T01 instruction loading (Claude Code) | Headless CLI check; no-tool subagent diagnostic | E1 | CLI not logged in (not run). Subagent: `NOT LOADED`. **Unresolved**; mitigated by explicit "read AGENTS.md" instruction in every delegated prompt. | [§4](evidence/m0-t01-repository-setup.md) | pending SHA | Owner approval pending |
+| M0-T01 private hosting and push | — | — | **Pending owner action**: no remote exists. | [§5](evidence/m0-t01-repository-setup.md) | — | Owner |
