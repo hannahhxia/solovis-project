@@ -1,0 +1,149 @@
+/**
+ * Uniform error envelope `{error: {code, message, details}}` (D14, D16 O16–O18).
+ *
+ * `details` is an object, empty when there is nothing to add. Mutation errors
+ * also carry `details.outcome`:
+ * - `not_committed`: rejected before mutation, or rollback confirmed; no policy
+ *   or history change.
+ * - `unknown`: commit or rollback could not be established; reconcile by reading
+ *   the entry and its history, never by blind retry.
+ */
+import { Type, type Static } from 'typebox';
+import { PolicyEntry } from './policy.js';
+import { strictObject } from './primitives.js';
+
+/** D14 application error codes. */
+export const APPLICATION_ERROR_CODES = [
+  'validation_failed',
+  'account_not_found',
+  'capability_not_found',
+  'plan_not_found',
+  'already_exists',
+  'revision_conflict',
+  'storage_unavailable',
+  'internal_error',
+] as const;
+
+/**
+ * Codes for standard HTTP protocol errors that D14 says use "the corresponding
+ * status with a consistent safe envelope where the framework permits".
+ * Malformed JSON is `validation_failed`, not a protocol error.
+ */
+export const PROTOCOL_ERROR_CODES = [
+  'route_not_found',
+  'forbidden',
+  'request_timeout',
+  'payload_too_large',
+  'unsupported_media_type',
+] as const;
+
+export type ApplicationErrorCode = (typeof APPLICATION_ERROR_CODES)[number];
+export type ProtocolErrorCode = (typeof PROTOCOL_ERROR_CODES)[number];
+export type ErrorCode = ApplicationErrorCode | ProtocolErrorCode;
+
+/** HTTP status for every error code. */
+export const ERROR_STATUS = {
+  validation_failed: 400,
+  account_not_found: 404,
+  capability_not_found: 404,
+  plan_not_found: 404,
+  already_exists: 409,
+  revision_conflict: 409,
+  storage_unavailable: 503,
+  internal_error: 500,
+  route_not_found: 404,
+  forbidden: 403,
+  request_timeout: 408,
+  payload_too_large: 413,
+  unsupported_media_type: 415,
+} as const satisfies Record<ErrorCode, number>;
+
+export const MUTATION_OUTCOMES = ['not_committed', 'unknown'] as const;
+export const MutationOutcome = Type.Union([Type.Literal('not_committed'), Type.Literal('unknown')]);
+export type MutationOutcome = Static<typeof MutationOutcome>;
+
+const NotCommitted = Type.Literal('not_committed');
+
+/**
+ * One validation problem. `path` is a JSON Pointer (RFC 6901) into the request
+ * viewed as `{params, query, headers, body}`, for example `/body/value`,
+ * `/query/limit` or `/headers/x-acting-as`; `/body` covers malformed JSON.
+ * Messages are safe and never echo submitted reasons.
+ */
+export const ValidationIssue = strictObject({
+  path: Type.String(),
+  message: Type.String({ minLength: 1 }),
+});
+export type ValidationIssue = Static<typeof ValidationIssue>;
+
+const message = Type.String({ minLength: 1 });
+
+export const ValidationFailedError = strictObject({
+  code: Type.Literal('validation_failed'),
+  message,
+  details: strictObject({
+    issues: Type.Array(ValidationIssue, { minItems: 1 }),
+    outcome: Type.Optional(NotCommitted),
+  }),
+});
+
+export const NotFoundError = strictObject({
+  code: Type.Union([
+    Type.Literal('account_not_found'),
+    Type.Literal('capability_not_found'),
+    Type.Literal('plan_not_found'),
+  ]),
+  message,
+  details: strictObject({ outcome: Type.Optional(NotCommitted) }),
+});
+
+/** Conditional create found an entry: `currentEntry` is that entry. */
+export const AlreadyExistsError = strictObject({
+  code: Type.Literal('already_exists'),
+  message,
+  details: strictObject({ currentEntry: PolicyEntry, outcome: NotCommitted }),
+});
+
+/** Expected entry missing or stale: `currentEntry` is the authoritative entry, or `null` when absent. */
+export const RevisionConflictError = strictObject({
+  code: Type.Literal('revision_conflict'),
+  message,
+  details: strictObject({
+    currentEntry: Type.Union([PolicyEntry, Type.Null()]),
+    outcome: NotCommitted,
+  }),
+});
+
+/** Storage or internal failure. On mutations `outcome` says whether rollback was confirmed. */
+export const ServiceError = strictObject({
+  code: Type.Union([Type.Literal('storage_unavailable'), Type.Literal('internal_error')]),
+  message,
+  details: strictObject({ outcome: Type.Optional(MutationOutcome) }),
+});
+
+/** Known protocol rejection before any handler ran. */
+export const ProtocolError = strictObject({
+  code: Type.Union([
+    Type.Literal('route_not_found'),
+    Type.Literal('forbidden'),
+    Type.Literal('request_timeout'),
+    Type.Literal('payload_too_large'),
+    Type.Literal('unsupported_media_type'),
+  ]),
+  message,
+  details: strictObject({ outcome: Type.Optional(NotCommitted) }),
+});
+
+export const ErrorBody = Type.Union([
+  ValidationFailedError,
+  NotFoundError,
+  AlreadyExistsError,
+  RevisionConflictError,
+  ServiceError,
+  ProtocolError,
+]);
+export type ErrorBody = Static<typeof ErrorBody>;
+
+/** D14 error response body. */
+export const ErrorResponse = strictObject({ error: ErrorBody });
+export type ErrorResponse = Static<typeof ErrorResponse>;
