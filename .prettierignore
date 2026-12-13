@@ -1,0 +1,9 @@
+# Markdown is authored by hand: canonical documents must stay byte-identical to
+# their reconciled sources, and evidence tables are not reflowed.
+**/*.md
+package-lock.json
+**/dist/
+coverage/
+var/
+playwright-report/
+test-results/

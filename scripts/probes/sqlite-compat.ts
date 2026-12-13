@@ -79,12 +79,16 @@ try {
 
   // --- Engine version and build -----------------------------------------
   const version = (a.prepare('SELECT sqlite_version() AS v').get() as { v: string }).v;
-  check(`embedded SQLite >= ${MIN_SAFE_SQLITE} (WAL-reset fix >= 3.51.3)`, versionAtLeast(version, MIN_SAFE_SQLITE), version);
+  check(
+    `embedded SQLite >= ${MIN_SAFE_SQLITE} (WAL-reset fix >= 3.51.3)`,
+    versionAtLeast(version, MIN_SAFE_SQLITE),
+    version,
+  );
   const sourceId = (a.prepare('SELECT sqlite_source_id() AS s').get() as { s: string }).s;
   info('sqlite_source_id', sourceId);
-  const compileOptions = (a.prepare('PRAGMA compile_options').all() as { compile_options: string }[]).map(
-    (row) => row.compile_options,
-  );
+  const compileOptions = (
+    a.prepare('PRAGMA compile_options').all() as { compile_options: string }[]
+  ).map((row) => row.compile_options);
   info('compile_options', compileOptions.join(' '));
   check('threadsafe build', !compileOptions.includes('THREADSAFE=0'));
 
@@ -97,7 +101,11 @@ try {
   check('wal_autocheckpoint = 1000', a.pragma('wal_autocheckpoint', { simple: true }) === 1000);
   const fullfsync = a.pragma('fullfsync', { simple: true });
   const checkpointFullfsync = a.pragma('checkpoint_fullfsync', { simple: true });
-  check('fullfsync OFF (O15 initial setting, recorded)', fullfsync === 0, `fullfsync=${String(fullfsync)} checkpoint_fullfsync=${String(checkpointFullfsync)}`);
+  check(
+    'fullfsync OFF (O15 initial setting, recorded)',
+    fullfsync === 0,
+    `fullfsync=${String(fullfsync)} checkpoint_fullfsync=${String(checkpointFullfsync)}`,
+  );
 
   // --- STRICT tables --------------------------------------------------------
   a.exec(`
@@ -119,12 +127,24 @@ try {
     'STRICT rejects fractional REAL in INTEGER column',
     errorCode(() => insertTyped.run('s2', 1.5, 'true', 'p1')) === 'SQLITE_CONSTRAINT_DATATYPE',
   );
-  check('CHECK rejects negative integer', errorCode(() => insertTyped.run('s3', -1, 'true', 'p1')) === 'SQLITE_CONSTRAINT_CHECK');
+  check(
+    'CHECK rejects negative integer',
+    errorCode(() => insertTyped.run('s3', -1, 'true', 'p1')) === 'SQLITE_CONSTRAINT_CHECK',
+  );
 
   // --- JSON functions and exact safe-integer round trips -----------------
-  check('JSON CHECK rejects invalid JSON text', errorCode(() => insertTyped.run('j1', 1, 'not json', 'p1')) === 'SQLITE_CONSTRAINT_CHECK');
-  check('JSON CHECK rejects JSON false', errorCode(() => insertTyped.run('j2', 1, 'false', 'p1')) === 'SQLITE_CONSTRAINT_CHECK');
-  check('JSON CHECK rejects JSON real', errorCode(() => insertTyped.run('j3', 1, '1.5', 'p1')) === 'SQLITE_CONSTRAINT_CHECK');
+  check(
+    'JSON CHECK rejects invalid JSON text',
+    errorCode(() => insertTyped.run('j1', 1, 'not json', 'p1')) === 'SQLITE_CONSTRAINT_CHECK',
+  );
+  check(
+    'JSON CHECK rejects JSON false',
+    errorCode(() => insertTyped.run('j2', 1, 'false', 'p1')) === 'SQLITE_CONSTRAINT_CHECK',
+  );
+  check(
+    'JSON CHECK rejects JSON real',
+    errorCode(() => insertTyped.run('j3', 1, '1.5', 'p1')) === 'SQLITE_CONSTRAINT_CHECK',
+  );
   insertTyped.run('max', 9007199254740991, '9007199254740991', 'p1');
   insertTyped.run('zero', 0, '0', 'p1');
   insertTyped.run('enum', 1, '"gold"', 'p1');
@@ -134,11 +154,21 @@ try {
   const byKey = new Map(roundTrip.map((row) => [row.k, row]));
   check(
     'INTEGER round trip 9007199254740991 exact',
-    byKey.get('max')?.n === 9007199254740991 && byKey.get('max')?.x === 9007199254740991 && byKey.get('max')?.t === 'integer',
+    byKey.get('max')?.n === 9007199254740991 &&
+      byKey.get('max')?.x === 9007199254740991 &&
+      byKey.get('max')?.t === 'integer',
     JSON.stringify(byKey.get('max')),
   );
-  check('INTEGER round trip 0 exact', byKey.get('zero')?.n === 0 && byKey.get('zero')?.x === 0, JSON.stringify(byKey.get('zero')));
-  check('JSON text value round trip', byKey.get('enum')?.x === 'gold' && byKey.get('enum')?.t === 'text', JSON.stringify(byKey.get('enum')));
+  check(
+    'INTEGER round trip 0 exact',
+    byKey.get('zero')?.n === 0 && byKey.get('zero')?.x === 0,
+    JSON.stringify(byKey.get('zero')),
+  );
+  check(
+    'JSON text value round trip',
+    byKey.get('enum')?.x === 'gold' && byKey.get('enum')?.t === 'text',
+    JSON.stringify(byKey.get('enum')),
+  );
 
   // --- Foreign keys -----------------------------------------------------------
   check(
@@ -153,15 +183,30 @@ try {
     CREATE TRIGGER history_no_delete BEFORE DELETE ON history BEGIN SELECT RAISE(ABORT, 'history is append-only'); END;
     INSERT INTO history (note) VALUES ('first');
   `);
-  check('trigger blocks UPDATE of history', errorCode(() => a.prepare("UPDATE history SET note = 'x' WHERE id = 1").run()) === 'SQLITE_CONSTRAINT_TRIGGER');
-  check('trigger blocks DELETE of history', errorCode(() => a.prepare('DELETE FROM history WHERE id = 1').run()) === 'SQLITE_CONSTRAINT_TRIGGER');
+  check(
+    'trigger blocks UPDATE of history',
+    errorCode(() => a.prepare("UPDATE history SET note = 'x' WHERE id = 1").run()) ===
+      'SQLITE_CONSTRAINT_TRIGGER',
+  );
+  check(
+    'trigger blocks DELETE of history',
+    errorCode(() => a.prepare('DELETE FROM history WHERE id = 1').run()) ===
+      'SQLITE_CONSTRAINT_TRIGGER',
+  );
   check(
     'recursive_triggers ON: REPLACE fires delete trigger and is blocked',
-    errorCode(() => a.prepare("INSERT OR REPLACE INTO history (id, note) VALUES (1, 'replaced')").run()) === 'SQLITE_CONSTRAINT_TRIGGER',
+    errorCode(() =>
+      a.prepare("INSERT OR REPLACE INTO history (id, note) VALUES (1, 'replaced')").run(),
+    ) === 'SQLITE_CONSTRAINT_TRIGGER',
   );
   a.pragma('recursive_triggers = OFF');
-  const replacedWithoutRecursive = errorCode(() => a.prepare("INSERT OR REPLACE INTO history (id, note) VALUES (1, 'replaced')").run());
-  info('control: recursive_triggers OFF lets REPLACE bypass the delete trigger', replacedWithoutRecursive);
+  const replacedWithoutRecursive = errorCode(() =>
+    a.prepare("INSERT OR REPLACE INTO history (id, note) VALUES (1, 'replaced')").run(),
+  );
+  info(
+    'control: recursive_triggers OFF lets REPLACE bypass the delete trigger',
+    replacedWithoutRecursive,
+  );
   a.pragma('recursive_triggers = ON');
 
   // --- Transactions: BEGIN IMMEDIATE commit and rollback ----------------------
@@ -173,26 +218,42 @@ try {
     throw new Error('injected failure after insert');
   });
   const rolledBack = errorCode(() => failing.immediate());
-  check('BEGIN IMMEDIATE transaction rolls back on failure', rolledBack.includes('injected failure') && countHistory(a) === before && !a.inTransaction);
-  a.transaction(() => a.prepare("INSERT INTO history (note) VALUES ('committed')").run()).immediate();
+  check(
+    'BEGIN IMMEDIATE transaction rolls back on failure',
+    rolledBack.includes('injected failure') && countHistory(a) === before && !a.inTransaction,
+  );
+  a.transaction(() =>
+    a.prepare("INSERT INTO history (note) VALUES ('committed')").run(),
+  ).immediate();
   check('BEGIN IMMEDIATE transaction commits', countHistory(a) === before + 1);
 
   // --- WAL: concurrent snapshot read and write lock contention --------------
   const committedCount = countHistory(b);
   a.exec('BEGIN IMMEDIATE');
   a.prepare("INSERT INTO history (note) VALUES ('uncommitted')").run();
-  check('WAL reader sees last committed state during an open write', countHistory(b) === committedCount);
+  check(
+    'WAL reader sees last committed state during an open write',
+    countHistory(b) === committedCount,
+  );
   const started = process.hrtime.bigint();
   const busy = errorCode(() => b.exec('BEGIN IMMEDIATE'));
   const waitedMs = Number(process.hrtime.bigint() - started) / 1e6;
-  check('second writer gets SQLITE_BUSY after busy_timeout', busy === 'SQLITE_BUSY', `waited ${waitedMs.toFixed(1)} ms (busy_timeout 25 ms)`);
+  check(
+    'second writer gets SQLITE_BUSY after busy_timeout',
+    busy === 'SQLITE_BUSY',
+    `waited ${waitedMs.toFixed(1)} ms (busy_timeout 25 ms)`,
+  );
   a.exec('COMMIT');
   check('WAL reader sees the write after commit', countHistory(b) === committedCount + 1);
 
   // --- Checkpoint ----------------------------------------------------------
   const walPath = `${dbPath}-wal`;
   const walBefore = existsSync(walPath) ? statSync(walPath).size : -1;
-  const checkpoint = a.pragma('wal_checkpoint(TRUNCATE)') as { busy: number; log: number; checkpointed: number }[];
+  const checkpoint = a.pragma('wal_checkpoint(TRUNCATE)') as {
+    busy: number;
+    log: number;
+    checkpointed: number;
+  }[];
   const walAfter = existsSync(walPath) ? statSync(walPath).size : -1;
   check(
     'wal_checkpoint(TRUNCATE) succeeds and empties the WAL',
@@ -205,7 +266,10 @@ try {
     a.pragma('writable_schema = ON');
     a.prepare("UPDATE sqlite_schema SET sql = sql WHERE name = 'history'").run();
   });
-  info('defensive mode (writable_schema UPDATE of sqlite_schema)', defensive === 'NO_ERROR' ? 'allowed' : `blocked: ${defensive}`);
+  info(
+    'defensive mode (writable_schema UPDATE of sqlite_schema)',
+    defensive === 'NO_ERROR' ? 'allowed' : `blocked: ${defensive}`,
+  );
   a.pragma('writable_schema = OFF');
 
   b.close();
@@ -215,5 +279,9 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
-console.log(failures === 0 ? 'RESULT: SQLite compatibility probe passed' : `RESULT: ${String(failures)} failure(s)`);
+console.log(
+  failures === 0
+    ? 'RESULT: SQLite compatibility probe passed'
+    : `RESULT: ${String(failures)} failure(s)`,
+);
 process.exitCode = failures === 0 ? 0 : 1;

@@ -28,8 +28,16 @@ app.get(
   '/smoke/:n',
   {
     schema: {
-      params: Type.Object({ n: Type.String({ pattern: '^[0-9]+$' }) }, { additionalProperties: false }),
-      response: { 200: Type.Object({ n: Type.String(), sqlite: Type.String() }, { additionalProperties: false }) },
+      params: Type.Object(
+        { n: Type.String({ pattern: '^[0-9]+$' }) },
+        { additionalProperties: false },
+      ),
+      response: {
+        200: Type.Object(
+          { n: Type.String(), sqlite: Type.String() },
+          { additionalProperties: false },
+        ),
+      },
     },
   },
   (request) => ({ n: request.params.n, sqlite: sqliteVersion }),
@@ -40,14 +48,19 @@ const address = app.server.address();
 const port = typeof address === 'object' && address !== null ? address.port : 0;
 try {
   const ok = await fetch(`http://127.0.0.1:${String(port)}/smoke/42`);
-  const body = (await ok.json()) as unknown;
+  const body: unknown = await ok.json();
   check(
     'fastify + typebox route over real HTTP',
-    ok.status === 200 && JSON.stringify(body) === JSON.stringify({ n: '42', sqlite: sqliteVersion }),
+    ok.status === 200 &&
+      JSON.stringify(body) === JSON.stringify({ n: '42', sqlite: sqliteVersion }),
     `status=${String(ok.status)} body=${JSON.stringify(body)}`,
   );
   const bad = await fetch(`http://127.0.0.1:${String(port)}/smoke/abc`);
-  check('schema validation rejects invalid param', bad.status === 400, `status=${String(bad.status)}`);
+  check(
+    'schema validation rejects invalid param',
+    bad.status === 400,
+    `status=${String(bad.status)}`,
+  );
 } finally {
   await app.close();
 }
@@ -55,5 +68,7 @@ try {
 console.log(
   `node ${process.version} ${process.platform}/${process.arch}  fastify ${app.version}  sqlite ${sqliteVersion}`,
 );
-console.log(failures === 0 ? 'RESULT: stack smoke passed' : `RESULT: ${String(failures)} failure(s)`);
+console.log(
+  failures === 0 ? 'RESULT: stack smoke passed' : `RESULT: ${String(failures)} failure(s)`,
+);
 process.exitCode = failures === 0 ? 0 : 1;

@@ -53,21 +53,26 @@ function check(label: string, ok: boolean, detail: string): void {
   if (!ok) failures += 1;
 }
 
-type Parse = (text: string, reviver: (key: string, value: unknown, context?: ReviverContext) => unknown) => unknown;
+type Parse = (
+  text: string,
+  reviver: (key: string, value: unknown, context?: ReviverContext) => unknown,
+) => unknown;
 
 const parsers: ReadonlyArray<readonly [string, Parse]> = [
-  ['JSON.parse', (text, reviver) => JSON.parse(text, reviver as (key: string, value: unknown) => unknown)],
+  ['JSON.parse', (text, reviver): unknown => JSON.parse(text, reviver) as unknown],
   [
     'secure-json-parse',
-    (text, reviver) =>
-      sjson.parse(text, reviver as (key: string, value: unknown) => unknown, {
+    (text, reviver): unknown =>
+      sjson.parse(text, reviver, {
         protoAction: 'error',
         constructorAction: 'error',
-      }),
+      }) as unknown,
   ],
 ];
 
-console.log(`node ${process.version}  v8 ${process.versions.v8}  ${process.platform}/${process.arch}`);
+console.log(
+  `node ${process.version}  v8 ${process.versions.v8}  ${process.platform}/${process.arch}`,
+);
 
 for (const [name, parse] of parsers) {
   for (const c of cases) {
@@ -78,7 +83,8 @@ for (const [name, parse] of parsers) {
     }) as { value: number };
     const sourceOk = seenSource === c.token;
     const parsedOk = Object.is(parsed.value, c.parsed);
-    const classifiedOk = seenSource !== undefined && isCanonicalSafeInteger(seenSource) === c.canonicalSafe;
+    const classifiedOk =
+      seenSource !== undefined && isCanonicalSafeInteger(seenSource) === c.canonicalSafe;
     check(
       `${name} ${c.token}`,
       sourceOk && parsedOk && classifiedOk,
@@ -95,11 +101,17 @@ for (const [name, parse] of parsers) {
 }
 
 // Prototype-poisoning protection must be retained when a reviver is supplied.
-const poisoned = ['{"__proto__":{"polluted":true}}', '{"constructor":{"prototype":{"polluted":true}}}'];
+const poisoned = [
+  '{"__proto__":{"polluted":true}}',
+  '{"constructor":{"prototype":{"polluted":true}}}',
+];
 for (const text of poisoned) {
   let rejected = false;
   try {
-    sjson.parse(text, (_key: string, value: unknown) => value, { protoAction: 'error', constructorAction: 'error' });
+    sjson.parse(text, (_key: string, value: unknown) => value, {
+      protoAction: 'error',
+      constructorAction: 'error',
+    });
   } catch {
     rejected = true;
   }

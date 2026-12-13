@@ -18,6 +18,24 @@ The very first line of this file must stay exactly `reqs not read` (REQUIREMENTS
 | [`AGENT_PROMPTS.md`](AGENT_PROMPTS.md), [`AGENT_WORKFLOW.md`](AGENT_WORKFLOW.md) | Agent assignment templates and coordination workflow. |
 | [`docs/EVIDENCE.md`](docs/EVIDENCE.md) | Index of verification evidence (commands, environment, results, commits). |
 
+## Commands (current state)
+
+Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci`; `.npmrc` enforces the engine range, and dependency install scripts are disabled (`allowScripts`).
+
+| Command | What it does | Status |
+| --- | --- | --- |
+| `npm run verify` | The shared quality gate, run identically in CI: README first line → Prettier check → typecheck → ESLint → Vitest → native/parser/stack probes → build | Implemented (M0-T04) |
+| `npm run check:readme` | Exact README first-line check (raw bytes) | Implemented |
+| `npm run format` / `npm run format:check` | Prettier write / check | Implemented |
+| `npm run typecheck` | Strict TypeScript for every project, including tests and scripts | Implemented |
+| `npm run lint` | ESLint (type-checked rules, module boundaries, oracle import restriction), zero warnings | Implemented |
+| `npm test` / `npm run test:coverage` | Vitest unit/property/tooling tests / with V8 coverage in `coverage/` | Implemented |
+| `npm run probes` | SQLite compatibility, source-aware JSON parsing and stack smoke probes | Implemented (M0-T02/T03) |
+| `npm run build` | Builds shared, API and web | Implemented (no application behavior yet) |
+| `npm run verify:negative` | Shows that verify fails on deliberate violations, using a temporary copy of the tree | Implemented |
+| `npm run db:init`, `npm start`, `npm run dev` | Initialize the database; start the built app; loopback development servers | Planned (M1-T06, M2-T01, M4-T01) |
+| `npm run test:e2e`, `npm run test:concurrency`, `npm run benchmark` | Browser workflows, controlled process tests, sustained benchmark | Planned (M4-T07, M5-T01, M5-T05) |
+
 ## Local runtime data
 
 Databases, raw benchmark traces and logs belong under the ignored `var/` directory and are never committed.

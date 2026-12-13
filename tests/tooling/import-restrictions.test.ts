@@ -1,0 +1,127 @@
+/**
+ * Negative tests for the executable oracle-independence and module-boundary
+ * rules in eslint.config.js (TASKS M0-T04, AGENTS.md §3, D15/O12, O26).
+ *
+ * The real repository ESLint configuration is loaded. Type-aware parsing is
+ * switched off for these virtual files (they are not part of any tsconfig
+ * program); the import rules under test do not need type information.
+ */
+import { ESLint } from 'eslint';
+import { fileURLToPath } from 'node:url';
+import tseslint from 'typescript-eslint';
+import { describe, expect, it } from 'vitest';
+
+const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+const RULE = '@typescript-eslint/no-restricted-imports';
+
+const eslint = new ESLint({
+  cwd: repoRoot,
+  overrideConfig: [
+    { files: ['**/*.ts', '**/*.tsx'], ...tseslint.configs.disableTypeChecked },
+    {
+      files: ['**/*.ts', '**/*.tsx'],
+      languageOptions: { parserOptions: { project: false, projectService: false } },
+    },
+  ],
+});
+
+async function restrictedImportMessages(filePath: string, code: string): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath: `${repoRoot}${filePath}` });
+  if (result === undefined) throw new Error(`ESLint returned no result for ${filePath}`);
+  const fatal = result.messages.filter((message) => message.fatal === true);
+  expect(fatal).toEqual([]);
+  return result.messages
+    .filter((message) => message.ruleId === RULE)
+    .map((message) => message.message);
+}
+
+describe('independent oracle import restriction (tests/reference, benchmarks/checker)', () => {
+  it.each([
+    [
+      'tests/reference/model.ts',
+      "import { x } from '../../apps/api/src/index.js';\nexport const y = x;\n",
+    ],
+    ['tests/reference/model.ts', "import * as api from '@solovis/api';\nexport const y = api;\n"],
+    [
+      'tests/reference/model.ts',
+      "import { helper } from '@solovis/shared';\nexport const y = helper;\n",
+    ],
+    [
+      'tests/reference/deep/model.ts',
+      "import { helper } from '../../../packages/shared/src/index.js';\nexport const y = helper;\n",
+    ],
+    [
+      'benchmarks/checker/reads.ts',
+      "import { resolve } from '../../apps/api/src/domain/resolver.js';\nexport const y = resolve;\n",
+    ],
+    [
+      'benchmarks/checker/reads.ts',
+      "import { helper } from '@solovis/shared';\nexport const y = helper;\n",
+    ],
+  ])('rejects a forbidden import in %s', async (filePath, code) => {
+    const messages = await restrictedImportMessages(filePath, code);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain('independent oracle');
+  });
+
+  it.each([
+    [
+      'tests/reference/model.ts',
+      "import type { Contract } from '@solovis/shared';\nexport type Y = Contract;\n",
+    ],
+    [
+      'benchmarks/checker/reads.ts',
+      "import type { Contract } from '../../packages/shared/src/index.js';\nexport type Y = Contract;\n",
+    ],
+  ])('allows shared type-only imports in %s', async (filePath, code) => {
+    expect(await restrictedImportMessages(filePath, code)).toEqual([]);
+  });
+
+  it.each([
+    [
+      'tests/browser/workflow.ts',
+      "import { helper } from '@solovis/shared';\nexport const y = helper;\n",
+    ],
+    [
+      'benchmarks/load/runner.ts',
+      "import { helper } from '@solovis/shared';\nexport const y = helper;\n",
+    ],
+  ])('does not restrict unrelated test infrastructure in %s', async (filePath, code) => {
+    expect(await restrictedImportMessages(filePath, code)).toEqual([]);
+  });
+});
+
+describe('module boundaries', () => {
+  it('rejects server and Node imports in packages/shared', async () => {
+    const messages = await restrictedImportMessages(
+      'packages/shared/src/contracts.ts',
+      "import Database from 'better-sqlite3';\nimport { readFileSync } from 'node:fs';\nexport const y = [Database, readFileSync];\n",
+    );
+    expect(messages).toHaveLength(2);
+  });
+
+  it('rejects server imports in apps/web', async () => {
+    const messages = await restrictedImportMessages(
+      'apps/web/src/page.tsx',
+      "import Fastify from 'fastify';\nexport const y = Fastify;\n",
+    );
+    expect(messages).toHaveLength(1);
+  });
+
+  it('rejects persistence imports in the pure domain', async () => {
+    const messages = await restrictedImportMessages(
+      'apps/api/src/domain/resolver.ts',
+      "import { db } from '../persistence/connection.js';\nexport const y = db;\n",
+    );
+    expect(messages).toHaveLength(1);
+  });
+
+  it('allows shared contracts in apps/web', async () => {
+    expect(
+      await restrictedImportMessages(
+        'apps/web/src/page.tsx',
+        "import { helper } from '@solovis/shared';\nexport const y = helper;\n",
+      ),
+    ).toEqual([]);
+  });
+});

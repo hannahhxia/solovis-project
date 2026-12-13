@@ -1,0 +1,45 @@
+# Shared verification gate (O28): the same `npm run verify` as local runs.
+# Linux x64 is the required CI environment. Actions are pinned to commit SHAs.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify (ubuntu-24.04, Node from .nvmrc)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Record runtime
+        run: |
+          node --version
+          npm --version
+          uname -srm
+
+      - name: Install (lockfile only)
+        run: npm ci
+
+      - name: Verify
+        run: npm run verify

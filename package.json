@@ -15,7 +15,17 @@
   },
   "packageManager": "npm@11.21.3",
   "scripts": {
-    "build": "npm run build -w @solovis/shared && npm run build -w @solovis/api && npm run build -w @solovis/web"
+    "build": "npm run build -w @solovis/shared && npm run build -w @solovis/api && npm run build -w @solovis/web",
+    "typecheck": "tsc -p packages/shared && tsc -p apps/api && tsc -p apps/web && tsc -p apps/web/tsconfig.node.json && tsc -p tsconfig.json",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "check:readme": "node scripts/check-readme-first-line.ts",
+    "probes": "node scripts/probes/sqlite-compat.ts && node scripts/probes/json-source-parser.ts && node scripts/probes/stack-smoke.ts",
+    "verify": "npm run check:readme && npm run format:check && npm run typecheck && npm run lint && npm test && npm run probes && npm run build",
+    "verify:negative": "node scripts/tooling/verify-negative-checks.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
