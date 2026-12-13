@@ -1,0 +1,22 @@
+{
+  "name": "@solovis/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Entitlements API: pure domain, SQLite persistence, evaluation and management services, Fastify HTTP boundary.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@fastify/type-provider-typebox": "6.3.1",
+    "@solovis/shared": "0.0.0",
+    "ajv-formats": "3.0.1",
+    "better-sqlite3": "13.2.0",
+    "fastify": "5.12.9",
+    "secure-json-parse": "4.1.1",
+    "typebox": "1.4.9"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0"
+  }
+}
