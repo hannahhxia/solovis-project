@@ -194,6 +194,8 @@ describe('refusals', () => {
   });
 });
 
+const host = (port: number) => `127.0.0.1:${String(port)}`;
+
 describe('rejections before routing', () => {
   /** Sends raw bytes to a listening app and returns everything it answers. */
   async function raw(bytes: string, receiveTimeoutMs?: number): Promise<string> {
@@ -260,8 +262,9 @@ describe('rejections before routing', () => {
 
 describe('a connection that fails part way', () => {
   const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms));
+  let port = 0;
   const head = (length: number) =>
-    `POST /test-edit HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: ${String(length)}\r\n\r\n`;
+    `POST /test-edit HTTP/1.1\r\nhost: ${host(port)}\r\ncontent-type: application/json\r\ncontent-length: ${String(length)}\r\n\r\n`;
 
   /** A listening app with a route that stands in for an edit, and a client. */
   async function dial(receiveTimeoutMs = 10_000, holdAnswer?: Promise<void>) {
@@ -279,7 +282,7 @@ describe('a connection that fails part way', () => {
     });
     await app.listen({ host: '127.0.0.1', port: 0 });
     const address = app.server.address();
-    const port = typeof address === 'object' ? (address?.port ?? 0) : 0;
+    port = typeof address === 'object' ? (address?.port ?? 0) : 0;
     // Half-open, like a client that never closes its side.
     const socket = connect({ port, host: '127.0.0.1', allowHalfOpen: true });
     let answer = '';
@@ -319,7 +322,7 @@ describe('a connection that fails part way', () => {
     }
   });
 
-  const unsupported = head(0).replace('host: x', 'host: x\r\nexpect: unsupported');
+  const unsupported = () => head(0).replace('\r\n\r\n', '\r\nexpect: unsupported\r\n\r\n');
 
   it.each([false, true])(
     'terminates a pipeline after unsupported Expect (earlier response pending: %s)',
@@ -333,7 +336,7 @@ describe('a connection that fails part way', () => {
           client.socket.write(edit);
           await client.entered;
         }
-        client.socket.write(`${unsupported}${edit}`);
+        client.socket.write(`${unsupported()}${edit}`);
         await rejected;
         release.resolve();
         await client.ended;
@@ -354,7 +357,7 @@ describe('a connection that fails part way', () => {
     try {
       client.socket.write(`${head(2)}{}`);
       await client.entered;
-      client.socket.write(`${unsupported}GARBAGE\r\n\r\n`);
+      client.socket.write(`${unsupported()}GARBAGE\r\n\r\n`);
       await client.ended;
       expect(client.answer()).toBe('');
       expect(client.handled()).toBe(1);
@@ -395,7 +398,8 @@ describe('closing', () => {
     const accepted = once(app.server, 'connection');
     await app.listen({ host: '127.0.0.1', port: 0 });
     const address = app.server.address();
-    const socket = connect(typeof address === 'object' ? (address?.port ?? 0) : 0, '127.0.0.1');
+    const port = typeof address === 'object' ? (address?.port ?? 0) : 0;
+    const socket = connect(port, '127.0.0.1');
     let answer = '';
     socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
     const closed = once(socket, 'close');
@@ -406,7 +410,7 @@ describe('closing', () => {
       while (serverSide.bytesRead < requestLine.length) await setImmediate();
       const stopped = app.close();
       await draining.promise;
-      socket.write('host: x\r\nconnection: close\r\n\r\n');
+      socket.write(`host: ${host(port)}\r\nconnection: close\r\n\r\n`);
       await Promise.all([closed, stopped]);
       expect(answer).toMatch(/^HTTP\/1\.1 200 /);
     } finally {
@@ -433,14 +437,15 @@ describe('closing', () => {
     });
     await app.listen({ host: '127.0.0.1', port: 0 });
     const address = app.server.address();
-    const socket = connect(typeof address === 'object' ? (address?.port ?? 0) : 0, '127.0.0.1');
+    const port = typeof address === 'object' ? (address?.port ?? 0) : 0;
+    const socket = connect(port, '127.0.0.1');
     let answer = '';
     socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
     const closed = once(socket, 'close');
     try {
       await once(socket, 'connect');
       socket.write(
-        'POST /test-body HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n',
+        `POST /test-body HTTP/1.1\r\nhost: ${host(port)}\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n`,
       );
       await headers.promise;
       const stopped = app.close();

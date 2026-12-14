@@ -12,6 +12,7 @@ import { healthRoutes } from './http/health.js';
 import { historyRoutes } from './http/history.js';
 import { mutationRoutes, type ManagementService } from './http/mutation.js';
 import { readRoutes } from './http/read.js';
+import { createLocalGuard, SECURITY_HEADERS } from './http/security.js';
 import type { EvaluationService } from './services/evaluation.js';
 import type { HealthService } from './services/health.js';
 import type { HistoryService } from './services/history.js';
@@ -31,6 +32,8 @@ export interface AppOptions {
   readonly reads?: ReadService;
   readonly history?: HistoryService;
   readonly health?: HealthService;
+  /** Also accept the development UI's origin (D17). */
+  readonly devUiPort?: number;
   /** Off by default. Request bodies, actors and reasons are never logged. */
   readonly logger?: FastifyServerOptions['logger'];
   /** Shortened only by tests. */
@@ -43,9 +46,11 @@ export function createApp({
   reads,
   history,
   health,
+  devUiPort,
   logger = false,
   receiveTimeoutMs = RECEIVE_TIMEOUT_MS,
 }: AppOptions) {
+  const refusalOf = createLocalGuard(devUiPort);
   // Only codes and statuses: a rejected request's bytes may hold anything.
   const connections = createConnectionGuard((rejection) => {
     app.log.info(rejection, 'request rejected');
@@ -56,7 +61,11 @@ export function createApp({
     logController: new LogController({ disableRequestLogging: true }),
     bodyLimit: BODY_LIMIT_BYTES,
     requestTimeout: receiveTimeoutMs,
-    http: { connectionsCheckingInterval: TIMEOUT_CHECK_INTERVAL_MS },
+    // Node's own answer to a missing `Host` has no envelope; the guard refuses it.
+    http: {
+      connectionsCheckingInterval: TIMEOUT_CHECK_INTERVAL_MS,
+      requireHostHeader: false,
+    },
     // Failures before there is a request to answer.
     clientErrorHandler: (error, socket) => {
       connections.reject(error, socket);
@@ -74,7 +83,7 @@ export function createApp({
         reply.hijack();
         return;
       }
-      reply.header('cache-control', CACHE_CONTROL_NO_STORE);
+      reply.header('cache-control', CACHE_CONTROL_NO_STORE).headers(SECURITY_HEADERS);
       const issues = [{ path: '/params', message: 'could not be read' }];
       const outcome = isEdit(request.method) ? ({ outcome: 'not_committed' } as const) : {};
       request.log.info({ method: request.method, status: 400, ...outcome }, 'request rejected');
@@ -92,7 +101,17 @@ export function createApp({
       reply.hijack();
       return;
     }
-    reply.header('cache-control', CACHE_CONTROL_NO_STORE);
+    reply.header('cache-control', CACHE_CONTROL_NO_STORE).headers(SECURITY_HEADERS);
+    // Before the body is read, so a refused edit is never parsed or run.
+    const route = request.routeOptions.url;
+    const page = route !== undefined && !route.startsWith('/v1/') && !route.startsWith('/health/');
+    const refusal = refusalOf(request.raw, !page);
+    if (refusal !== null) {
+      request.log.info({ reason: refusal }, 'refused by the local guard');
+      const outcome = isEdit(request.method) ? ({ outcome: 'not_committed' } as const) : {};
+      void sendError(reply, 'forbidden', outcome);
+      return;
+    }
     done();
   });
   // Successful evaluations are not logged: it would distort load (O21).

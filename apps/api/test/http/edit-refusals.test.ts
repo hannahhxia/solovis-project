@@ -48,7 +48,7 @@ const OVERRIDE = '/v1/accounts/acct_000001/overrides/portfolios.max';
 const head = (method: string, url: string, ...headers: string[]) =>
   [
     `${method} ${url} HTTP/1.1`,
-    'host: x',
+    `host: 127.0.0.1:${String(port)}`,
     'content-type: application/json',
     ...headers,
     '',

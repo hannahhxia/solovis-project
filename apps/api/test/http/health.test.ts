@@ -62,7 +62,7 @@ describe('health', () => {
     const socket = connect(port, '127.0.0.1');
     let answer = '';
     socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
-    socket.write('GET /health/ready HTTP/1.1\r\nhost: x\r\n');
+    socket.write(`GET /health/ready HTTP/1.1\r\nhost: 127.0.0.1:${String(port)}\r\n`);
     await new Promise((settle) => setTimeout(settle, 50));
     const closed = h.app.close();
     await new Promise((settle) => setTimeout(settle, 50));

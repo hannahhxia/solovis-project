@@ -19,6 +19,7 @@ export type LogLine = Record<string, unknown>;
 
 export interface HarnessOptions {
   readonly hooks?: ManagementHooks;
+  readonly devUiPort?: number;
   /** Damages the closed database file before the application opens it. */
   readonly damage?: (demo: ReturnType<typeof demoDatabase>) => void;
 }
@@ -39,7 +40,7 @@ export const damage =
     closeSync(handle);
   };
 
-export function operationsHarness({ hooks = {}, damage }: HarnessOptions = {}) {
+export function operationsHarness({ hooks = {}, damage, devUiPort }: HarnessOptions = {}) {
   const demo = demoDatabase();
   damage?.(demo);
   const db = openDatabase(demo.file);
@@ -49,6 +50,7 @@ export function operationsHarness({ hooks = {}, damage }: HarnessOptions = {}) {
     management: createManagementService({ db, actors: ACTORS, hooks }),
     reads: createReadService({ catalog: createReadRepository(db), actors: ACTORS }),
     health: createHealthService(createHealthRepository(db)),
+    ...(devUiPort === undefined ? {} : { devUiPort }),
     logger: {
       level: 'info',
       stream: new Writable({

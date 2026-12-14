@@ -107,7 +107,7 @@ describe('server process', () => {
       try {
         await once(socket, 'connect');
         socket.write(
-          'GET /v1/accounts/acct_000001/entitlements/portfolios.max HTTP/1.1\r\nhost: localhost\r\n\r\n',
+          `GET /v1/accounts/acct_000001/entitlements/portfolios.max HTTP/1.1\r\nhost: localhost:${String(port)}\r\n\r\n`,
         );
         await Promise.race([complete.promise, closed]);
         expect(socket.destroyed).toBe(false);
@@ -120,6 +120,23 @@ describe('server process', () => {
       } finally {
         socket.destroy();
       }
+    } finally {
+      running.child.kill('SIGKILL');
+    }
+  }, 30_000);
+
+  it('takes the development UI port from the environment', async () => {
+    const running = server({
+      ENTITLEMENTS_DB_PATH: demo.file,
+      ENTITLEMENTS_PORT: '0',
+      ENTITLEMENTS_DEV_UI_PORT: '5173',
+    });
+    try {
+      const base = await running.listening();
+      const from = (origin: string) =>
+        fetch(`${base}/v1/actors`, { headers: { origin } }).then((response) => response.status);
+      expect(await from('http://127.0.0.1:5173')).toBe(200);
+      expect(await from('http://127.0.0.1:5174')).toBe(403);
     } finally {
       running.child.kill('SIGKILL');
     }

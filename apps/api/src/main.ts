@@ -29,6 +29,7 @@ async function start(): Promise<void> {
     }),
     history: createHistoryService(createHistoryRepository(db)),
     health: createHealthService(createHealthRepository(db)),
+    ...(config.devUiPort === undefined ? {} : { devUiPort: config.devUiPort }),
     logger: true,
   });
   app.log.info(describeDatabase(db), 'database verified');

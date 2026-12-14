@@ -9,6 +9,7 @@ import { CACHE_CONTROL_NO_STORE, type ErrorCode } from '@solovis/shared';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
 import { errorBody, isEdit } from './errors.js';
+import { SECURITY_HEADERS } from './security.js';
 
 /**
  * `unacted` is the method of a rejected request that is known not to have run.
@@ -78,6 +79,7 @@ export function createConnectionGuard(rejected: (rejection: Rejection) => void) 
       response.writeHead(417, {
         'content-type': 'application/json; charset=utf-8',
         'cache-control': CACHE_CONTROL_NO_STORE,
+        ...SECURITY_HEADERS,
         connection: 'close',
       });
       response.end(envelope('validation_failed', request.method));
@@ -107,6 +109,9 @@ export function createConnectionGuard(rejected: (rejection: Rejection) => void) 
           `HTTP/1.1 ${status}\r\n` +
             'content-type: application/json; charset=utf-8\r\n' +
             `cache-control: ${CACHE_CONTROL_NO_STORE}\r\n` +
+            Object.entries(SECURITY_HEADERS)
+              .map(([name, value]) => `${name}: ${value}\r\n`)
+              .join('') +
             `content-length: ${String(Buffer.byteLength(body))}\r\n` +
             `connection: close\r\n\r\n${body}`,
         );
