@@ -120,6 +120,13 @@ Short plan for the Large tasks (AGENTS.md §2.2). Not an owner decision.
 - **Event order (second review):** requests carry `startEvent` and `endEvent`, so equal timestamps keep their real order. Unexpected failures now invalidate a run, as O23 says, and `--judge` re-checks are written to `recheck.*` and claim nothing new.
 - **Load client, departing from O23's named client:** a `node:http` keep-alive agent instead of Node `fetch`. It caps connections at the in-flight limit plus the writer and closes idle ones at 4 s, below the server's 5 s; with `fetch` neither is settable without adding Undici as a dependency.
 
+## M5-T06 checkpoint experiment (14 December 2026)
+
+Routine choices within O25, not an owner decision.
+
+- **Where it runs:** the real app in its own process with automatic checkpointing off, so the WAL accumulates; one `PASSIVE` checkpoint, the kind SQLite runs automatically, is then requested on the server's own connection half way through 4 s of reads at 2,050 a second.
+- **Sizes:** 240 edits (about the 1,000 pages at which an automatic checkpoint would run) and 1,200 edits (about five times that), five trials each, interleaved with controls that skip the checkpoint.
+
 ## M4 gate (owner approved, 14 December 2026)
 
 - **M4 is passed** with no UI or browser scope cut, including the review fixes in `0e31beb`. Neither M3 nor M4 has had a Linux x64 run; the branches are not pushed.

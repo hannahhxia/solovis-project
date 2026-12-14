@@ -29,6 +29,7 @@
     "test:e2e": "npm run build && playwright test",
     "test:concurrency": "vitest run tests/concurrency tests/failure",
     "benchmark": "node benchmarks/run.ts",
+    "benchmark:checkpoint": "node benchmarks/checkpoint/run.ts",
     "check:readme": "node scripts/check-readme-first-line.ts",
     "probes": "node scripts/probes/sqlite-compat.ts && node scripts/probes/json-source-parser.ts && node scripts/probes/stack-smoke.ts",
     "verify": "npm run check:readme && npm run format:check && npm run typecheck && npm run lint && npm test && npm run probes && npm run build",

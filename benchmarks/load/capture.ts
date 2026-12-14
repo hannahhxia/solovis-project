@@ -65,7 +65,7 @@ function output(command: string, args: string[]): string {
   }
 }
 
-function environment() {
+export function environment() {
   return {
     commit: output('git', ['rev-parse', 'HEAD']),
     uncommittedChanges: output('git', ['status', '--porcelain']) !== '',

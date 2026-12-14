@@ -72,7 +72,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M5-T03 | Complete independent mutation/history/state checker | M2-T04, M3-T02 | Large | Core | [x] Verified |
 | M5-T04 | Complete every-read semantic and real-time checker | M2-T04, M1-T02 | Large | Core | [x] Verified |
 | M5-T05 | Implement benchmark reporting and acceptance controls | M5-T02, M5-T03, M5-T04 | Medium | Core | [x] Verified |
-| M5-T06 | Measure checkpoint cost and run final sustained benchmark | M5-T05, M5-T01, M4-T07 | Large | Core | [ ] Not started |
+| M5-T06 | Measure checkpoint cost and run final sustained benchmark | M5-T05, M5-T01, M4-T07 | Large | Core | [ ] In progress |
 | M5-T07 | Integrate final enforced verification and evidence index | M5-T01, M5-T04, M4-T07, M0-T04 | Medium | Supporting | [ ] Not started |
 | M5-T08 | Audit core acceptance and integrated build | M5-T06, M5-T07 | Medium | Supporting | [ ] Not started |
 | M6-T01 | Complete reviewer README and reproducibility guide | M5-T08 | Medium | Core | [ ] Not started |
