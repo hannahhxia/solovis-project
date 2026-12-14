@@ -40,11 +40,12 @@ export type Phase =
   | { readonly name: 'unknown'; readonly draft: Draft; readonly latest: Latest };
 
 /**
- * What is known to differ from the page's copy. It holds until a read succeeds
- * or the page passes a different entry than `over`.
+ * What is known to differ from the page's copy. It holds until the page's next
+ * good read, counted by `over`: the entries alone cannot tell, since "no entry"
+ * looks the same before and after.
  */
 interface Held {
-  readonly over: Entry | null;
+  readonly over: number;
   readonly entry: Entry | null;
   /** False when an edit may have changed it and no read has said. */
   readonly certain: boolean;
@@ -84,6 +85,7 @@ export function useEntryEditor(
   capability: Capability,
   target: Target,
   entry: Entry | null,
+  version: number,
   refresh: Refresh,
 ) {
   const { actor } = useIdentity();
@@ -94,17 +96,29 @@ export function useEntryEditor(
   const saves = useRef(0);
   const [held, setHeld] = useState<Held | null>(null);
   const holds = useRef(0);
-  const passed = useRef(entry);
+  // The newest props, for code that resumes after waiting.
+  const passed = useRef({ entry, version });
   useEffect(() => {
-    passed.current = entry;
-  }, [entry]);
+    passed.current = { entry, version };
+  }, [entry, version]);
 
-  const applies = held !== null && held.over === entry;
+  const applies = held !== null && held.over === version;
   const shown = applies ? held.entry : entry;
 
-  function hold(known: Entry | null, certain: boolean) {
+  function hold(known: Entry | null) {
     holds.current += 1;
-    setHeld({ over: passed.current, entry: known, certain });
+    setHeld({ over: passed.current.version, entry: known, certain: true });
+  }
+
+  /** Nothing is known now: keep the newest value, but not as current. */
+  function doubt() {
+    holds.current += 1;
+    const newest = passed.current;
+    setHeld((before) => ({
+      over: newest.version,
+      entry: before !== null && before.over === newest.version ? before.entry : newest.entry,
+      certain: false,
+    }));
   }
 
   /** Reads the parent again. A success replaces anything held here. */
@@ -156,7 +170,7 @@ export function useEntryEditor(
       case 'saved': {
         if (result.changed) announce(result.policyRevision);
         const number = ++saves.current;
-        hold(result.entry, true);
+        hold(result.entry);
         setPhase({
           name: 'saved',
           save: number,
@@ -170,7 +184,7 @@ export function useEntryEditor(
       case 'conflict':
         // Someone else changed policy.
         announce(null);
-        hold(result.current, true);
+        hold(result.current);
         setPhase({ name: 'conflict', draft, current: result.current });
         await reread();
         break;
@@ -179,7 +193,7 @@ export function useEntryEditor(
         break;
       case 'unknown':
         announce(null);
-        hold(shown, false);
+        doubt();
         await reconcile(draft);
         break;
     }
@@ -189,6 +203,8 @@ export function useEntryEditor(
     phase,
     /** The entry to display. */
     shown,
+    /** The page has not yet read what is shown. */
+    holding: applies,
     /** The shown entry may no longer be the server's. */
     doubtful: applies && !held.certain,
     readAgain: async () => {

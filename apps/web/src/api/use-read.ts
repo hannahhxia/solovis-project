@@ -8,6 +8,8 @@ export interface Read<T> {
   readonly data: T | null;
   readonly failure: ReadFailure | null;
   readonly loading: boolean;
+  /** Which request `data` came from. It rises with every good answer; 0 before the first. */
+  readonly version: number;
   /** Resolves with the newest answer, even if another reload overtook this one. */
   readonly reload: () => Promise<ReadResult<T>>;
 }
@@ -15,6 +17,7 @@ export interface Read<T> {
 interface Held<T> {
   readonly url: string;
   readonly data: T | null;
+  readonly version: number;
   readonly failure: ReadFailure | null;
 }
 
@@ -28,6 +31,7 @@ export function useRead<S extends TSchema>(url: string, schema: S): Read<Static<
   // The address on screen now; `null` once the page is gone.
   const wanted = useRef<string | null>(url);
   const [seen, setSeen] = useState(url);
+  const requests = useRef(0);
   // Another address starts from nothing, even one that was read before.
   if (seen !== url) {
     setSeen(url);
@@ -41,6 +45,7 @@ export function useRead<S extends TSchema>(url: string, schema: S): Read<Static<
     if (wanted.current !== url) return Promise.resolve(unwanted);
     latest.current?.controller.abort();
     const controller = new AbortController();
+    const number = ++requests.current;
     const answer = read(url, schema, controller.signal).then(
       (result): Promise<ReadResult<T>> | ReadResult<T> => {
         if (wanted.current !== url) return unwanted;
@@ -51,10 +56,11 @@ export function useRead<S extends TSchema>(url: string, schema: S): Read<Static<
           setPending(false);
           setHeld((before) =>
             result.ok
-              ? { url, data: result.data, failure: null }
+              ? { url, data: result.data, version: number, failure: null }
               : {
                   url,
                   data: before?.url === url ? before.data : null,
+                  version: before?.url === url ? before.version : 0,
                   failure: result.failure,
                 },
           );
@@ -67,9 +73,10 @@ export function useRead<S extends TSchema>(url: string, schema: S): Read<Static<
   }, [url, schema]);
 
   const reload = useCallback(() => {
-    setPending(true);
+    // Nothing would ever clear the flag for an address that will not be read.
+    if (wanted.current === url) setPending(true);
     return load();
-  }, [load]);
+  }, [load, url]);
 
   useEffect(() => {
     wanted.current = url;
@@ -86,6 +93,7 @@ export function useRead<S extends TSchema>(url: string, schema: S): Read<Static<
     data: current?.data ?? null,
     failure: current?.failure ?? null,
     loading: pending || current === null,
+    version: current?.version ?? 0,
     reload,
   };
 }

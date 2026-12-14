@@ -256,7 +256,7 @@ Ready for verification.
 |---|---|---|---|---|---|---|
 | Only a complete matching success is saved; anything unconfirmed is unknown; edits are never resent; drafts and their revision token survive failure; late and failed reads do not replace wanted data | `npm run verify` | E1 | 1659 tests passed, with a faked server and a simulated page | `apps/web/test/{client,entry-editor,use-read}.test.{ts,tsx}` | the commit adding this | Not yet reviewed |
 
-Frozen for the page tasks: `EntryEditor` (capability, target, entry, `refresh`), `useRead`, `usePolicyChanges`, the save phases in `use-entry-editor.ts` and `HistoryPanelProps`. No page mounts the editor yet, so its behaviour in a real browser against the real API is M4-T07.
+Frozen for the page tasks: `EntryEditor` (capability, target, entry, `version` from `useRead`, `refresh`), `useRead`, `usePolicyChanges`, the save phases in `use-entry-editor.ts` and `HistoryPanelProps`. No page mounts the editor yet, so its behaviour in a real browser against the real API is M4-T07.
 
 ### M4-T01 and T02 independent review
 

@@ -75,12 +75,19 @@ function setUp(
       });
     });
   };
+  let version = 1;
   const tree = (shown: Entry | null, at: Target) => (
     <IdentityProvider>
       <PolicyChangesProvider>
         <IdentityPicker />
         <Signal />
-        <EntryEditor capability={capability} target={at} entry={shown} refresh={refresh} />
+        <EntryEditor
+          capability={capability}
+          target={at}
+          entry={shown}
+          version={version}
+          refresh={refresh}
+        />
       </PolicyChangesProvider>
     </IdentityProvider>
   );
@@ -88,7 +95,9 @@ function setUp(
   return {
     server,
     parent,
+    /** As after a good read by the page. */
     show: (shown: Entry | null, at = target) => {
+      version += 1;
       view.rerender(tree(shown, at));
     },
   };
@@ -368,6 +377,49 @@ describe('when the page cannot be read again', () => {
     });
     show(grant(9, 3));
     expect(current()).toBe('Current: 9');
+    expect(absent(/could not be refreshed/)).toBe(true);
+  });
+
+  async function createdButNotReread() {
+    const set = setUp(null);
+    press('Add grant');
+    type('Value', '8');
+    press('Create grant');
+    set.parent.current = null;
+    await answer(() => {
+      set.server.last().answer(201, saved(grant(8, 2)));
+    });
+    expect(current()).toBe('Current: 8');
+    return set;
+  }
+
+  it('tells a later read of "no entry" from the one before the save', async () => {
+    const { show } = await createdButNotReread();
+    show(null);
+    expect(current()).toBe('Current: Not granted');
+  });
+
+  it('does not bring a confirmed value back once the page has read past it', async () => {
+    const { show } = await createdButNotReread();
+    show(grant(9, 3));
+    show(null);
+    expect(current()).toBe('Current: Not granted');
+  });
+
+  it('doubts the newest value, not the one from when Save was pressed', async () => {
+    const { server, parent, show } = setUp(grant(3, 1));
+    press('Edit');
+    press('Save');
+    show(grant(5, 4));
+    parent.current = null;
+    await answer(() => {
+      server.last().drop();
+    });
+    await answer(() => {
+      server.last().drop();
+    });
+    press('Discard draft');
+    expect(current()).toBe('Last read: 5 (may be out of date)');
   });
 
   it('shows what a conflict reported, also after discarding', async () => {
@@ -397,10 +449,13 @@ describe('when the page cannot be read again', () => {
     press('Discard draft');
     expect(current()).toBe('Last read: 3 (may be out of date)');
     parent.current = { entry: grant(3, 1) };
+    const again = screen.getByRole('button', { name: 'Read again' });
+    again.focus();
     await answer(() => {
-      press('Read again');
+      fireEvent.click(again);
     });
     expect(current()).toBe('Current: 3');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit' }));
     expect(server.edits()).toHaveLength(1);
   });
 

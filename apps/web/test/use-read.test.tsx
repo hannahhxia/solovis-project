@@ -58,6 +58,30 @@ describe('a page read', () => {
     server.last().answer(200, plan('enterprise'));
     await settle();
     expect(result.current.data).toEqual(plan('enterprise'));
+    await act(async () => {
+      await reloadPro();
+    });
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('counts only good answers, so that equal data can be told apart', async () => {
+    const { server, result } = reading();
+    expect(result.current.version).toBe(0);
+    server.last().answer(200, plan('pro'));
+    await settle();
+    const first = result.current.version;
+    act(() => {
+      void result.current.reload();
+    });
+    server.last().answer(503, refusal('storage_unavailable'));
+    await settle();
+    expect(result.current.version).toBe(first);
+    act(() => {
+      void result.current.reload();
+    });
+    server.last().answer(200, plan('pro'));
+    await settle();
+    expect(result.current.version).toBeGreaterThan(first);
   });
 
   it('reads nothing once the page is gone, and aborts what it was reading', async () => {

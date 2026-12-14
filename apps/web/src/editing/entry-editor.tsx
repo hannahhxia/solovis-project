@@ -10,6 +10,8 @@ export interface EntryEditorProps {
   readonly target: Target;
   /** As last read by the page. */
   readonly entry: Entry | null;
+  /** The page read `entry` came from: `useRead().version`. */
+  readonly version: number;
   readonly refresh: Refresh;
 }
 
@@ -34,29 +36,30 @@ export function EntryEditor(props: EntryEditorProps) {
 }
 
 /** Keeps the keyboard in this row when the control it was on goes away. */
-function useKeepFocus(phase: string) {
+function useKeepFocus(phase: string, doubtful: boolean) {
   const area = useRef<HTMLDivElement>(null);
-  const previous = useRef(phase);
+  const controls = `${phase} ${String(doubtful)}`;
+  const previous = useRef(controls);
   const held = useRef(false);
   useEffect(() => {
-    if (previous.current === phase) return;
-    previous.current = phase;
+    if (previous.current === controls) return;
+    previous.current = controls;
     const within = area.current;
     if (within === null || !held.current || phase === 'saving') return;
     const active = document.activeElement;
     if (active !== null && active !== document.body && !within.contains(active)) return;
     within.querySelector<HTMLElement>('input,select,button:not(:disabled)')?.focus();
-  }, [phase]);
+  }, [controls, phase]);
   const onFocus = () => {
     held.current = true;
   };
   return { area, onFocus };
 }
 
-function Row({ capability, target, entry, refresh }: EntryEditorProps) {
-  const editor = useEntryEditor(capability, target, entry, refresh);
+function Row({ capability, target, entry, version, refresh }: EntryEditorProps) {
+  const editor = useEntryEditor(capability, target, entry, version, refresh);
   const heading = useId();
-  const { area, onFocus } = useKeepFocus(editor.phase.name);
+  const { area, onFocus } = useKeepFocus(editor.phase.name, editor.doubtful);
   return (
     <section aria-labelledby={heading} className="rounded border border-slate-300 bg-white p-3">
       <h2 id={heading} className="font-semibold">
@@ -203,7 +206,7 @@ function Saved({ editor }: { readonly editor: EntryEditorState }) {
   return (
     <Notice tone="status">
       <p>{phase.changed ? 'Saved.' : 'Nothing to change: it already had this value.'}</p>
-      {phase.refresh === 'failed' ? (
+      {phase.refresh === 'failed' && editor.holding ? (
         <>
           <p>The page could not be refreshed. The value shown is the one the server confirmed.</p>
           <button type="button" className={BUTTON} onClick={() => void editor.refreshAgain()}>
