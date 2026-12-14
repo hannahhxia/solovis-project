@@ -107,8 +107,15 @@ describe('override remove', () => {
   it('returns the account to what its plan grants', async () => {
     const { account, key, inherited } = inheritingOverride();
     const url = `/v1/accounts/${account}/overrides/${key}/remove`;
-    const reply = await remove(url, { expectedRevision: 0 });
+    const reply = await remove(
+      url,
+      { expectedRevision: 0, reason: 'back to plan' },
+      { 'x-acting-as': 'demo-admin-1' },
+    );
     expect(reply.body).toEqual({ changed: true, entry: null, policyRevision: 1 });
+    expect(h.db.prepare('SELECT actor, reason FROM policy_history').all()).toEqual([
+      { actor: 'demo-admin-1', reason: 'back to plan' },
+    ]);
     expect((await h.get(`/v1/accounts/${account}/entitlements/${key}`)).body).toMatchObject({
       allowed: true,
       value: inherited,
