@@ -76,6 +76,14 @@ const cases: readonly Case[] = [
         "import { expect, it } from 'vitest';\n\nit('fails deliberately', () => {\n  expect(1).toBe(2);\n});\n",
     },
   },
+  {
+    name: 'failing browser test',
+    expectedFailingStep: 'test:smoke',
+    files: {
+      'tests/browser/failing-violation.spec.ts':
+        "import { expect, test } from '@playwright/test';\n\ntest('fails deliberately', () => {\n  expect(1).toBe(2);\n});\n",
+    },
+  },
 ];
 
 function copyWorkingTree(target: string): void {

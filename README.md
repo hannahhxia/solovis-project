@@ -24,7 +24,7 @@ Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci
 
 | Command | What it does | Status |
 | --- | --- | --- |
-| `npm run verify` | The shared quality gate, run identically in CI: README first line → Prettier check → typecheck → ESLint → Vitest → native/parser/stack probes → build | Implemented (M0-T04) |
+| `npm run verify` | The shared quality gate, run identically in CI: README first line → Prettier check → typecheck → ESLint → Vitest → native/parser/stack probes → build → browser tests (needs `npx playwright install chromium` once) | Implemented (M0-T04, M5-T07) |
 | `npm run check:readme` | Exact README first-line check (raw bytes) | Implemented |
 | `npm run format` / `npm run format:check` | Prettier write / check | Implemented |
 | `npm run typecheck` | Strict TypeScript for every project, including tests and scripts | Implemented |
