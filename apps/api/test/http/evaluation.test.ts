@@ -1,8 +1,9 @@
 // M2-T01: the evaluation route's exact serialized contract and its failures.
 import type { BenefitValue, OverrideSnapshot } from '@solovis/shared';
 import { once } from 'node:events';
-import { connect } from 'node:net';
+import { connect, type Socket } from 'node:net';
 import { Writable } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoDatabase } from '../../../../tests/support/policy-db.js';
 import { createApp } from '../../src/app.js';
@@ -385,6 +386,34 @@ describe('a connection that fails part way', () => {
 });
 
 describe('closing', () => {
+  it('serves a request whose headers were still arriving, rather than refusing it', async () => {
+    const draining = Promise.withResolvers<void>();
+    app.addHook('preClose', (done) => {
+      draining.resolve();
+      done();
+    });
+    const accepted = once(app.server, 'connection');
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const address = app.server.address();
+    const socket = connect(typeof address === 'object' ? (address?.port ?? 0) : 0, '127.0.0.1');
+    let answer = '';
+    socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
+    const closed = once(socket, 'close');
+    try {
+      const requestLine = `GET ${url(ACCOUNT, 'portfolios.max')} HTTP/1.1\r\n`;
+      socket.write(requestLine);
+      const [serverSide] = (await accepted) as [Socket];
+      while (serverSide.bytesRead < requestLine.length) await setImmediate();
+      const stopped = app.close();
+      await draining.promise;
+      socket.write('host: x\r\nconnection: close\r\n\r\n');
+      await Promise.all([closed, stopped]);
+      expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+    } finally {
+      socket.destroy();
+    }
+  }, 20_000);
+
   it('closes the connection after answering a request whose body was still arriving', async () => {
     const headers = Promise.withResolvers<void>();
     const draining = Promise.withResolvers<void>();
