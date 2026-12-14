@@ -134,6 +134,18 @@ describe('resolve: boundaries', () => {
       override: { effect: 'grant', value: 2 },
     });
   });
+
+  it('copies a revoke without the stored entry fields', () => {
+    const override = { effect: 'revoke', revision: 9 } as const;
+    expect(respond({ ...input(integer, 10, null), override }).explanation.override).toStrictEqual({
+      effect: 'revoke',
+    });
+  });
+
+  it('checks a plan grant that an override grant beats', () => {
+    const resolution = input(integer, -1, { effect: 'grant', value: 1 });
+    expect(() => resolve(resolution)).toThrow(InvalidPolicyError);
+  });
 });
 
 const INVALID: [string, Capability, unknown][] = [
