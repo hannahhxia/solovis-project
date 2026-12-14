@@ -49,7 +49,11 @@ function server(env: Record<string, string>) {
 
 describe('server process', () => {
   it('serves evaluations on loopback and shuts down cleanly on SIGTERM', async () => {
-    const running = server({ ENTITLEMENTS_DB_PATH: demo.file, ENTITLEMENTS_PORT: '0' });
+    const running = server({
+      ENTITLEMENTS_DB_PATH: demo.file,
+      ENTITLEMENTS_PORT: '0',
+      ENTITLEMENTS_METRICS: '1',
+    });
     try {
       const base = await running.listening();
       const response = await fetch(`${base}/v1/accounts/acct_000001/entitlements/portfolios.max`);
@@ -68,6 +72,8 @@ describe('server process', () => {
       expect(await after.json()).toMatchObject({ value: 9007199254740991, policyRevision: 1 });
       running.child.kill('SIGTERM');
       expect(await running.exited).toBe(0);
+      // Opt-in counters: two reads and one create were answered.
+      expect(running.output()).toMatch(/^metrics \{.*"statuses":\{"200":2,"201":1\}\}$/m);
     } finally {
       running.child.kill('SIGKILL');
     }

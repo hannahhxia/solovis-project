@@ -15,14 +15,16 @@ export class ConfigurationError extends Error {
 export interface Config {
   readonly databasePath: string;
   readonly port: number;
+  /** Print process counters at shutdown, for load runs. */
+  readonly metrics: boolean;
 }
 
-/** `ENTITLEMENTS_PORT` (0 picks a free port) and `ENTITLEMENTS_DB_PATH`. */
+/** `ENTITLEMENTS_PORT` (0 picks a free port), `ENTITLEMENTS_DB_PATH`, `ENTITLEMENTS_METRICS=1`. */
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const raw = env['ENTITLEMENTS_PORT'];
   const port = raw === undefined ? DEFAULT_PORT : parseCanonicalSafeInteger(raw);
   if (port === undefined || port > 65535) {
     throw new ConfigurationError('ENTITLEMENTS_PORT must be an integer from 0 to 65535');
   }
-  return { databasePath: databasePath(env), port };
+  return { databasePath: databasePath(env), port, metrics: env['ENTITLEMENTS_METRICS'] === '1' };
 }

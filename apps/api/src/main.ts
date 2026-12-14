@@ -4,6 +4,7 @@
  */
 import { createApp } from './app.js';
 import { ACTORS, HOST, SHUTDOWN_TIMEOUT_MS, readConfig } from './config.js';
+import { collectMetrics } from './metrics.js';
 import { createEvaluationRepository } from './persistence/evaluation.js';
 import { openExistingDatabase } from './persistence/startup.js';
 import { createEvaluationService } from './services/evaluation.js';
@@ -17,7 +18,17 @@ async function start(): Promise<void> {
     management: createManagementService({ db, actors: ACTORS }),
     logger: true,
   });
+  const metrics = config.metrics ? collectMetrics() : undefined;
+  if (metrics !== undefined) {
+    app.addHook('onResponse', (_request, reply, done) => {
+      metrics.count(reply.statusCode);
+      done();
+    });
+  }
   app.addHook('onClose', (_instance, done) => {
+    if (metrics !== undefined) {
+      process.stdout.write(`metrics ${JSON.stringify(metrics.report())}\n`);
+    }
     db.close();
     app.log.info({ databaseOpen: db.open }, 'stopped');
     done();
