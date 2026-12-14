@@ -72,9 +72,8 @@ described in D14 of [`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md).
 
 An evaluation that starts after an edit is acknowledged sees that edit or a newer
 state. One that overlaps an edit may see the old or the new state. Decision, value
-and explanation always come from one committed state (D6). A rejected or rolled
-back edit is never visible; if the outcome of a write cannot be established the
-API says `unknown`, and you should read the current value before trying again.
+and explanation always come from one committed state ([D6](TECHNICAL_DESIGN.md)). A rejected or rolled
+back edit is never visible; if the outcome of a write cannot be established the API says `unknown`, and you should read the current value before trying again. There is **no power-loss guarantee**: SQLite runs with `synchronous=FULL` but `fullfsync` off, so on macOS a power cut can lose an acknowledged edit.
 
 ## Verify it
 
@@ -103,7 +102,7 @@ the browser tests.
 The benchmark exits 0 on a pass, 2 if targets are missed, 1 on a wrong answer and
 3 if the run is not valid evidence. Its targets (at least 2,000 reads a second,
 p50 5, p95 10 and p99 20 ms, with 1 edit a second on 100,000 accounts) apply to
-the reference machine, an Apple M1 Pro with 16 GiB; see D7 and its amendment.
+the reference machine, an Apple M1 Pro with 16 GiB; see [D7 and its amendment](TECHNICAL_DESIGN.md).
 Keep the machine otherwise idle. The recorded run is in
 [`docs/evidence/m5-t06/`](docs/evidence/m5-t06/).
 
@@ -125,8 +124,7 @@ towards that.
 - **The API is tested for exact bodies and refusals,** and the browser tests drive
   the required workflows, conflicts and unconfirmed saves.
 
-Coverage has no percentage gate; it is read to find untested branches. Each file's
-header says what it covers, and the evidence index maps requirements to tests.
+Coverage has no percentage gate; it is read to find untested branches. The evidence index maps requirements to tests.
 "Done" is defined in [`TASKS.md`](TASKS.md) section 11.
 
 ## Data, backup and recovery
@@ -142,21 +140,35 @@ local filesystem that supports hard links, and keep other tools away while it
 runs. A killed run can leave a `.init-*` directory or a manifest without a
 database; inspect them before removing them.
 
-**Back up** with the server stopped: copy the database file, and its `-wal` file
-if one is still there. **Restore** by copying both to a new path and starting with
-`ENTITLEMENTS_DB_PATH` set to it. Do not run `db:init` on a restored copy, and do
-not copy over a database in use. Startup refuses a database whose schema or seed
-identity does not match this build.
+**Back up** with every process that uses the database stopped. Copy the database
+file, and its `-wal` file if one is still there, into a new directory, **keeping
+their names**: a `-wal` file that no longer matches the database name is ignored
+and its edits are lost.
 
-**Growth.** Every accepted change adds a history row that is never deleted, and
-nothing archives it. Watch disk space; retention is future work. Writes that
-cannot be stored are refused and reported as not committed.
+**Restore** by copying that directory to a new place, never over a database in
+use, and checking it before use (run from the repository; it should print `ok`):
+
+```bash
+node -e "const db=require('better-sqlite3')(process.argv[1],{fileMustExist:true}); console.log(db.pragma('integrity_check',{simple:true})); db.close()" path/to/entitlements.sqlite3
+```
+
+Then start with `ENTITLEMENTS_DB_PATH` set to that file. Do not run `db:init` on
+it. Startup refuses a database whose schema or seed identity does not match this
+build. An older backup loses every later edit, **including revocations**, and
+revision numbers are used again, so reload any open admin page.
+
+**Growth and failures.** Every accepted change adds a history row that is never
+deleted or archived, so watch disk space; retention is future work. A write that
+cannot be stored is reported as `not_committed` or `unknown`. After an `unknown`,
+or if corruption is found, the server may stop serving (`/health/ready` returns
+503): free space or repair, restart, then read the current value.
 
 ## Limits
 
 - **No authentication.** The API listens on `127.0.0.1` and refuses other hosts,
   other web origins and cross-site browser requests, which keeps ordinary web
-  pages out. Any program on the same machine can still call it. Do not expose it
+  pages out. Any program on the same machine can still call it, and can edit as
+  either administrator: the "acting as" names are unverified labels. Do not expose it
   through port forwarding or a proxy.
 - One host and one database file; no outage mode, time-based rules or cloud
   deployment.
@@ -167,16 +179,17 @@ cannot be stored are refused and reported as not committed.
 ## Developing
 
 `npm run dev:api` (after `db:init` and `build`) and `npm run dev` serve the API and
-a reloading UI at <http://127.0.0.1:5173>. `npm run format`, `lint`, `typecheck`
-and `probes` run the gate's parts. Databases, traces and logs stay under the
+a reloading UI at <http://127.0.0.1:5173>. `npm run format:check`, `lint`, `typecheck` and `probes` run
+parts of the gate; `npm run format` rewrites files to the house style. Databases, traces and logs stay under the
 ignored `var/`.
 
 ## Releasing
 
-From a clean clone of the candidate commit: run the four setup commands and
-`npm run verify`, confirm CI passed on that commit, rerun the benchmark if
-anything it measures changed, record the commit and results in the evidence index,
-then tag it. The release checklist is in `TASKS.md` (M6-T03, M8).
+From a clean clone of the candidate commit: run the four setup commands,
+`npx playwright install chromium` and `npm run verify`; confirm CI passed on that
+commit; rerun the benchmark on that exact commit; review security advisories for
+the dependencies, Node and SQLite; record the commit and results in the evidence
+index; then tag it. The release checklist is in `TASKS.md` (M6-T03, M8).
 
 ## Project documents
 

@@ -562,8 +562,8 @@ T07 commit; benchmark rows are from `69bbbea`.
 | Q1 tests and runnable claims | this table; `npm run test:coverage`, `test:concurrency`, `benchmark` |
 | Q2 enforced quality | `npm run verify`, `verify:negative`, `.github/workflows/ci.yml` |
 | R3.4 first README line | `npm run check:readme`, `tests/tooling/readme-first-line.test.ts` |
-| R3, rest | **Open:** reviewer README, two-page `DECISIONS.md`, time spent and the repository link are M6 and M8 |
-| Q1.1 what the tests cover and why | Files above and each file's header comment; **open:** a written test strategy (M6-T01) |
+| R3.1 to R3.3, R3.5 to R3.7 | `README.md`, `DECISIONS.md`, Git history, time below; **open:** sending the repository link (M8) |
+| Q1.1 what the tests cover and why | Files above and their header comments; **open:** a written test strategy (M6-T01) |
 | Q2.2 another person can run and release | **Open:** M6-T01 and M6-T03 |
 | Q2.3 definition of done | `TASKS.md` section 11; **open:** the release checklist (M6, M8) |
 | S1 to S3, B1 | Not selected; no claim |
@@ -647,6 +647,24 @@ approval on condition that CI passed on `8b85267`, then **reported it green**; n
 run link was given and the lead did not open the run. `main` is unchanged and
 nothing is merged.
 
+## M6-T01 and M6-T02 — reviewer README and decisions
+
+[`README.md`](../README.md) is the reviewer guide; [`DECISIONS.md`](../DECISIONS.md)
+is about two pages (1,031 words), with the former log moved to
+[`DECISION_LOG.md`](DECISION_LOG.md).
+
+At `e435340`, from a fresh clone on the reference Mac (E1), the README's steps
+were followed: `npm ci`, `db:init`, `build`, `npm start`, the `curl` example, the
+five example checks and the plan edit, account override and conflict walkthroughs
+in Chromium (by script), a stopped-server copy and restore, and a refused second
+`db:init`. The integrity-check command, added after review, was run once.
+
+An independent agent reviewed both: accept after fixes. Fixed, **not
+re-reviewed**: a false statement that a failed write is always `not_committed` (a
+failure at commit is `unknown` and can take the server out of service until
+restart); the missing power-loss limit; release, backup and restore advice;
+omitted value types, cuts and limits; smaller wording.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
@@ -657,3 +675,7 @@ M2 batch 2A (T01, T02), including three review rounds and corrections: about 21:
 M3 (T01 to T05), including reviews and corrections: commits from 00:06 to about 10:00 EST on 14 December 2026, including waits for the owner; working time was not measured separately.
 M4 (T01 to T07), including reviews and corrections: commits from about 10:15 to 12:35 EST on 14 December 2026, including waits for the owner; working time was not measured separately.
 M5-T01 to T05, including review and fixes: commits from 13:19 to 14:31 on 14 December 2026, elapsed session time.
+M5-T06 to M6-T02: commits continue to the evening of 14 December 2026. Over the
+whole implementation, counting gaps of up to 45 minutes between commits, about 14
+hours of activity including agent runs and waits; planning before the first
+commit is not included. Not yet confirmed by the owner.
