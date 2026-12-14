@@ -17,3 +17,11 @@ The independent task review was incorporated as targeted v1.1 refinements withou
 ## Agent-guidance reconciliation (13 December 2026)
 
 Human owner retains material decisions, scope cuts, verification/gate approval and publication authority; agents retain routine implementation autonomy, with approval possible for a coherent batch. Standing rules live in AGENTS.md, assignments in AGENT_PROMPTS.md and coordination in AGENT_WORKFLOW.md. Protected benchmark methodology and independent oracle implementation are explicit; persistent handoffs and a single evidence index support resumption and credible verification. No implementation or agent-tool loading check has occurred.
+
+## M0 foundation choices (13 December 2026)
+
+- **TypeScript 6.0.3**, the newest version inside the typescript-eslint peer range.
+- **Dependency install scripts are denied.** better-sqlite3 ships prebuilds, including linux-x64 (not yet run on Linux).
+- **Batch branch:** M0 is on `m0-foundation`; `main` stays unborn until the owner approves the gate.
+- **Contract additions beyond D14, proposed for owner acceptance:** evaluation as a four-branch union; named protocol error codes, including 403 `forbidden`; separate read and per-route mutation errors, with `outcome` required on mutations; route-specific mutation responses; actors use the identifier grammar; text must be well-formed Unicode.
+
