@@ -47,6 +47,7 @@ interface PlanRow {
 
 interface AccountRow extends PlanRow {
   plan_id: unknown;
+  known_plan_id: unknown;
 }
 
 const planCheck = Compile(PlanSummary);
@@ -59,6 +60,7 @@ function mapPlan(row: PlanRow): PlanSummary {
 }
 
 function mapAccount(row: AccountRow): AccountSummary {
+  if (row.known_plan_id === null) throw new InvalidStoredDataError('plan reference');
   const account = { id: row.id, name: decodeText(row.name, 'account name'), planId: row.plan_id };
   if (!accountCheck.Check(account)) throw new InvalidStoredDataError('account');
   return account;
@@ -69,17 +71,18 @@ const literal = (text: string) => text.replace(/[\\%_]/g, '\\$&');
 
 // Columns are qualified because `name` alone, in `ORDER BY`, would mean the
 // selected bytes: case-sensitive order, and no index.
-const ACCOUNT_COLUMNS = 'a.id, CAST(a.name AS BLOB) AS name, a.plan_id';
+const ACCOUNT_COLUMNS = 'a.id, CAST(a.name AS BLOB) AS name, a.plan_id, p.id AS known_plan_id';
+const ACCOUNT_SOURCE = 'accounts a LEFT JOIN plans p ON p.id = a.plan_id';
 const ACCOUNT_PAGE = 'ORDER BY a.name COLLATE NOCASE, a.id LIMIT :limit OFFSET :offset';
 
 /** Ordered as `accounts_by_name`, so a page of the whole list reads only that page. */
 export const ACCOUNT_BROWSE_QUERY = `
-  SELECT ${ACCOUNT_COLUMNS} FROM accounts a
+  SELECT ${ACCOUNT_COLUMNS} FROM ${ACCOUNT_SOURCE}
   ${ACCOUNT_PAGE}`;
 
 /** A name prefix, ignoring ASCII case, or one exact ID. */
 export const ACCOUNT_SEARCH_QUERY = `
-  SELECT ${ACCOUNT_COLUMNS} FROM accounts a
+  SELECT ${ACCOUNT_COLUMNS} FROM ${ACCOUNT_SOURCE}
   WHERE a.id = :search OR a.name LIKE :prefix ESCAPE '\\'
   ${ACCOUNT_PAGE}`;
 

@@ -163,6 +163,11 @@ describe('catalog reads', () => {
       "UPDATE accounts SET plan_id = 'gone' WHERE id = 'acct_000001'",
       '/v1/accounts/acct_000001',
     ],
+    [
+      'a listed account whose plan is missing',
+      "UPDATE accounts SET plan_id = 'gone' WHERE id = 'acct_000001'",
+      '/v1/accounts?search=acct_000001',
+    ],
   ])('fails closed on %s', async (_name, sql, url) => {
     h.db.pragma('ignore_check_constraints = ON');
     h.db.pragma('foreign_keys = OFF');
@@ -236,6 +241,23 @@ describe('account search', () => {
     expect(await search('écl')).toEqual([]);
     expect((await page('?search=%20%20&limit=100')).items.length).toBeGreaterThan(20);
     expect((await page('?search=quartz+cap')).items.map((a) => a.id)).toEqual(['p1']);
+  });
+
+  it('pages through search results without gaps or repeats', async () => {
+    const ids = ['s5', 's3', 's1', 's4', 's2'];
+    for (const id of ids) addAccount(id, `walk ${id}`);
+    const seen: string[] = [];
+    const offsets: (number | null)[] = [];
+    for (let offset: number | null = 0; offset !== null;) {
+      const next = await page(`?search=walk&limit=2&offset=${String(offset)}`);
+      seen.push(...next.items.map((account) => account.id));
+      offset = next.nextOffset;
+      offsets.push(offset);
+    }
+    expect([seen, offsets]).toEqual([
+      ['s1', 's2', 's3', 's4', 's5'],
+      [2, 4, null],
+    ]);
   });
 
   it('orders equal names by ID, even when one is found by its ID', async () => {
