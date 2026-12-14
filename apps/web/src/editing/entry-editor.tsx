@@ -2,7 +2,7 @@
 import type { Capability, HistoryEntry } from '@solovis/shared';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { Entry } from '../api/client';
-import { describeEntry } from './describe';
+import { describeEntry, describeSnapshot } from './describe';
 import type { Draft, Target } from './draft';
 import { useEntryEditor, type EntryEditorState, type Refresh } from './use-entry-editor';
 
@@ -280,7 +280,7 @@ function Changes({
           {change.at}: {change.operation}
           {change.after === null
             ? ''
-            : ` to ${describeEntry(target, { ...change.after, capabilityKey: change.capabilityKey, revision: 0 })}`}
+            : ` to ${describeSnapshot(target, change.after, change.capabilityKey)}`}
           , {change.actor ?? 'no identity'}
           {change.reason === null ? '' : `, “${change.reason}”`}
         </li>

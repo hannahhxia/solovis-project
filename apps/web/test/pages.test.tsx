@@ -68,6 +68,7 @@ const DATA: Record<string, [number, unknown]> = {
   '/v1/plans/pro': [200, planDetail()],
   '/v1/accounts': [200, page([ACCOUNT])],
   '/v1/accounts/acct_1': [200, accountDetail],
+  '/v1/history': [200, { items: [], nextBefore: null }],
 };
 
 async function open(path: string, data = DATA) {
@@ -801,5 +802,34 @@ describe('the check page', () => {
     await answered(server, body, status);
     expect(result()).toBe('');
     expect(screen.getByRole('alert').textContent).toContain(message);
+  });
+});
+
+describe('history on the pages', () => {
+  const reads = (server: Server) =>
+    server.sent.map((request) => request.url).filter((url) => url.startsWith('/v1/history?'));
+
+  it.each([
+    ['/plans/pro', 'subjectKind=plan&subjectId=pro', 'api.access', 'Add grant', 'Create grant'],
+    [
+      '/accounts/acct_1',
+      'subjectKind=account&subjectId=acct_1',
+      'api.access',
+      'Add override',
+      'Create override',
+    ],
+  ])('belongs to %s and is read again after a confirmed save', async (path, query, key, ...use) => {
+    const server = await open(path);
+    expect(reads(server)).toEqual([`/v1/history?${query}&limit=20`]);
+    expect(screen.getByRole('region', { name: 'History' })).toBeTruthy();
+    for (const name of use) fireEvent.click(row(key).getByRole('button', { name }));
+    expect(reads(server)).toHaveLength(1);
+    await flush(() => {
+      const entry = path.startsWith('/plans')
+        ? { capabilityKey: key, value: true, revision: 5 }
+        : { capabilityKey: key, effect: 'grant', value: true, revision: 5 };
+      server.last().answer(201, { changed: true, entry, policyRevision: 5 });
+    });
+    expect(reads(server)).toHaveLength(2);
   });
 });

@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import { useRead } from '../api/use-read';
 import { EntryEditor } from '../editing/entry-editor';
 import { refreshFrom } from '../editing/refresh';
+import { HistoryPanel } from '../history/history-panel';
 import { usePolicyChanges } from '../policy-changes';
 import { isIdentifier, Loaded } from '../reading';
 import { Failure } from '../states';
@@ -44,6 +45,7 @@ function Grants({ planId }: { readonly planId: string }) {
               ))
             }
           </Loaded>
+          <HistoryPanel subject={{ kind: 'plan', id: planId }} refreshKey={count} />
         </>
       )}
     </Loaded>

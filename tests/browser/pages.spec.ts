@@ -23,14 +23,31 @@ test('adds, changes and removes a plan grant, and it stays after a reload', asyn
   await expect(row(page, 'users.max').getByText('Saved.')).toBeVisible();
   await expect(current(page, 'users.max')).toHaveText('Current: 25');
 
-  await setValue(page, 'users.max', '0');
+  // A reason that would run as markup if it were not shown as text.
+  const reason = '<img src=x onerror=alert(1)>';
+  const dialogs: string[] = [];
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await row(page, 'users.max').getByRole('button', { name: 'Edit' }).click();
+  await row(page, 'users.max').getByLabel('Value').fill('0');
+  await row(page, 'users.max').getByLabel('Reason (optional)').fill(reason);
+  await row(page, 'users.max').getByRole('button', { name: 'Save' }).click();
   await expect(current(page, 'users.max')).toHaveText('Current: 0');
+  const history = page.getByRole('region', { name: 'History' }).getByRole('listitem');
+  await expect(history.first()).toContainText('Changed users.max: 25 → 0');
+  await expect(history.first()).toContainText(`Reason: ${reason}`);
+  await expect(page.locator('img')).toHaveCount(0);
+  expect(dialogs).toEqual([]);
   await page.reload();
   await expect(current(page, 'users.max')).toHaveText('Current: 0');
 
   await row(page, 'users.max').getByRole('button', { name: 'Remove grant' }).click();
   await row(page, 'users.max').getByRole('button', { name: 'Confirm removal' }).click();
   await expect(current(page, 'users.max')).toHaveText('Current: Not granted');
+  await expect(history).toHaveCount(3);
+  await expect(history.first()).toContainText('Removed users.max: 0 → Not granted');
 });
 
 test('searches and pages through accounts', async ({ page }) => {

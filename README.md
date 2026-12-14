@@ -2,7 +2,7 @@ reqs not read
 
 # Solovis Entitlements Service
 
-> **Status: in development.** The API is implemented; the web UI has plan, account and entitlement-check pages, without a history view yet. This README is a stub; the reviewer guide (prerequisites, `npm ci`, `npm run db:init`, `npm run build`, `npm start`, `npm run verify`, `npm run benchmark`) is written in task M6-T01.
+> **Status: in development.** The API is implemented; the web UI has plan, account and entitlement-check pages, with change history on the plan and account pages. This README is a stub; the reviewer guide (prerequisites, `npm ci`, `npm run db:init`, `npm run build`, `npm start`, `npm run verify`, `npm run benchmark`) is written in task M6-T01.
 
 The very first line of this file must stay exactly `reqs not read` (REQUIREMENTS.md R3, AC4). An automated check enforces this.
 
@@ -33,7 +33,7 @@ Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci
 | `npm run probes` | SQLite compatibility, source-aware JSON parsing and stack smoke probes | Implemented (M0-T02/T03) |
 | `npm run build` | Builds shared, API and web | Implemented (no application behavior yet) |
 | `npm run verify:negative` | Shows that verify fails on deliberate violations, using a temporary copy of the tree | Implemented |
-| `npm run dev` | Serve the web UI at `http://127.0.0.1:5173`, proxying the API on port 3000 | Implemented (M4); no history view yet |
+| `npm run dev` | Serve the web UI at `http://127.0.0.1:5173`, proxying the API on port 3000 | Implemented (M4) |
 | `npm run dev:api` | The API for `npm run dev`, accepting the UI's origin; needs `npm run db:init` and `npm run build` first | Implemented (M4-T01) |
 | `npm start` | Serve the UI and API together at `http://127.0.0.1:3000` (`ENTITLEMENTS_PORT`) after `npm run db:init` and `npm run build`. Local demo only: no authentication | Implemented (M4-T01) |
 | `npm run test:browser` | Build, then run the browser tests in Chromium against a throwaway database; needs `npx playwright install chromium` once | Shell and main workflows; recovery cases are M4-T07 |

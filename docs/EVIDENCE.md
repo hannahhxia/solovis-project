@@ -300,6 +300,14 @@ Not covered: history on these pages (M4-T06); recovery from a lost response in a
 
 **Approved by the owner on 2026-12-14, at `60502a0`:** M4-T03, T04 and T05 are Verified, with the limitations above accepted. No push or merge was authorized.
 
+### M4-T06 history panel
+
+Ready for verification.
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| Newest first on plan and account pages; before and after, UTC time, simulated actor and reason as text; older pages by cursor; read again after a confirmed change | `npm run verify`; `npm run test:browser` | E1 | 1747 tests and 9 browser tests passed; a markup reason stayed text in Chromium under the policy | `apps/web/test/history.test.tsx`, `tests/browser/pages.spec.ts` | the commit adding this | Not yet reviewed |
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.

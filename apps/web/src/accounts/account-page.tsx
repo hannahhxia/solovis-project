@@ -16,6 +16,7 @@ import { useRead, type Read } from '../api/use-read';
 import { describeEntry } from '../editing/describe';
 import { EntryEditor } from '../editing/entry-editor';
 import { refreshFrom } from '../editing/refresh';
+import { HistoryPanel } from '../history/history-panel';
 import { usePolicyChanges } from '../policy-changes';
 import { describeFailure, isIdentifier, Loaded } from '../reading';
 import { Failure } from '../states';
@@ -54,6 +55,7 @@ function Account({ accountId }: { readonly accountId: string }) {
               <Overrides account={account} planId={detail.planId} capabilities={items} />
             )}
           </Loaded>
+          <HistoryPanel subject={{ kind: 'account', id: accountId }} refreshKey={count} />
         </>
       )}
     </Loaded>
