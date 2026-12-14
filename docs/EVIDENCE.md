@@ -441,8 +441,11 @@ committed. The lead read the diff before running it and found:
 Checks (E1): `npm run verify` 2048 tests, `verify:negative` 7 of 7 and a
 `--correctness-only` run (exit 0) before the lead's own tests were added. The
 lead's fixes and tests were not independently reviewed. The changes touch tasks
-already Verified and await the owner. A wording change to O23 in
-`TECHNICAL_DESIGN.md` is left uncommitted for the owner to decide.
+already Verified. A wording change to O23 in `TECHNICAL_DESIGN.md` was left for
+the owner to decide.
+
+**Accepted by the owner on 2026-12-14:** these changes to M5-T01 to T05, at
+`1e2d120`, and the O23 wording. No push or merge was authorized.
 
 ## Actual time
 
