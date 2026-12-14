@@ -35,10 +35,16 @@ function canAnswer(connection: Connection | undefined): boolean {
 
 export function createConnectionGuard() {
   const connections = new WeakMap<Socket, Connection>();
+  const terminal = new WeakSet<Socket>();
+  const blocked = new WeakSet<IncomingMessage>();
 
   return {
     /** Call for every request the server accepts. */
     observe(request: IncomingMessage, response: ServerResponse): void {
+      if (terminal.has(request.socket)) {
+        blocked.add(request);
+        return;
+      }
       const latest = { request, response };
       const connection = connections.get(request.socket) ?? { latest, unanswered: 0 };
       connection.latest = latest;
@@ -49,8 +55,29 @@ export function createConnectionGuard() {
       });
     },
 
+    isBlocked(request: IncomingMessage): boolean {
+      return blocked.has(request);
+    },
+
+    rejectExpectation(this: void, request: IncomingMessage, response: ServerResponse): void {
+      if (terminal.has(request.socket)) return;
+      terminal.add(request.socket);
+      // Let Node enqueue the 417 behind any earlier response on this socket.
+      response.writeHead(417, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': CACHE_CONTROL_NO_STORE,
+        connection: 'close',
+      });
+      response.end(envelope('validation_failed'));
+    },
+
     reject(error: NodeJS.ErrnoException, socket: Socket): void {
-      if (error.code !== 'ECONNRESET' && socket.writable && canAnswer(connections.get(socket))) {
+      if (
+        !terminal.has(socket) &&
+        error.code !== 'ECONNRESET' &&
+        socket.writable &&
+        canAnswer(connections.get(socket))
+      ) {
         const [status, code]: [string, ErrorCode] =
           error.code === 'ERR_HTTP_REQUEST_TIMEOUT'
             ? ['408 Request Timeout', 'request_timeout']
@@ -68,17 +95,8 @@ export function createConnectionGuard() {
       }
       // Not `end()`: that keeps reading, so a rejected request could still run,
       // and a client that never closed would hold up shutdown.
+      terminal.add(socket);
       socket.destroy();
     },
   };
-}
-
-/** Any `Expect` other than `100-continue`. */
-export function rejectExpectation(_request: IncomingMessage, response: ServerResponse): void {
-  response.writeHead(417, {
-    'content-type': 'application/json; charset=utf-8',
-    'cache-control': CACHE_CONTROL_NO_STORE,
-    connection: 'close',
-  });
-  response.end(envelope('validation_failed'));
 }

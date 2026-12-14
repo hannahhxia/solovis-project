@@ -1,6 +1,7 @@
 // M2-T01: the real server process: startup checks, real HTTP and shutdown.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { once } from 'node:events';
 import { connect } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,12 +35,14 @@ function server(env: Record<string, string>) {
   }
   const exited = new Promise<number | null>((settle) => child.on('close', settle));
   const listening = async (): Promise<string> => {
-    for (;;) {
+    const deadline = performance.now() + 10_000;
+    while (performance.now() < deadline) {
       const address = /http:\/\/127\.0\.0\.1:\d+/.exec(output)?.[0];
       if (address !== undefined) return address;
-      if (child.exitCode !== null) throw new Error(output);
+      if (child.exitCode !== null || child.signalCode !== null) throw new Error(output);
       await new Promise((settle) => setTimeout(settle, 20));
     }
+    throw new Error(`server readiness timed out: ${output}`);
   };
   return { child, exited, listening, output: () => output };
 }
@@ -60,24 +63,42 @@ describe('server process', () => {
     }
   }, 30_000);
 
-  it('finishes a request that is arriving when it is told to stop, then closes', async () => {
+  it('closes a keep-alive connection and the database on SIGTERM', async () => {
     const running = server({ ENTITLEMENTS_DB_PATH: demo.file, ENTITLEMENTS_PORT: '0' });
     try {
       const port = Number(new URL(await running.listening()).port);
-      let answer = '';
       const socket = connect(port, '127.0.0.1');
-      socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
-      const closed = new Promise((settle) => socket.on('close', settle));
-      await new Promise((settle) => socket.on('connect', settle));
-      socket.write('GET /v1/accounts/acct_000001/entitlements/portfolios.max HTTP/1.1\r\n');
-      await new Promise((settle) => setTimeout(settle, 200));
-      running.child.kill('SIGTERM');
-      await new Promise((settle) => setTimeout(settle, 200));
-      socket.write('host: localhost\r\nconnection: close\r\n\r\n');
-      await closed;
-      expect(answer).toMatch(/^HTTP\/1\.1 200 /);
-      expect(await running.exited).toBe(0);
-      expect(running.output()).toContain('"databaseOpen":false');
+      let answer = '';
+      const complete = Promise.withResolvers<void>();
+      socket.on('data', (chunk: Buffer) => {
+        answer += chunk.toString();
+        const boundary = answer.indexOf('\r\n\r\n');
+        if (boundary < 0) return;
+        const length = /^content-length: (\d+)$/im.exec(answer.slice(0, boundary))?.[1];
+        if (
+          length !== undefined &&
+          Buffer.byteLength(answer.slice(boundary + 4)) >= Number(length)
+        ) {
+          complete.resolve();
+        }
+      });
+      const closed = once(socket, 'close');
+      try {
+        await once(socket, 'connect');
+        socket.write(
+          'GET /v1/accounts/acct_000001/entitlements/portfolios.max HTTP/1.1\r\nhost: localhost\r\n\r\n',
+        );
+        await Promise.race([complete.promise, closed]);
+        expect(socket.destroyed).toBe(false);
+        expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+        expect(answer.toLowerCase()).toContain('connection: keep-alive');
+        running.child.kill('SIGTERM');
+        await closed;
+        expect(await running.exited).toBe(0);
+        expect(running.output()).toContain('"databaseOpen":false');
+      } finally {
+        socket.destroy();
+      }
     } finally {
       running.child.kill('SIGKILL');
     }

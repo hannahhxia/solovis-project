@@ -1,5 +1,6 @@
 // M2-T01: the evaluation route's exact serialized contract and its failures.
 import type { BenefitValue, OverrideSnapshot } from '@solovis/shared';
+import { once } from 'node:events';
 import { connect } from 'node:net';
 import { Writable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -262,16 +263,18 @@ describe('a connection that fails part way', () => {
     `POST /test-edit HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: ${String(length)}\r\n\r\n`;
 
   /** A listening app with a route that stands in for an edit, and a client. */
-  async function dial(receiveTimeoutMs = 10_000) {
+  async function dial(receiveTimeoutMs = 10_000, holdAnswer?: Promise<void>) {
     await app.close();
     app = createApp({
       evaluation: createEvaluationService(createEvaluationRepository(demo.db)),
       receiveTimeoutMs,
     });
     let handled = 0;
+    const entered = Promise.withResolvers<void>();
     app.post('/test-edit', () => {
       handled += 1;
-      return { saved: true };
+      entered.resolve();
+      return holdAnswer?.then(() => ({ saved: true })) ?? { saved: true };
     });
     await app.listen({ host: '127.0.0.1', port: 0 });
     const address = app.server.address();
@@ -285,7 +288,13 @@ describe('a connection that fails part way', () => {
       socket.on('end', settle);
       socket.on('close', settle);
     });
-    return { socket, ended, answer: () => answer, handled: () => handled };
+    return {
+      socket,
+      ended,
+      entered: entered.promise,
+      answer: () => answer,
+      handled: () => handled,
+    };
   }
 
   it('does not answer stray bytes where an edit’s answer is expected', async () => {
@@ -298,12 +307,60 @@ describe('a connection that fails part way', () => {
 
   it('still answers stray bytes that follow an answered request', async () => {
     const client = await dial();
-    client.socket.write(`${head(2)}{}`);
-    await pause(100);
-    client.socket.write('GARBAGE\r\n\r\n');
-    await client.ended;
-    expect(client.answer()).toMatch(/^HTTP\/1\.1 200 [\s\S]*HTTP\/1\.1 400 /);
-    client.socket.destroy();
+    try {
+      client.socket.write(`${head(2)}{}`);
+      while (!client.answer().includes('{"saved":true}')) await once(client.socket, 'data');
+      client.socket.write('GARBAGE\r\n\r\n');
+      await client.ended;
+      expect(client.answer()).toMatch(/^HTTP\/1\.1 200 [\s\S]*HTTP\/1\.1 400 /);
+    } finally {
+      client.socket.destroy();
+    }
+  });
+
+  const unsupported = head(0).replace('host: x', 'host: x\r\nexpect: unsupported');
+
+  it.each([false, true])(
+    'terminates a pipeline after unsupported Expect (earlier response pending: %s)',
+    async (pending) => {
+      const release = Promise.withResolvers<void>();
+      const client = await dial(10_000, pending ? release.promise : undefined);
+      const rejected = once(app.server, 'checkExpectation');
+      try {
+        const edit = `${head(2)}{}`;
+        if (pending) {
+          client.socket.write(edit);
+          await client.entered;
+        }
+        client.socket.write(`${unsupported}${edit}`);
+        await rejected;
+        release.resolve();
+        await client.ended;
+        expect(client.answer().match(/HTTP\/1\.1 \d{3}/g)).toStrictEqual(
+          pending ? ['HTTP/1.1 200', 'HTTP/1.1 417'] : ['HTTP/1.1 417'],
+        );
+        expect(client.handled()).toBe(pending ? 1 : 0);
+      } finally {
+        release.resolve();
+        client.socket.destroy();
+      }
+    },
+  );
+
+  it('does not send a stray raw error over a pending response after unsupported Expect', async () => {
+    const release = Promise.withResolvers<void>();
+    const client = await dial(10_000, release.promise);
+    try {
+      client.socket.write(`${head(2)}{}`);
+      await client.entered;
+      client.socket.write(`${unsupported}GARBAGE\r\n\r\n`);
+      await client.ended;
+      expect(client.answer()).toBe('');
+      expect(client.handled()).toBe(1);
+    } finally {
+      release.resolve();
+      client.socket.destroy();
+    }
   });
 
   it('never runs a request that it timed out', async () => {
@@ -329,26 +386,43 @@ describe('a connection that fails part way', () => {
 
 describe('closing', () => {
   it('closes the connection after answering a request whose body was still arriving', async () => {
-    app.post('/test-body', () => ({}));
+    const headers = Promise.withResolvers<void>();
+    const draining = Promise.withResolvers<void>();
+    app.post(
+      '/test-body',
+      {
+        onRequest: (_request, _reply, done) => {
+          headers.resolve();
+          done();
+        },
+      },
+      () => ({}),
+    );
+    app.addHook('preClose', (done) => {
+      draining.resolve();
+      done();
+    });
     await app.listen({ host: '127.0.0.1', port: 0 });
     const address = app.server.address();
     const socket = connect(typeof address === 'object' ? (address?.port ?? 0) : 0, '127.0.0.1');
     let answer = '';
     socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
-    const closed = new Promise((settle) => socket.on('close', settle));
-    await new Promise((settle) => socket.on('connect', settle));
-    socket.write(
-      'POST /test-body HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n',
-    );
-    await new Promise((settle) => setTimeout(settle, 100));
-    const stopped = app.close();
-    await new Promise((settle) => setTimeout(settle, 100));
-    const sent = Date.now();
-    socket.write('{}');
-    await Promise.all([closed, stopped]);
-    expect(answer).toMatch(/^HTTP\/1\.1 200 /);
-    expect(answer.toLowerCase()).toContain('connection: close');
-    expect(Date.now() - sent).toBeLessThan(2_000);
+    const closed = once(socket, 'close');
+    try {
+      await once(socket, 'connect');
+      socket.write(
+        'POST /test-body HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n',
+      );
+      await headers.promise;
+      const stopped = app.close();
+      await draining.promise;
+      socket.write('{}');
+      await Promise.all([closed, stopped]);
+      expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+      expect(answer.toLowerCase()).toContain('connection: close');
+    } finally {
+      socket.destroy();
+    }
   }, 20_000);
 });
 

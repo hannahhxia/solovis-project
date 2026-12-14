@@ -6,7 +6,7 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { CACHE_CONTROL_NO_STORE, IDENTIFIER_MAX_LENGTH } from '@solovis/shared';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { handleError, sendError } from './http/errors.js';
-import { createConnectionGuard, rejectExpectation } from './http/protocol.js';
+import { createConnectionGuard } from './http/protocol.js';
 import { evaluationRoutes } from './http/evaluation.js';
 import type { EvaluationService } from './services/evaluation.js';
 
@@ -48,19 +48,27 @@ export function createApp({
     // Fastify's defaults coerce, drop unknown fields and fill in values.
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, useDefaults: false } },
     // A URL the router cannot take apart.
-    frameworkErrors: (_error, _request, reply) => {
+    frameworkErrors: (_error, request, reply) => {
+      if (connections.isBlocked(request.raw)) {
+        reply.hijack();
+        return;
+      }
       reply.header('cache-control', CACHE_CONTROL_NO_STORE);
       const issues = [{ path: '/params', message: 'could not be read' }];
       void sendError(reply, 'validation_failed', { issues });
     },
   }).withTypeProvider<TypeBoxTypeProvider>();
   app.server.headersTimeout = receiveTimeoutMs;
-  app.server.on('checkExpectation', rejectExpectation);
+  app.server.on('checkExpectation', connections.rejectExpectation);
   app.server.prependListener('request', (request, response) => {
     connections.observe(request, response);
   });
 
-  app.addHook('onRequest', (_request, reply, done) => {
+  app.addHook('onRequest', (request, reply, done) => {
+    if (connections.isBlocked(request.raw)) {
+      reply.hijack();
+      return;
+    }
     reply.header('cache-control', CACHE_CONTROL_NO_STORE);
     done();
   });
