@@ -137,6 +137,22 @@ describe('plan grant PUT', () => {
 });
 
 describe('override PUT', () => {
+  it.each<[string, object]>([
+    ['grant', { effect: 'grant', value: 7 }],
+    ['revoke', { effect: 'revoke' }],
+  ])('records who made a %s and why', async (_, change) => {
+    const response = await put(
+      overrideUrl('exports.monthly'),
+      { ...change, expectedRevision: null, reason: ' secret deal ' },
+      { 'x-acting-as': 'demo-admin-1' },
+    );
+    expect(response.status).toBe(201);
+    expect(response.text + logs).not.toMatch(/secret|demo-admin/);
+    expect(demo.db.prepare('SELECT actor, reason FROM policy_history').raw().all()).toStrictEqual([
+      ['demo-admin-1', 'secret deal'],
+    ]);
+  });
+
   it('grants and revokes without touching anyone else', async () => {
     const neighbor = demo.fixtures.sharingAccountIds[0] ?? '';
     const others = async () => [
@@ -275,6 +291,12 @@ describe('refused bodies', () => {
     const body = { value: 5, expectedRevision: 0 };
     await refused(planUrl('portfolios.max', 'PRO'), body, 400, refusal('validation_failed'));
     await refused(`${plan}?force=1`, body, 400, refusal('validation_failed'));
+    await refused(
+      `${overrideUrl('portfolios.max')}?force=1`,
+      { effect: 'revoke', expectedRevision: null },
+      400,
+      refusal('validation_failed'),
+    );
   });
 });
 
@@ -324,6 +346,23 @@ describe('references and conflicts', () => {
       409,
       refusal('revision_conflict', { currentEntry: null }),
     );
+  });
+});
+
+describe('logs of refused edits', () => {
+  it.each<[number, string, object]>([
+    [409, planUrl('portfolios.max'), { value: 5, expectedRevision: 9 }],
+    [404, planUrl('nope'), { value: 5, expectedRevision: null }],
+    [400, planUrl('portfolios.max'), { value: -1, expectedRevision: 0 }],
+  ])('hold no reason or actor after a %i', async (status, url, body) => {
+    const response = await put(
+      url,
+      { ...body, reason: 'secret deal' },
+      { 'x-acting-as': 'demo-admin-1' },
+    );
+    expect(response.status).toBe(status);
+    expect(logs).toContain('request failed');
+    expect(response.text + logs).not.toMatch(/secret|demo-admin/);
   });
 });
 
@@ -381,6 +420,13 @@ describe('failures', () => {
             ? { ...outcome, entry: { capabilityKey: 'leak-me', revision: 1 } as never }
             : outcome,
         ),
+    ],
+    [
+      'something carrying a client status throws after the commit',
+      () =>
+        build(undefined, () => {
+          throw Object.assign(new Error('leak-me'), { statusCode: 400 });
+        }),
     ],
     ['something throws after the commit', () => build(undefined, () => boom())],
   ])('says unknown when %s', async (_, make) => {

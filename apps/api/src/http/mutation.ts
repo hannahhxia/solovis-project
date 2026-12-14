@@ -27,6 +27,9 @@ export type ManagementService = ReturnType<typeof createManagementService>;
 
 const NOT_COMMITTED = { outcome: 'not_committed' } as const;
 
+/** Requests whose edit has been attempted: nothing after that is a refusal. */
+const attempted = new WeakSet<FastifyRequest>();
+
 function handleMutationError(
   error: FastifyError | BodyError,
   request: FastifyRequest,
@@ -36,7 +39,7 @@ function handleMutationError(
     sendError(reply, 'validation_failed', { issues, ...NOT_COMMITTED });
   if (error instanceof BodyError) return refuse(error.issues);
   if (error.validation !== undefined) return refuse(issuesOf(error));
-  const status = error.statusCode ?? 500;
+  const status = attempted.has(request) ? 500 : (error.statusCode ?? 500);
   if (status === 413) return sendError(reply, 'payload_too_large', NOT_COMMITTED);
   if (status === 415) return sendError(reply, 'unsupported_media_type', NOT_COMMITTED);
   if (status >= 400 && status < 500) {
@@ -122,6 +125,7 @@ export const mutationRoutes: FastifyPluginCallbackTypebox<{ service: ManagementS
     (request, reply) => {
       const { planId, capabilityKey } = request.params;
       const { value, expectedRevision, reason } = request.body;
+      attempted.add(request);
       const outcome = service.edit({
         subjectKind: 'plan',
         subjectId: planId,
@@ -152,6 +156,7 @@ export const mutationRoutes: FastifyPluginCallbackTypebox<{ service: ManagementS
     (request, reply) => {
       const { accountId, capabilityKey } = request.params;
       const body = request.body;
+      attempted.add(request);
       const outcome = service.edit({
         subjectKind: 'account',
         subjectId: accountId,
