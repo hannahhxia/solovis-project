@@ -1,27 +1,43 @@
 /**
- * Offline trace checker (M2-T04; D6, D18 O26), written from the design and the
- * independent model in `tests/reference`, never from production code.
+ * Offline trace checker (M5-T03, M5-T04; D5, D6, D13, D18 O26), written from
+ * the design and the independent model in `tests/reference`, never from
+ * production code.
  *
- * One model instance is advanced through the writes in writer order, and each
- * read is evaluated when the model reaches the revision the read reported, so
- * state is never copied.
+ * Every request is checked; there is no sampling. One model instance is
+ * advanced through the writes in writer order, and each read is evaluated when
+ * the model reaches the revision the read reported, so state is never copied.
  *
  * Real-time rule: A precedes B only if `A.end < B.start`. Equal stamps do not
  * establish an order, so the two count as concurrent.
  *
- * Scope: one serialized writer. It is not a linearizability checker for
- * concurrent writers or ambiguous outcomes.
+ * Why the three bounds on a read's revision are enough here. Writes are
+ * serialized, so their order, and the state after each, is known. A read whose
+ * body equals that state can be placed just after the write of its revision.
+ * The lower bound (writes acknowledged before the read was invoked) keeps it
+ * after every write that preceded it, the upper bound (writes invoked before it
+ * completed) keeps it before every write that followed it, and not going back
+ * behind an earlier completed read keeps reads in order among themselves, with
+ * reads of one revision ordered by invocation. So a passing trace has a legal
+ * linearization.
+ *
+ * Scope: that is a statement about the requests in this one finite trace, with
+ * one serialized writer and every write's outcome known. It is not a proof
+ * about other schedules, and not a linearizability checker for concurrent
+ * writers or ambiguous outcomes: a write whose effect is unknown makes the
+ * evidence invalid and leaves every later read unchecked.
  */
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { SubjectKind } from '@solovis/shared';
+import { checkFinalState, checkInitialState } from './history.ts';
+import { hasKeys, isRecord, parseExact } from './json.ts';
 import { ReferenceModel } from '../../tests/reference/model.ts';
 import type { Edit, EditResult, ExpectedHistory } from '../../tests/reference/model.ts';
 import { parseSeedManifest } from '../../tests/reference/manifest.ts';
 import type { SeedManifest } from '../../tests/reference/manifest.ts';
 import { TRACE_CLOCK, TRACE_VERSION } from './trace.ts';
 import { scheduleMismatch, type ScheduledRequest } from './schedule.ts';
-import type { TraceCurrentRow, TraceFinal, TraceHistoryRow, TraceRequest } from './trace.ts';
+import type { TraceFailure, TraceFinal, TraceInitial, TracePhase, TraceRequest } from './trace.ts';
 
 /** Codes that make the evidence unusable; every other code is a correctness failure. */
 const EVIDENCE_CODES = [
@@ -33,6 +49,7 @@ const EVIDENCE_CODES = [
   'server-error',
   'unsupported-request',
   'writer-not-serialized',
+  'phase',
   'unchecked',
 ] as const;
 type CorrectnessCode =
@@ -50,6 +67,9 @@ type CorrectnessCode =
   | 'history-missing'
   | 'history-extra'
   | 'history-mismatch'
+  | 'history-page'
+  | 'invariant'
+  | 'cache-control'
   | 'seed-mismatch'
   | 'final-state-mismatch';
 export type FindingCode = CorrectnessCode | (typeof EVIDENCE_CODES)[number];
@@ -63,6 +83,8 @@ export interface Finding {
 export interface Report {
   readonly verdict: 'pass' | 'correctness-failure' | 'invalid-evidence';
   readonly findings: readonly Finding[];
+  /** Whether the requests were held to an independent arrival schedule. */
+  readonly scheduleChecked: boolean;
   readonly counts: {
     reads: number;
     writes: number;
@@ -85,7 +107,7 @@ export interface CheckOptions {
 interface Timed {
   readonly raw: TraceRequest;
   readonly start: bigint;
-  /** `null` when no response was received. */
+  /** `null` when there is no usable response. */
   readonly end: bigint | null;
 }
 
@@ -99,7 +121,6 @@ interface PendingRead {
   readonly end: bigint;
   readonly body: unknown;
   readonly revision: number;
-  matched: boolean;
 }
 
 interface WritePoint {
@@ -115,41 +136,15 @@ interface Target {
   readonly capabilityKey: string;
 }
 
-type Flag = (code: FindingCode, message: string) => void;
+export type Flag = (code: FindingCode, message: string) => void;
 
 const EVALUATION = /^\/v1\/accounts\/([^/?]+)\/entitlements\/([^/?]+)$/;
 const PLAN_GRANT = /^\/v1\/plans\/([^/?]+)\/grants\/([^/?]+)$/;
 const OVERRIDE = /^\/v1\/accounts\/([^/?]+)\/overrides\/([^/?]+)$/;
+const REMOVE = '/remove';
 const STAMP = /^(0|[1-9][0-9]*)$/;
-
-type Reviver = (key: string, value: unknown, context: { source?: string }) => unknown;
-const parseWithSource = JSON.parse as (text: string, reviver: Reviver) => unknown;
-
-/** Parse, refusing any number that is not a canonical safe integer, so none is rounded. */
-function parseExact(text: string): { ok: true; value: unknown } | { ok: false } {
-  try {
-    const value = parseWithSource(text, (_key, item, context) => {
-      if (
-        typeof item === 'number' &&
-        (!Number.isSafeInteger(item) || context.source !== String(item))
-      ) {
-        throw new SyntaxError('non-canonical number');
-      }
-      return item;
-    });
-    return { ok: true, value };
-  } catch {
-    return { ok: false };
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function hasKeys(value: unknown, ...keys: string[]): value is Record<string, unknown> {
-  return isRecord(value) && isDeepStrictEqual(Object.keys(value).sort(), keys.sort());
-}
+/** Shorter reasons could match an error message by chance. */
+const SHORTEST_SEARCHED_REASON = 8;
 
 function leaks(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false;
@@ -192,38 +187,64 @@ function isError(body: unknown, code: string, mutation: boolean, currentEntry?: 
 // ---------------------------------------------------------------------------
 
 interface Trace {
+  readonly initial: TraceInitial;
   readonly requests: readonly Timed[];
   readonly final: TraceFinal;
 }
+
+const PHASES: readonly unknown[] = ['warmup', 'measured'] satisfies TracePhase[];
+const METHODS: readonly unknown[] = ['GET', 'PUT', 'POST'] satisfies TraceRequest['method'][];
+const FAILURES: readonly unknown[] = [
+  'queue-full',
+  'deadline',
+  'transport',
+  'malformed',
+] satisfies TraceFailure[];
 
 function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === 'string';
 }
 
+function isStamp(value: unknown): value is string {
+  return typeof value === 'string' && STAMP.test(value);
+}
+
 /** One request record, or the finding code that rejects it. */
 function request(record: Record<string, unknown>): Timed | 'trace' | 'clock' {
-  const { seq, method, path, actor, requestBody, start, end, status, responseBody } = record;
+  const { seq, phase, method, path, actor, requestBody, start, end, status } = record;
+  const { responseBody, cacheControl, failure } = record;
   if (
     !Number.isSafeInteger(seq) ||
-    (method !== 'GET' && method !== 'PUT') ||
+    !PHASES.includes(phase) ||
+    !METHODS.includes(method) ||
     typeof path !== 'string' ||
     !isNullableString(actor) ||
     !isNullableString(requestBody) ||
     !isNullableString(responseBody) ||
-    !(status === null || Number.isSafeInteger(status)) ||
-    (end === null) !== (status === null) ||
-    (end === null) !== (responseBody === null)
+    !isNullableString(cacheControl) ||
+    !(status === null || Number.isSafeInteger(status))
   ) {
     return 'trace';
   }
-  if (typeof start !== 'string' || !STAMP.test(start)) return 'clock';
-  if (end !== null && (typeof end !== 'string' || !STAMP.test(end))) return 'clock';
-  const timed = {
+  // A response is usable unless the record says why not.
+  if (
+    failure === undefined
+      ? end === null || status === null || responseBody === null
+      : !FAILURES.includes(failure)
+  ) {
+    return 'trace';
+  }
+  if (!isStamp(start) || !(end === null || isStamp(end))) return 'clock';
+  if (end !== null && BigInt(end) < BigInt(start)) return 'clock';
+  return {
     raw: record as unknown as TraceRequest,
     start: BigInt(start),
-    end: end === null ? null : BigInt(end),
+    end: failure === undefined && end !== null ? BigInt(end) : null,
   };
-  return timed.end !== null && timed.end < timed.start ? 'clock' : timed;
+}
+
+function isRows(value: unknown): boolean {
+  return Array.isArray(value) && value.every(isRecord);
 }
 
 /** `null` after reporting why the trace cannot be checked at all. */
@@ -231,6 +252,7 @@ function readTrace(text: string, manifestSha256: string, report: Flag): Trace | 
   const requests: Timed[] = [];
   const seen = new Set<number>();
   let header = false;
+  let initial: TraceInitial | null = null;
   let final: TraceFinal | null = null;
   const lines = text.split('\n').filter((line) => line !== '');
   for (const [index, line] of lines.entries()) {
@@ -257,6 +279,11 @@ function readTrace(text: string, manifestSha256: string, report: Flag): Trace | 
         return fail('manifest', 'trace was captured against a different manifest');
       }
       header = true;
+    } else if (initial === null) {
+      if (record['kind'] !== 'initial' || !isRows(record['current'])) {
+        return fail('trace', 'the second record must be the initial state');
+      }
+      initial = record as unknown as TraceInitial;
     } else if (record['kind'] === 'request') {
       const timed = request(record);
       if (typeof timed === 'string') return fail(timed, 'malformed request record or timestamps');
@@ -264,16 +291,25 @@ function readTrace(text: string, manifestSha256: string, report: Flag): Trace | 
       seen.add(timed.raw.seq);
       requests.push(timed);
     } else if (record['kind'] === 'final') {
-      if (!Array.isArray(record['history']) || !Array.isArray(record['current'])) {
-        return fail('trace', 'final record needs history and current arrays');
+      const { history, current, apiHistory, window } = record;
+      if (!isRows(history) || !isRows(current) || !Array.isArray(apiHistory)) {
+        return fail('trace', 'the final record needs history, current and apiHistory arrays');
+      }
+      if (
+        !isRecord(window) ||
+        !isStamp(window['start']) ||
+        !isStamp(window['end']) ||
+        BigInt(window['end']) <= BigInt(window['start'])
+      ) {
+        return fail('clock', 'the measured window is missing or not an interval');
       }
       final = record as unknown as TraceFinal;
     } else {
       return fail('trace', 'unexpected record kind or second header');
     }
   }
-  if (!header || final === null) {
-    report('missing-records', 'header or final record is missing (truncated trace?)');
+  if (initial === null || final === null) {
+    report('missing-records', 'header, initial or final record is missing (truncated trace?)');
     return null;
   }
   if (final.requestCount !== requests.length) {
@@ -283,7 +319,21 @@ function readTrace(text: string, manifestSha256: string, report: Flag): Trace | 
     );
   }
   if (requests.length === 0) report('missing-records', 'the trace has no requests');
-  return { requests, final };
+  return { initial, requests, final };
+}
+
+/** Warm-up is reads only and drained before the window; nothing measured precedes it. */
+function checkPhases(requests: readonly Timed[], windowStart: bigint, report: Flag): void {
+  for (const { raw, start, end } of requests) {
+    const at = `seq ${String(raw.seq)}`;
+    if (raw.phase === 'measured') {
+      if (start < windowStart) report('phase', `${at}: measured, but sent before the window`);
+    } else if (raw.method !== 'GET') {
+      report('phase', `${at}: a write during warm-up`);
+    } else if ((end ?? start) > windowStart) {
+      report('phase', `${at}: warm-up read not finished before the window`);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -294,20 +344,27 @@ function readTrace(text: string, manifestSha256: string, report: Flag): Trace | 
 function intendedEdit(raw: TraceRequest, target: Target): Edit | null {
   const parsed = parseExact(raw.requestBody ?? '');
   if (!parsed.ok || !isRecord(parsed.value)) return null;
-  const allowed = ['value', 'expectedRevision', 'reason'];
-  if (target.subjectKind === 'account') {
-    allowed.push('effect');
-    const effect = parsed.value['effect'];
-    if (effect !== 'grant' && effect !== 'revoke') return null;
+  const action = raw.method === 'POST' ? 'remove' : 'put';
+  const allowed = ['expectedRevision', 'reason'];
+  if (action === 'put') {
+    allowed.push('value');
+    if (target.subjectKind === 'account') {
+      allowed.push('effect');
+      const effect = parsed.value['effect'];
+      if (effect !== 'grant' && effect !== 'revoke') return null;
+    }
   }
   if (!Object.keys(parsed.value).every((key) => allowed.includes(key))) return null;
   // The model validates the remaining types itself.
-  return { ...parsed.value, ...target, action: 'put', actor: raw.actor } as unknown as Edit;
+  return { ...parsed.value, ...target, action, actor: raw.actor } as unknown as Edit;
 }
 
-function targetOf(path: string): Target | null {
-  const plan = PLAN_GRANT.exec(path);
-  const match = plan ?? OVERRIDE.exec(path);
+/** `PUT` names the entry; `POST` names its `/remove`. */
+function targetOf({ method, path }: TraceRequest): Target | null {
+  if (method === 'GET' || (method === 'POST' && !path.endsWith(REMOVE))) return null;
+  const entry = method === 'POST' ? path.slice(0, -REMOVE.length) : path;
+  const plan = PLAN_GRANT.exec(entry);
+  const match = plan ?? OVERRIDE.exec(entry);
   const [, subjectId, capabilityKey] = match ?? [];
   if (subjectId === undefined || capabilityKey === undefined) return null;
   return { subjectKind: plan === null ? 'account' : 'plan', subjectId, capabilityKey };
@@ -391,13 +448,38 @@ function checkWrite(
 // Reads
 // ---------------------------------------------------------------------------
 
+/**
+ * Actor names and reasons as they would appear inside a JSON string. A successful
+ * read is compared exactly, but an error message is free text.
+ */
+function adminText(requests: readonly Timed[], actors: readonly string[]): string[] {
+  const texts = new Set(actors);
+  for (const { raw } of requests) {
+    if (raw.actor !== null) texts.add(raw.actor);
+    const parsed = raw.method === 'GET' ? undefined : parseExact(raw.requestBody ?? '');
+    const reason = parsed?.ok === true && isRecord(parsed.value) ? parsed.value['reason'] : null;
+    if (typeof reason === 'string' && reason.trim().length >= SHORTEST_SEARCHED_REASON) {
+      texts.add(reason.trim());
+    }
+  }
+  return [...texts].filter((text) => text !== '').map((text) => JSON.stringify(text).slice(1, -1));
+}
+
 /** Check what does not depend on state; return the read if its body still needs a revision. */
-function screenRead(model: ReferenceModel, read: Read, report: Flag): PendingRead | null {
+function screenRead(
+  model: ReferenceModel,
+  read: Read,
+  secrets: readonly string[],
+  report: Flag,
+): PendingRead | null {
   const at = `read seq ${String(read.raw.seq)}`;
   const status = read.raw.status ?? 0;
-  const parsed = parseExact(read.raw.responseBody ?? '');
+  const text = read.raw.responseBody ?? '';
+  const parsed = parseExact(text);
   const body = parsed.ok ? parsed.value : undefined;
-  if (leaks(body)) report('leak', `${at}: response exposes an actor or reason`);
+  if (leaks(body) || (status >= 400 && secrets.some((secret) => text.includes(secret)))) {
+    report('leak', `${at}: response exposes an actor or reason`);
+  }
   // Which error applies depends only on the static catalog, not on the revision.
   const expected = model.evaluate(read.accountId, read.capabilityKey);
   if (status >= 500) {
@@ -413,7 +495,7 @@ function screenRead(model: ReferenceModel, read: Read, report: Flag): PendingRea
   } else {
     const revision = isRecord(body) ? body['policyRevision'] : undefined;
     if (typeof revision === 'number' && revision >= 0 && read.end !== null) {
-      return { read, end: read.end, body, revision, matched: false };
+      return { read, end: read.end, body, revision };
     }
     report('read-shape', `${at}: not an exact JSON body with a policy revision`);
   }
@@ -442,7 +524,6 @@ function checkOrder(
   report: Flag,
 ): number {
   const committed = new Set([0, ...writes.map((write) => write.revision)]);
-  const latest = writes.at(-1)?.revision ?? 0;
   const accepted: PendingRead[] = [];
   let overlapping = 0;
   for (const item of reads) {
@@ -455,10 +536,10 @@ function checkOrder(
     const upper = writes[invoked - 1]?.revision ?? 0;
     if (revision < lower) report('stale', `${at}, but ${String(lower)} was already acknowledged`);
     else if (revision > upper) {
-      report('future', `${at}, but only ${String(upper)} could exist (latest ${String(latest)})`);
+      report('future', `${at}, but only ${String(upper)} could exist`);
     } else if (!committed.has(revision)) {
       report('unknown-revision', `${at} was never committed`);
-    } else if (item.matched) accepted.push(item);
+    } else accepted.push(item);
   }
   const completed = [...accepted].sort((a, b) => byTime(a.end, b.end));
   let next = 0;
@@ -476,100 +557,6 @@ function checkOrder(
     }
   }
   return overlapping;
-}
-
-// ---------------------------------------------------------------------------
-// Final database state
-// ---------------------------------------------------------------------------
-
-function storedJson(text: unknown): unknown {
-  if (text === null) return null;
-  const parsed = typeof text === 'string' ? parseExact(text) : { ok: false as const };
-  // A stored "null" is not SQL NULL, and unparsable text matches nothing.
-  return parsed.ok && parsed.value !== null ? parsed.value : undefined;
-}
-
-function checkHistory(
-  rows: readonly TraceHistoryRow[],
-  expected: readonly ExpectedHistory[],
-  report: Flag,
-): void {
-  const byId = new Map<number, TraceHistoryRow>();
-  let previous = 0;
-  for (const row of rows) {
-    if (!Number.isSafeInteger(row.id) || row.id <= previous) {
-      report('history-order', `history ID ${String(row.id)} is not strictly increasing`);
-    }
-    previous = row.id;
-    byId.set(row.id, row);
-  }
-  for (const want of expected) {
-    const row = byId.get(want.id);
-    if (row === undefined) {
-      report('history-missing', `no history ${String(want.id)} for an acknowledged change`);
-      continue;
-    }
-    byId.delete(want.id);
-    const got = { ...row, before: storedJson(row.before), after: storedJson(row.after) };
-    if (!isDeepStrictEqual(got, { ...want })) {
-      report('history-mismatch', `history ${String(want.id)} differs from the intended change`);
-    }
-  }
-  for (const id of byId.keys()) {
-    report('history-extra', `history ${String(id)} matches no acknowledged change`);
-  }
-}
-
-const keyOf = (kind: string, subject: string, capability: string) =>
-  `${kind} ${subject} ${capability}`;
-
-/** Every seeded or edited key must hold what the replayed model holds, and no other key exists. */
-function checkCurrent(
-  model: ReferenceModel,
-  manifest: SeedManifest,
-  changes: readonly ExpectedHistory[],
-  rows: readonly TraceCurrentRow[],
-  report: Flag,
-): void {
-  const current = new Map<string, TraceCurrentRow>();
-  for (const row of rows) {
-    const key = keyOf(row.subjectKind, row.subjectId, row.capabilityKey);
-    if (current.has(key)) report('final-state-mismatch', `duplicate current row ${key}`);
-    current.set(key, row);
-  }
-  const edited = new Set<string>();
-  const check = (kind: SubjectKind, subject: string, capability: string) => {
-    const key = keyOf(kind, subject, capability);
-    const entry = model.entry(kind, subject, capability);
-    const row = current.get(key);
-    current.delete(key);
-    const same =
-      entry === null
-        ? row === undefined
-        : row !== undefined &&
-          row.effect === ('effect' in entry ? entry.effect : null) &&
-          storedJson(row.value) === ('value' in entry ? entry.value : null) &&
-          row.revision === entry.revision;
-    if (!same) {
-      const code = edited.has(key) ? 'final-state-mismatch' : 'seed-mismatch';
-      report(code, `current policy for ${key} differs from the replay`);
-    }
-  };
-  for (const item of changes) {
-    const key = keyOf(item.subjectKind, item.subjectId, item.capabilityKey);
-    if (edited.has(key)) continue;
-    edited.add(key);
-    check(item.subjectKind, item.subjectId, item.capabilityKey);
-  }
-  for (const [plan, capability] of manifest.planGrants) {
-    if (!edited.has(keyOf('plan', plan, capability))) check('plan', plan, capability);
-  }
-  for (const [account, capability] of manifest.overrides) {
-    if (!edited.has(keyOf('account', account, capability))) check('account', account, capability);
-  }
-  for (const key of current.keys()) {
-    report('seed-mismatch', `unexpected current row ${key}`);
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -600,6 +587,7 @@ export function checkTrace(
         ? 'correctness-failure'
         : 'pass',
     findings,
+    scheduleChecked: options.schedule !== undefined,
     counts,
   });
 
@@ -621,31 +609,39 @@ export function checkTrace(
     );
     if (mismatch !== undefined) report('missing-records', mismatch);
   }
-  const model = new ReferenceModel(manifest, options.actors ?? []);
+  const actors = options.actors ?? [];
+  const model = new ReferenceModel(manifest, actors);
+  // While the model is still at the seeded state.
+  checkInitialState(model, manifest, trace.initial, report);
+  checkPhases(trace.requests, BigInt(trace.final.window.start), report);
 
   const reads: Read[] = [];
   const writes: { timed: Timed; target: Target }[] = [];
   for (const timed of trace.requests) {
-    const { method, path, seq } = timed.raw;
+    const { method, path, seq, cacheControl } = timed.raw;
     if (method === 'GET') counts.reads += 1;
     else counts.writes += 1;
+    if (timed.end !== null && cacheControl !== 'no-store') {
+      report('cache-control', `seq ${String(seq)}: the response is not marked no-store`);
+    }
     const [, accountId, capabilityKey] = (method === 'GET' ? EVALUATION.exec(path) : null) ?? [];
-    const target = method === 'PUT' ? targetOf(path) : null;
+    const target = targetOf(timed.raw);
     if (accountId !== undefined && capabilityKey !== undefined) {
       reads.push({ ...timed, accountId, capabilityKey });
     } else if (target !== null) writes.push({ timed, target });
-    else report('unsupported-request', `seq ${String(seq)}: not an evaluation or a policy PUT`);
+    else report('unsupported-request', `seq ${String(seq)}: not an evaluation or a policy edit`);
   }
 
   // Screen reads, then group those awaiting a comparison by reported revision.
   const pending: PendingRead[] = [];
   const settled: Read[] = [];
+  const secrets = adminText(trace.requests, actors);
   for (const read of reads) {
     if (read.end === null) {
       report('dropped-response', `read seq ${String(read.raw.seq)} has no response`);
       continue;
     }
-    const item = screenRead(model, read, report);
+    const item = screenRead(model, read, secrets, report);
     if (item === null) settled.push(read);
     else pending.push(item);
   }
@@ -658,8 +654,8 @@ export function checkTrace(
   const compare = () => {
     for (const item of waiting.get(model.policyRevision) ?? []) {
       const expected = model.evaluate(item.read.accountId, item.read.capabilityKey);
-      item.matched = expected.ok && isDeepStrictEqual(item.body, expected.body);
-      if (!item.matched && !leaks(item.body)) {
+      const matched = expected.ok && isDeepStrictEqual(item.body, expected.body);
+      if (!matched && !leaks(item.body)) {
         report(
           'read-mismatch',
           `read seq ${String(item.read.raw.seq)}: body differs from the model at revision ${String(item.revision)}`,
@@ -680,7 +676,6 @@ export function checkTrace(
   compare();
   for (const { timed, target } of writes) {
     const { raw, start, end } = timed;
-    if (lostAt !== null) break;
     if (end === null) {
       report('dropped-response', `write seq ${String(raw.seq)} has no response`);
       lostAt = start;
@@ -714,9 +709,6 @@ export function checkTrace(
     report('unchecked', `${String(counts.unchecked)} requests could not be checked`);
   }
 
-  if (lostAt === null) {
-    checkHistory(trace.final.history, changes, report);
-    checkCurrent(model, manifest, changes, trace.final.current, report);
-  }
+  checkFinalState(model, manifest, lostAt === null ? changes : null, trace.final, report);
   return done();
 }

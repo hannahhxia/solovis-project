@@ -1,8 +1,9 @@
 /**
- * Small live run for the trace checker (M2-T04): overlapping reads plus
- * serialized plan and override edits over real HTTP, stamped with
- * `process.hrtime.bigint()` in this one process, then the final rows read
- * read-only, then checked. It is not a load test. `npm run build` first.
+ * Small live run for the trace checker (M2-T04, M5-T03/T04): warm-up reads,
+ * then overlapping reads and serialized plan and override edits over real HTTP,
+ * stamped with `process.hrtime.bigint()` in this one process; then the history
+ * API pages and the rows read read-only; then checked. It is not a load test.
+ * `npm run build` first.
  *
  * `node tests/checker/live-capture.ts [output-directory] [demo|acceptance]`
  */
@@ -20,6 +21,9 @@ import { launch } from '../support/launcher.ts';
 const ACTOR = 'demo-admin-1';
 const READERS = 4;
 const WRITE_GAP_MS = 25;
+const WARMUP_READS = 40;
+/** Enough further changes that the history API needs a second page of 100. */
+const EXTRA_CHANGES = 100;
 
 const [directory = mkdtempSync(path.join(tmpdir(), 'checker-live-')), profile = 'demo'] =
   process.argv.slice(2);
@@ -33,6 +37,48 @@ function found<T>(value: T | undefined, what: string): T {
   return value;
 }
 
+/** Read the database read-only: policy rows and all history. */
+function rows(file: string) {
+  const database = new DatabaseSync(file, { readOnly: true });
+  try {
+    const history = database
+      .prepare(
+        `SELECT id, subject_kind AS subjectKind, subject_id AS subjectId,
+                capability_key AS capabilityKey, actor, operation, "before", "after", reason
+           FROM policy_history ORDER BY id`,
+      )
+      .all();
+    const current = database
+      .prepare(
+        `SELECT 'plan' AS subjectKind, plan_id AS subjectId, capability_key AS capabilityKey,
+                NULL AS effect, value, revision
+           FROM plan_grants
+         UNION ALL
+         SELECT 'account', account_id, capability_key, effect, value, revision
+           FROM account_overrides`,
+      )
+      .all();
+    return { history, current };
+  } finally {
+    database.close();
+  }
+}
+
+/** Every history page, as the text the API sent. */
+async function historyPages(base: string): Promise<string[]> {
+  const pages: string[] = [];
+  let query = '';
+  for (;;) {
+    const response = await fetch(`${base}/v1/history?limit=100${query}`);
+    const text = await response.text();
+    pages.push(text);
+    const { nextBefore } = JSON.parse(text) as { nextBefore?: number | null };
+    if (typeof nextBefore !== 'number') return pages;
+    query = `&before=${String(nextBefore)}`;
+  }
+}
+
+let pageCount: number;
 const server = await launch({ profile });
 try {
   copyFileSync(server.manifestPath, manifestPath);
@@ -91,46 +137,58 @@ try {
   );
   const base = Number(proValue.get(limit));
 
+  const before = rows(server.databasePath);
+  const initial = { kind: 'initial', historyCount: before.history.length, current: before.current };
+
   const records: TraceRequest[] = [];
   let dispatched = 0;
-  async function send(method: 'GET' | 'PUT', route: string, body?: object): Promise<string | null> {
+  async function send(
+    method: 'GET' | 'PUT' | 'POST',
+    route: string,
+    body: object | null = null,
+    actor: string | null = null,
+    phase: 'warmup' | 'measured' = 'measured',
+  ): Promise<string | null> {
     const seq = ++dispatched;
-    const requestBody = body === undefined ? null : JSON.stringify(body);
-    const actor = method === 'PUT' ? ACTOR : null;
+    const requestBody = body === null ? null : JSON.stringify(body);
     const init: RequestInit =
       requestBody === null
         ? { method }
         : {
             method,
             body: requestBody,
-            headers: { 'content-type': 'application/json', 'x-acting-as': ACTOR },
+            headers: {
+              'content-type': 'application/json',
+              ...(actor === null ? {} : { 'x-acting-as': actor }),
+            },
           };
-    let status: number | null = null;
-    let responseBody: string | null = null;
-    let end: bigint | null = null;
+    const sent = { kind: 'request', seq, phase, method, path: route, actor, requestBody } as const;
     const start = process.hrtime.bigint();
     try {
       const response = await fetch(`${server.baseUrl}${route}`, init);
-      const text = await response.text();
-      end = process.hrtime.bigint();
-      status = response.status;
-      responseBody = text;
+      const responseBody = await response.text();
+      records.push({
+        ...sent,
+        start: String(start),
+        end: String(process.hrtime.bigint()),
+        status: response.status,
+        cacheControl: response.headers.get('cache-control'),
+        responseBody,
+      });
+      return responseBody;
     } catch {
-      // Recorded as dropped; the checker rejects the trace.
+      // Recorded as having no response; the checker rejects the trace.
+      records.push({
+        ...sent,
+        start: String(start),
+        end: null,
+        status: null,
+        cacheControl: null,
+        responseBody: null,
+        failure: 'transport',
+      });
+      return null;
     }
-    records.push({
-      kind: 'request',
-      seq,
-      method,
-      path: route,
-      actor,
-      requestBody,
-      start: String(start),
-      end: end === null ? null : String(end),
-      status,
-      responseBody,
-    });
-    return responseBody;
   }
 
   const evaluation = (account: string, key: string) =>
@@ -146,65 +204,91 @@ try {
     evaluation(a, 'no.such.capability'),
   ];
 
-  let writing = true;
+  const route = () => found(routes[turn++ % routes.length], 'route');
   let turn = 0;
+  for (let k = 0; k < WARMUP_READS; k += 1) await send('GET', route(), null, null, 'warmup');
+
+  const windowStart = process.hrtime.bigint();
+  let writing = true;
   const reader = async () => {
     while (writing) {
-      await send('GET', found(routes[turn++ % routes.length], 'route'));
+      await send('GET', route());
       await sleep(1);
     }
   };
 
   const override = `/v1/accounts/${a}/overrides/${limit}`;
   const planLimit = `/v1/plans/pro/grants/${limit}`;
+  const newGrant = `/v1/plans/${newPlan}/grants/${newKey}`;
   /** Send one edit; the returned revision is the next token. */
-  async function put(route: string, body: object): Promise<number> {
+  async function edit(
+    method: 'PUT' | 'POST',
+    target: string,
+    body: object,
+    actor: string | null = ACTOR,
+  ): Promise<number> {
     await sleep(WRITE_GAP_MS);
-    const text = await send('PUT', route, body);
+    const path = method === 'POST' ? `${target}/remove` : target;
+    const text = await send(method, path, body, actor);
     const parsed = JSON.parse(text ?? '{}') as { policyRevision?: number };
     return parsed.policyRevision ?? -1;
   }
   const writer = async () => {
-    const created = await put(override, {
+    const created = await edit('PUT', override, {
       effect: 'grant',
       value: 7,
       expectedRevision: null,
       reason: 'live run create',
     });
-    const planned = await put(planLimit, { value: base + 5, expectedRevision: 0 });
-    const revoked = await put(override, { effect: 'revoke', expectedRevision: created });
-    await put(`/v1/plans/${newPlan}/grants/${newKey}`, { value: true, expectedRevision: null });
-    const zero = await put(override, { effect: 'grant', value: 0, expectedRevision: revoked });
-    await put(override, { effect: 'grant', value: 0, expectedRevision: zero }); // no-op
-    await put(`/v1/plans/pro/grants/${tier.key}`, { value: otherTier, expectedRevision: 0 });
-    await put(override, { effect: 'grant', value: 9, expectedRevision: created }); // stale: 409
-    await put(planLimit, { value: base + 6, expectedRevision: planned });
+    const planned = await edit('PUT', planLimit, { value: base + 5, expectedRevision: 0 });
+    const revoked = await edit(
+      'PUT',
+      override,
+      { effect: 'revoke', expectedRevision: created },
+      null,
+    );
+    const added = await edit('PUT', newGrant, { value: true, expectedRevision: null });
+    const zero = await edit('PUT', override, {
+      effect: 'grant',
+      value: 0,
+      expectedRevision: revoked,
+    });
+    await edit('PUT', override, { effect: 'grant', value: 0, expectedRevision: zero }); // no-op
+    await edit('PUT', `/v1/plans/pro/grants/${tier.key}`, {
+      value: otherTier,
+      expectedRevision: 0,
+    });
+    await edit('PUT', override, { effect: 'grant', value: 9, expectedRevision: created }); // 409
+    const raised = await edit('PUT', planLimit, { value: base + 6, expectedRevision: planned });
+
+    await edit('POST', override, { expectedRevision: zero, reason: 'live run remove' });
+    await edit('POST', override, { expectedRevision: zero }); // repeated: 409
+    let token = await edit(
+      'PUT',
+      override,
+      { effect: 'revoke', expectedRevision: null },
+      'demo-admin-2',
+    );
+    await edit('POST', newGrant, { expectedRevision: added }, null);
+    await edit('PUT', newGrant, { value: true, expectedRevision: null }, null);
+    await edit('POST', planLimit, { expectedRevision: raised });
+    await edit('PUT', planLimit, { value: base + 7, expectedRevision: null });
+    for (let k = 0; k < EXTRA_CHANGES; k += 1) {
+      token = await edit('PUT', override, {
+        effect: 'grant',
+        value: k,
+        expectedRevision: token,
+      });
+    }
     await sleep(WRITE_GAP_MS);
     writing = false;
   };
 
   await Promise.all([writer(), ...Array.from({ length: READERS }, reader)]);
+  const window = { start: String(windowStart), end: String(process.hrtime.bigint()) };
+  const apiHistory = await historyPages(server.baseUrl);
   await server.stop();
-
-  const database = new DatabaseSync(server.databasePath, { readOnly: true });
-  const history = database
-    .prepare(
-      `SELECT id, subject_kind AS subjectKind, subject_id AS subjectId,
-              capability_key AS capabilityKey, actor, operation, "before", "after", reason
-         FROM policy_history ORDER BY id`,
-    )
-    .all();
-  const current = database
-    .prepare(
-      `SELECT 'plan' AS subjectKind, plan_id AS subjectId, capability_key AS capabilityKey,
-              NULL AS effect, value, revision
-         FROM plan_grants
-       UNION ALL
-       SELECT 'account', account_id, capability_key, effect, value, revision
-         FROM account_overrides`,
-    )
-    .all();
-  database.close();
+  const after = rows(server.databasePath);
 
   const header = {
     kind: 'header',
@@ -213,11 +297,12 @@ try {
     profile,
     manifestSha256: server.manifestSha256,
   };
-  const final = { kind: 'final', history, current, requestCount: dispatched };
+  const final = { kind: 'final', ...after, requestCount: dispatched, apiHistory, window };
   writeFileSync(
     tracePath,
-    [header, ...records, final].map((record) => `${JSON.stringify(record)}\n`).join(''),
+    [header, initial, ...records, final].map((record) => `${JSON.stringify(record)}\n`).join(''),
   );
+  pageCount = apiHistory.length;
 } finally {
   await server.dispose();
 }
@@ -225,10 +310,11 @@ try {
 const report = checkTrace(readFileSync(tracePath, 'utf8'), readFileSync(manifestPath, 'utf8'), {
   actors: ['demo-admin-1', 'demo-admin-2'],
 });
-console.log(JSON.stringify({ profile, verdict: report.verdict, counts: report.counts }));
+const { verdict, counts } = report;
+console.log(JSON.stringify({ profile, verdict, historyPages: pageCount, counts }));
 for (const finding of report.findings.slice(0, 20)) {
   console.log(`${finding.kind} ${finding.code}: ${finding.message}`);
 }
 console.log(`trace ${tracePath}\nmanifest ${manifestPath}`);
-// A run with no overlap would show nothing about ordering.
-if (report.verdict !== 'pass' || report.counts.overlappingReads === 0) process.exitCode = 1;
+// A run with no overlap would show nothing about ordering, one page nothing about paging.
+if (verdict !== 'pass' || counts.overlappingReads === 0 || pageCount < 2) process.exitCode = 1;

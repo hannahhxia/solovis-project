@@ -1,6 +1,8 @@
 /**
  * The deterministic request mix (D18 O25), chosen from the seed manifest only.
- * 25% of reads are on hot pairs (entries the writer edits, and controls).
+ * 25% of reads are on hot pairs (entries the writer edits, and controls). The
+ * writer alternates between one plan grant and one override, and rotates each
+ * through creating, changing, removing, granting and revoking.
  */
 import type { SeedManifest } from '../../tests/reference/manifest.ts';
 
@@ -11,9 +13,15 @@ export interface Pair {
 
 export interface Edit {
   readonly kind: 'plan' | 'override';
+  /** The entry's path, which identifies it and its token. */
+  readonly entry: string;
+  readonly method: 'PUT' | 'POST';
+  /** The request path: the entry's, or its `/remove`. */
   readonly path: string;
-  /** Body for this edit, given the entry's current token (`null` if absent). */
-  body(expectedRevision: number | null): object;
+  /** Every body field except the expected revision. */
+  readonly fields: Readonly<Record<string, unknown>>;
+  /** Sent as `X-Acting-As`, or nothing. */
+  readonly actor: string | null;
 }
 
 /** Small seeded generator (mulberry32), so a run's requests can be repeated. */
@@ -73,6 +81,18 @@ export function createWorkload(manifest: SeedManifest, seed = 20261213) {
     required(items[Math.floor(next() * items.length)], 'item');
   let hotCount = 0;
 
+  const planEntry = `/v1/plans/${planId}/grants/${capabilityKey}`;
+  const overrideEntry = `/v1/accounts/${third}/overrides/${capabilityKey}`;
+
+  /** The plan grant starts present: change it, remove it, create it again. */
+  const planStep = (turn: number): Record<string, unknown> | null =>
+    [{ value: Number(base) + 1 }, null, { value: Number(base) + 2 }][turn % 3] ?? null;
+  /** The override starts absent: grant, revoke, grant again, remove. */
+  const overrideStep = (turn: number): Record<string, unknown> | null =>
+    [{ effect: 'grant', value: 7 }, { effect: 'revoke' }, { effect: 'grant', value: 9 }, null][
+      turn % 4
+    ] ?? null;
+
   return {
     /** The pair for read number `index`: every fourth one is hot. */
     read(index: number): Pair {
@@ -84,29 +104,25 @@ export function createWorkload(manifest: SeedManifest, seed = 20261213) {
     },
     /** The entries the writer changes, with their seeded tokens. */
     seededTokens: new Map<string, number | null>([
-      [`/v1/plans/${planId}/grants/${capabilityKey}`, 0],
-      [`/v1/accounts/${third}/overrides/${capabilityKey}`, null],
+      [planEntry, 0],
+      [overrideEntry, null],
     ]),
     /** Edit number `k`: alternately the plan grant and the override. */
     edit(k: number): Edit {
-      const turn = Math.floor(k / 2);
-      if (k % 2 === 0) {
-        return {
-          kind: 'plan',
-          path: `/v1/plans/${planId}/grants/${capabilityKey}`,
-          body: (expectedRevision) => ({
-            value: Number(base) + 1 + (turn % 2),
-            expectedRevision,
-          }),
-        };
-      }
+      const kind = k % 2 === 0 ? 'plan' : 'override';
+      const entry = kind === 'plan' ? planEntry : overrideEntry;
+      const step = (kind === 'plan' ? planStep : overrideStep)(Math.floor(k / 2));
+      // A third of the edits give an identity and a reason, a third only an
+      // identity and a third neither.
+      const actor = k % 3 === 2 ? null : k % 3 === 0 ? 'demo-admin-1' : 'demo-admin-2';
+      const reason = k % 3 === 0 ? { reason: `benchmark edit ${String(k)}` } : {};
       return {
-        kind: 'override',
-        path: `/v1/accounts/${third}/overrides/${capabilityKey}`,
-        body: (expectedRevision) =>
-          turn % 2 === 0
-            ? { effect: 'grant', value: 7 + turn, expectedRevision }
-            : { effect: 'revoke', expectedRevision },
+        kind,
+        entry,
+        method: step === null ? 'POST' : 'PUT',
+        path: step === null ? `${entry}/remove` : entry,
+        fields: { ...step, ...reason },
+        actor,
       };
     },
   };

@@ -1,5 +1,10 @@
 /**
- * `node benchmarks/checker/cli.ts <trace> --manifest <path> [--actors a,b] [--schedule path]`
+ * `node benchmarks/checker/cli.ts <trace> --manifest <path> --schedule <path> [--actors a,b]`
+ *
+ * `--actors` lists the server's configured simulated identities; without it an
+ * edit that carries one is rejected. `--diagnostic` replays a trace without the
+ * independent arrival schedule, so it cannot show that nothing is missing and
+ * is not acceptance evidence.
  *
  * Exit 0 pass, 1 correctness failure, 3 invalid or incomplete evidence (also
  * for any usage, file or checker error). Invalid evidence outranks failure (O23).
@@ -19,11 +24,19 @@ try {
       manifest: { type: 'string' },
       actors: { type: 'string' },
       schedule: { type: 'string' },
+      diagnostic: { type: 'boolean', default: false },
     },
   });
   const [trace, ...rest] = positionals;
-  if (trace === undefined || rest.length > 0 || values.manifest === undefined) {
-    throw new Error('usage: cli.ts <trace> --manifest <path> [--actors a,b] [--schedule path]');
+  if (
+    trace === undefined ||
+    rest.length > 0 ||
+    values.manifest === undefined ||
+    (values.schedule === undefined && !values.diagnostic)
+  ) {
+    throw new Error(
+      'usage: cli.ts <trace> --manifest <path> (--schedule path | --diagnostic) [--actors a,b]',
+    );
   }
   const report = checkTrace(readFileSync(trace, 'utf8'), readFileSync(values.manifest, 'utf8'), {
     actors: values.actors === undefined ? [] : values.actors.split(','),
@@ -34,7 +47,8 @@ try {
   });
   const byCode: Record<string, number> = {};
   for (const { code } of report.findings) byCode[code] = (byCode[code] ?? 0) + 1;
-  console.log(JSON.stringify({ verdict: report.verdict, counts: report.counts, findings: byCode }));
+  const { verdict, scheduleChecked, counts } = report;
+  console.log(JSON.stringify({ verdict, scheduleChecked, counts, findings: byCode }));
   for (const finding of report.findings.slice(0, SHOWN)) {
     console.log(`${finding.kind} ${finding.code}: ${finding.message}`);
   }

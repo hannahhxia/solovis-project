@@ -1,0 +1,288 @@
+/**
+ * One measured run against a fresh server on a fresh database (D18 O23, O25):
+ * warm-up, drain, then the window of open-loop reads with one serial writer.
+ * Everything the checkers need is written to the output directory; judging the
+ * run is not done here.
+ */
+import Database from 'better-sqlite3';
+import { execFileSync } from 'node:child_process';
+import diagnostics from 'node:diagnostics_channel';
+import { copyFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
+import path from 'node:path';
+import { launch } from '../../tests/support/launcher.ts';
+import { readSeedManifest } from '../../tests/reference/manifest.ts';
+import type { ScheduledRequest } from '../checker/schedule.ts';
+import { TRACE_CLOCK, TRACE_VERSION } from '../checker/trace.ts';
+import { account, editSucceeded } from './accounting.ts';
+import { checkSeedBaseline } from './baseline.ts';
+import { coverage } from './coverage.ts';
+import {
+  DEADLINE_MS,
+  MAX_IN_FLIGHT,
+  MAX_QUEUED,
+  NOTHING,
+  ms,
+  openLoop,
+  realClock,
+  send,
+  type Exchange,
+  type Phase,
+} from './dispatch.ts';
+import { percentiles } from './percentiles.ts';
+import { createWorkload } from './workload.ts';
+
+export interface CaptureOptions {
+  readonly profile: 'demo' | 'acceptance';
+  readonly edits: boolean;
+  readonly rate: number;
+  readonly warmupSeconds: number;
+  readonly seconds: number;
+  readonly out: string;
+  /** Run the server from its sources rather than the build. */
+  readonly fromSource?: boolean;
+  /** Test seam: stands between the harness and the server. */
+  readonly request?: typeof fetch;
+}
+
+const fileSize = (file: string) => {
+  try {
+    return statSync(file).size;
+  } catch {
+    return 0;
+  }
+};
+
+function output(command: string, args: string[]): string {
+  try {
+    return execFileSync(command, args, { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
+function environment() {
+  return {
+    commit: output('git', ['rev-parse', 'HEAD']),
+    uncommittedChanges: output('git', ['status', '--porcelain']) !== '',
+    node: process.version,
+    os: `${os.type()} ${os.release()} ${os.arch()}`,
+    cpu: os.cpus()[0]?.model ?? 'unknown',
+    cpus: os.cpus().length,
+    memoryBytes: os.totalmem(),
+    power: /'([^']+)'/.exec(output('pmset', ['-g', 'batt']))?.[1] ?? 'unknown',
+  };
+}
+
+const CURRENT = `SELECT 'plan' AS subjectKind, plan_id AS subjectId,
+    capability_key AS capabilityKey, NULL AS effect, value, revision FROM plan_grants
+  UNION ALL
+  SELECT 'account', account_id, capability_key, effect, value, revision FROM account_overrides`;
+const HISTORY = `SELECT id, at, subject_kind AS subjectKind, subject_id AS subjectId,
+    capability_key AS capabilityKey, actor, operation, "before", "after", reason
+  FROM policy_history ORDER BY id`;
+
+function readDatabase<T>(file: string, read: (db: Database.Database) => T): T {
+  const db = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    return db.transaction(() => read(db))();
+  } finally {
+    db.close();
+  }
+}
+
+/** The bodies of every history page, as the API returned them, newest first. */
+async function historyPages(base: string): Promise<string[]> {
+  const pages: string[] = [];
+  let before: number | null = null;
+  do {
+    const query: string = before === null ? '' : `&before=${String(before)}`;
+    const response = await fetch(`${base}/v1/history?limit=100${query}`);
+    const text = await response.text();
+    if (response.status !== 200) throw new Error(`history read failed: ${text}`);
+    pages.push(text);
+    before = (JSON.parse(text) as { nextBefore: number | null }).nextBefore;
+  } while (before !== null);
+  return pages;
+}
+
+export async function capture(options: CaptureOptions) {
+  const { profile, edits, rate, warmupSeconds, seconds } = options;
+  const directory = path.resolve(
+    options.out,
+    `${new Date().toISOString().replaceAll(':', '-')}-${edits ? 'edits' : 'reads'}`,
+  );
+  mkdirSync(directory, { recursive: true });
+  const env = environment();
+  const { fromSource = false, request = fetch } = options;
+  let connections = 0;
+  const connected = () => {
+    connections += 1;
+  };
+  diagnostics.subscribe('undici:client:connected', connected);
+  const server = await launch({ profile, fromSource, env: { ENTITLEMENTS_METRICS: '1' } });
+  try {
+    const manifest = readSeedManifest(server.manifestPath);
+    checkSeedBaseline(server.databasePath, manifest);
+    const initial = readDatabase(server.databasePath, (db) => ({
+      kind: 'initial',
+      historyCount: db.prepare('SELECT COUNT(*) FROM policy_history').pluck().get() as number,
+      current: db.prepare(CURRENT).all(),
+    }));
+    const workload = createWorkload(manifest);
+    const now = () => realClock.now();
+    const readPlan = (count: number, firstSeq: number, start: bigint): ScheduledRequest[] =>
+      Array.from({ length: count }, (_, i) => {
+        const { accountId, capabilityKey } = workload.read(i);
+        return {
+          seq: firstSeq + i,
+          method: 'GET',
+          path: `/v1/accounts/${accountId}/entitlements/${capabilityKey}`,
+          actor: null,
+          intent: null,
+          due: String(start + BigInt(Math.round((i * 1e9) / rate))),
+        };
+      });
+    const reader = (phase: Phase) => (planned: ScheduledRequest) =>
+      send(server.baseUrl, planned, phase, NOTHING, realClock, request);
+
+    const warmupCount = Math.round(rate * warmupSeconds);
+    const warmupPlan = readPlan(warmupCount, 0, now() + 500_000_000n);
+    const warmup = await openLoop(warmupPlan, 'warmup', reader('warmup'));
+    const walBefore = fileSize(`${server.databasePath}-wal`);
+
+    const count = Math.round(rate * seconds);
+    // Reserve time to build the schedule before the common read and write origin.
+    const windowStart = now() + 1_000_000_000n;
+    const windowEnd = windowStart + BigInt(Math.round(seconds * 1e9));
+    const measuredPlan = readPlan(count, warmupCount, windowStart);
+    const planned = Array.from({ length: edits ? seconds : 0 }, (_, k) => workload.edit(k));
+    const writePlan = planned.map((edit, k): ScheduledRequest => ({
+      seq: warmupCount + count + k,
+      method: edit.method,
+      path: edit.path,
+      actor: edit.actor,
+      intent: edit.fields,
+      due: String(windowStart + BigInt((k + 0.5) * 1e9)),
+    }));
+    if (now() >= windowStart) throw new Error('schedule preparation exceeded its lead time');
+    while (now() + 2_000_000n < windowStart) await realClock.sleep(1);
+
+    const delay = monitorEventLoopDelay({ resolution: 10 });
+    delay.enable();
+    const cpuBefore = process.cpuUsage();
+    const tokens = new Map(workload.seededTokens);
+    const writer = async () => {
+      const writes: Exchange[] = [];
+      for (const [k, slot] of writePlan.entries()) {
+        while (now() < BigInt(slot.due)) await realClock.sleep(1);
+        const edit = planned[k];
+        if (edit === undefined) continue;
+        // Every scheduled edit is sent: a failure is recorded, never skipped.
+        const outgoing = {
+          body: JSON.stringify({
+            ...edit.fields,
+            expectedRevision: tokens.get(edit.entry) ?? null,
+          }),
+          actor: edit.actor,
+        };
+        const result = await send(server.baseUrl, slot, 'measured', outgoing, realClock, request);
+        writes.push(result);
+        if (editSucceeded(result)) {
+          const saved = JSON.parse(result.responseBody ?? '') as {
+            entry: { revision: number } | null;
+          };
+          tokens.set(edit.entry, saved.entry?.revision ?? null);
+        }
+      }
+      return writes;
+    };
+    const [measured, writes] = await Promise.all([
+      openLoop(measuredPlan, 'measured', reader('measured')),
+      writer(),
+    ]);
+    delay.disable();
+    const harnessCpu = process.cpuUsage(cpuBefore);
+    const walAfter = fileSize(`${server.databasePath}-wal`);
+    const apiHistory = await historyPages(server.baseUrl);
+    const exitCode = await server.stop();
+
+    const schedule = [...warmupPlan, ...measuredPlan, ...writePlan];
+    const records = [...warmup, ...measured, ...writes];
+    const final = readDatabase(server.databasePath, (db) => ({
+      kind: 'final',
+      history: db.prepare(HISTORY).all(),
+      current: db.prepare(CURRENT).all(),
+      requestCount: schedule.length,
+      apiHistory,
+      window: { start: String(windowStart), end: String(windowEnd) },
+    }));
+    const header = {
+      kind: 'header',
+      version: TRACE_VERSION,
+      clock: TRACE_CLOCK,
+      profile,
+      manifestSha256: server.manifestSha256,
+    };
+    const lines = [
+      header,
+      initial,
+      ...records.map(({ queued: _, ...record }) => record),
+      final,
+    ].map((record) => JSON.stringify(record));
+    const tracePath = path.join(directory, 'trace.jsonl');
+    writeFileSync(tracePath, `${lines.join('\n')}\n`);
+    // The checker compares the bytes, so the original file is kept.
+    copyFileSync(server.manifestPath, path.join(directory, 'manifest.json'));
+    writeFileSync(path.join(directory, 'schedule.json'), JSON.stringify(schedule));
+
+    const due = (r: Exchange) => BigInt(r.due);
+    const serverLog = server.output().split('\n');
+    const metrics = serverLog.find((line) => line.startsWith('metrics '));
+    const settings = serverLog.find((line) => line.includes('database verified'));
+    const run = {
+      environment: env,
+      run: {
+        profile,
+        edits,
+        offeredRate: rate,
+        warmupSeconds,
+        windowSeconds: seconds,
+        maxInFlight: MAX_IN_FLIGHT,
+        maxQueued: MAX_QUEUED,
+        deadlineMs: DEADLINE_MS,
+        transport: 'HTTP on loopback, without TLS',
+        processes: 'one server, one harness with its writer',
+      },
+      accounting: account(records, windowEnd),
+      coverage: coverage(manifest, measured, writes, windowEnd),
+      generator: {
+        latenessMs: percentiles(measured.map((r) => ms(due(r), r.queued ?? due(r)))),
+        queueingMs: percentiles(measured.map((r) => ms(r.queued ?? due(r), BigInt(r.start)))),
+        eventLoopDelayP99Ms: Math.max(0, delay.percentile(99) / 1e6 - 10),
+        cpuMs: {
+          user: Math.round(harnessCpu.user / 1000),
+          system: Math.round(harnessCpu.system / 1000),
+        },
+        rssBytes: process.memoryUsage().rss,
+        /** Connections are reused: far fewer than requests (O25). */
+        connectionsOpened: connections,
+      },
+      server: {
+        exitCode,
+        metrics:
+          metrics === undefined ? null : (JSON.parse(metrics.slice('metrics '.length)) as object),
+        database: settings === undefined ? null : (JSON.parse(settings) as object),
+      },
+      walBytes: { before: walBefore, after: walAfter },
+    };
+    writeFileSync(path.join(directory, 'run.json'), `${JSON.stringify(run, null, 2)}\n`);
+    return { directory, tracePath, run };
+  } finally {
+    diagnostics.unsubscribe('undici:client:connected', connected);
+    await server.dispose();
+  }
+}

@@ -3,10 +3,12 @@ import type { TraceRequest } from './trace.ts';
 
 export interface ScheduledRequest {
   readonly seq: number;
-  readonly method: 'GET' | 'PUT';
+  readonly method: 'GET' | 'PUT' | 'POST';
   readonly path: string;
+  /** The `X-Acting-As` value planned, or `null`. */
+  readonly actor: string | null;
   readonly due: string;
-  /** The planned edit fields, excluding the token learned from earlier writes. */
+  /** The planned request body, excluding the token learned from earlier writes. */
   readonly intent: object | null;
 }
 
@@ -26,7 +28,7 @@ export function scheduleMismatch(
       planned.seq !== index ||
       typeof planned.due !== 'string' ||
       !/^(0|[1-9][0-9]*)$/.test(planned.due) ||
-      (planned.method !== 'GET' && planned.method !== 'PUT') ||
+      (planned.method !== 'GET' && planned.method !== 'PUT' && planned.method !== 'POST') ||
       typeof planned.path !== 'string'
     ) {
       return `invalid planned slot ${String(index)}`;
@@ -36,6 +38,7 @@ export function scheduleMismatch(
       actual === undefined ||
       actual.method !== planned.method ||
       actual.path !== planned.path ||
+      actual.actor !== planned.actor ||
       actual.due !== planned.due ||
       BigInt(actual.start) < BigInt(planned.due)
     ) {
