@@ -11,7 +11,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { launch } from '../../tests/support/launcher.ts';
-import { readSeedManifest } from '../../tests/reference/manifest.ts';
+import { readSeedManifest, type SeedManifest } from '../../tests/reference/manifest.ts';
 import {
   TRACE_CLOCK,
   TRACE_VERSION,
@@ -45,7 +45,9 @@ const ms = (from: bigint, to: bigint) => Number(to - from) / 1e6;
 const sleep = (milliseconds: number) => new Promise((settle) => setTimeout(settle, milliseconds));
 
 interface Exchange extends TraceRequest {
-  readonly due: bigint;
+  readonly due: string;
+  /** When the scheduler queued it; the wait after this is queueing, not lateness. */
+  queued?: bigint;
 }
 
 let seq = 0;
@@ -86,7 +88,7 @@ async function send(
     end: end === null ? null : String(end),
     status,
     responseBody: text,
-    due,
+    due: String(due),
   };
 }
 
@@ -94,7 +96,7 @@ async function send(
 async function openLoop(count: number, read: (index: number, due: bigint) => Promise<Exchange>) {
   const results: Exchange[] = [];
   const pending = new Set<Promise<void>>();
-  const queue: [number, bigint][] = [];
+  const queue: [number, bigint, bigint][] = [];
   const interval = 1e9 / rate;
   const began = now();
   let next = 0;
@@ -104,6 +106,7 @@ async function openLoop(count: number, read: (index: number, due: bigint) => Pro
       const item = queue.shift();
       if (item === undefined) return;
       const task = read(item[0], item[1]).then((result) => {
+        result.queued = item[2];
         results.push(result);
         pending.delete(task);
         pump();
@@ -117,7 +120,7 @@ async function openLoop(count: number, read: (index: number, due: bigint) => Pro
       const due = began + BigInt(Math.round(next * interval));
       if (due > at) break;
       if (queue.length >= MAX_QUEUED) dropped += 1;
-      else queue.push([next, due]);
+      else queue.push([next, due, now()]);
     }
     pump();
     await sleep(1);
@@ -134,6 +137,73 @@ function percentiles(samples: number[]) {
     return value === undefined ? null : Math.round(value * 100) / 100;
   };
   return { count: sorted.length, p50: at(50), p95: at(95), p99: at(99), max: at(100) };
+}
+
+interface Decision {
+  readonly type: string;
+  readonly allowed: boolean;
+  readonly policyRevision: number;
+  readonly explanation: { readonly source: string };
+}
+
+/**
+ * Coverage of the entries actually being edited (O25): an edit is only tested
+ * by reads it could change. For a plan edit, reads by accounts on the plan that
+ * no override decides; for an override edit, reads by that account.
+ */
+function affectedCoverage(manifest: SeedManifest, reads: Exchange[], writes: Exchange[]) {
+  const planOf = new Map(manifest.accounts.map(([id, , plan]) => [id, plan]));
+  const parsed = reads.flatMap((r) => {
+    if (r.status !== 200 || r.end === null) return [];
+    const [, , , account = '', , key = ''] = r.path.split('/');
+    const body = JSON.parse(r.responseBody ?? '') as Decision;
+    return [{ account, key, body, start: BigInt(r.start), end: BigInt(r.end) }];
+  });
+  const mix: Record<string, number> = {};
+  for (const { body } of parsed) {
+    const name = `${body.type}/${body.explanation.source}/${body.allowed ? 'allowed' : 'denied'}`;
+    mix[name] = (mix[name] ?? 0) + 1;
+  }
+  const second = 1_000_000_000n;
+  const edits = writes.flatMap((w) => {
+    if (w.end === null || (w.status !== 200 && w.status !== 201)) return [];
+    const [, , root, subject = '', , key = ''] = w.path.split('/');
+    const kind = root === 'plans' ? 'plan' : 'override';
+    const revision = (JSON.parse(w.responseBody ?? '') as { policyRevision: number })
+      .policyRevision;
+    const [start, end] = [BigInt(w.start), BigInt(w.end)];
+    const affected = parsed.filter(
+      (r) =>
+        r.key === key &&
+        (kind === 'override'
+          ? r.account === subject
+          : planOf.get(r.account) === subject && r.body.explanation.source !== 'override'),
+    );
+    const during = affected.filter((r) => r.start <= end && r.end >= start);
+    return [
+      {
+        kind,
+        before: affected.filter((r) => r.end < start && r.end >= start - second).length,
+        after: affected.filter((r) => r.start > end && r.start <= end + second).length,
+        during: during.length,
+        sawBoth:
+          during.some((r) => r.body.policyRevision < revision) &&
+          during.some((r) => r.body.policyRevision >= revision),
+      },
+    ];
+  });
+  const summary = (kind: string) => {
+    const mine = edits.filter((e) => e.kind === kind);
+    return {
+      edits: mine.length,
+      fewestReadsInSecondBefore: Math.min(...mine.map((e) => e.before)),
+      fewestReadsInSecondAfter: Math.min(...mine.map((e) => e.after)),
+      readsOverlapping: mine.reduce((total, e) => total + e.during, 0),
+      editsWithNoOverlap: mine.filter((e) => e.during === 0).length,
+      editsSeenBothWays: mine.filter((e) => e.sawBoth).length,
+    };
+  };
+  return { plan: summary('plan'), override: summary('override'), decisionMix: mix };
 }
 
 const fileSize = (file: string) => {
@@ -205,7 +275,6 @@ try {
   const windowEnd = windowStart + BigInt(seconds * 1e9);
   const tokens = new Map(workload.seededTokens);
   const writes: Exchange[] = [];
-  const writeKinds: string[] = [];
   const writer = async () => {
     for (let k = 0; withEdits && k < seconds; k += 1) {
       const due = windowStart + BigInt((k + 0.5) * 1e9);
@@ -214,7 +283,6 @@ try {
       const body = JSON.stringify(edit.body(tokens.get(edit.path) ?? null));
       const result = await send(server.baseUrl, 'PUT', edit.path, body, due);
       writes.push(result);
-      writeKinds.push(edit.kind);
       if (result.status !== 200 && result.status !== 201) return;
       const saved = JSON.parse(result.responseBody ?? '') as { entry: { revision: number } };
       tokens.set(edit.path, saved.entry.revision);
@@ -238,7 +306,7 @@ try {
       profile,
       manifestSha256: server.manifestSha256,
     },
-    ...[...measured.results, ...writes].map(({ due: _, ...record }) => record),
+    ...[...measured.results, ...writes].map(({ queued: _, ...record }) => record),
     finalRecord(server.databasePath, requestCount),
   ];
   const tracePath = path.join(directory, 'trace.jsonl');
@@ -255,26 +323,19 @@ try {
   const reads = measured.results;
   const good = reads.filter((r) => r.status === 200 && r.end !== null);
   const inWindow = good.filter((r) => BigInt(r.end ?? 0) <= windowEnd);
-  const late = good.filter((r) => ms(r.due, BigInt(r.end ?? 0)) > DEADLINE_MS);
+  const due = (r: Exchange) => BigInt(r.due);
+  const late = good.filter((r) => ms(due(r), BigInt(r.end ?? 0)) > DEADLINE_MS);
   const dispatched = percentiles(good.map((r) => ms(BigInt(r.start), BigInt(r.end ?? 0))));
-  const fromDue = percentiles(good.map((r) => ms(r.due, BigInt(r.end ?? 0))));
-  const lateness = percentiles(reads.map((r) => ms(r.due, BigInt(r.start))));
+  const fromDue = percentiles(good.map((r) => ms(due(r), BigInt(r.end ?? 0))));
+  const lateness = percentiles(reads.map((r) => ms(due(r), r.queued ?? due(r))));
+  const queueing = percentiles(reads.map((r) => ms(r.queued ?? due(r), BigInt(r.start))));
   const written = writes.filter((w) => w.status === 200 || w.status === 201);
-  const overlapping = (kind: string) =>
-    writes.reduce(
-      (total, w, k) =>
-        writeKinds[k] !== kind || w.end === null
-          ? total
-          : total +
-            good.filter(
-              (r) => BigInt(r.start) < BigInt(w.end ?? 0) && BigInt(r.end ?? 0) > BigInt(w.start),
-            ).length,
-      0,
-    );
+  const coverage = affectedCoverage(manifest, reads, writes);
   const rounded = (nanoseconds: number) => Math.round((nanoseconds / 1e6 - 10) * 100) / 100;
   const harnessDelayP99 = Math.max(0, rounded(delay.percentile(99)));
   const achieved = Math.round((inWindow.length / seconds) * 10) / 10;
-  const failures = reads.length - good.length + measured.dropped + late.length;
+  const warmupFailed = warmup.results.filter((r) => r.status !== 200).length + warmup.dropped;
+  const failures = reads.length - good.length + measured.dropped + late.length + warmupFailed;
   const within = (p: ReturnType<typeof percentiles>) =>
     p.p50 !== null && p.p50 <= 5 && (p.p95 ?? Infinity) <= 10 && (p.p99 ?? Infinity) <= 20;
   const criteria = {
@@ -283,8 +344,9 @@ try {
     latencyFromDue: within(fromDue),
     noFailures: failures === 0 && (!withEdits || written.length === seconds),
     checker:
-      !withEdits ||
-      (checker.status === 0 && overlapping('plan') > 0 && overlapping('override') > 0),
+      checker.status === 0 &&
+      (!withEdits ||
+        (coverage.plan.readsOverlapping > 0 && coverage.override.readsOverlapping > 0)),
   };
   const report = {
     profile,
@@ -307,14 +369,10 @@ try {
       scheduled: withEdits ? seconds : 0,
       succeeded: written.length,
       latencyMs: percentiles(written.map((w) => ms(BigInt(w.start), BigInt(w.end ?? 0)))),
-      readsOverlappingPlan: overlapping('plan'),
-      readsOverlappingOverride: overlapping('override'),
     },
-    warmup: {
-      completed: warmup.results.length,
-      failed: warmup.results.filter((r) => r.status !== 200).length + warmup.dropped,
-    },
-    generator: { latenessMs: lateness, eventLoopDelayP99Ms: harnessDelayP99 },
+    coverage,
+    warmup: { completed: warmup.results.length, failed: warmupFailed },
+    generator: { latenessMs: lateness, queueingMs: queueing, eventLoopDelayP99Ms: harnessDelayP99 },
     server: { exitCode, ...(metricsLine === undefined ? {} : (JSON.parse(metricsLine) as object)) },
     walBytes: { before: walBefore, after: walAfter },
     checker: { exitCode: checker.status, output: `${checker.stdout}${checker.stderr}`.trim() },

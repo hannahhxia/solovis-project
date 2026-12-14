@@ -28,6 +28,8 @@ export interface TraceRequest {
   /** The `X-Acting-As` value sent, or `null`. */
   readonly actor: string | null;
   readonly requestBody: string | null;
+  /** When it was scheduled to be sent (O25). The checker does not use it. */
+  readonly due?: string;
   /** Just before the request was handed to the HTTP client. */
   readonly start: string;
   /** After the whole response was received; `null` if none was. */
