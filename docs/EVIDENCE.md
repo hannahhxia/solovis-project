@@ -633,6 +633,12 @@ only change under `tests/reference` is a header comment in one test file.
 **Not checked by anyone:** Linux beyond the owner-reported CI runs, a screen
 reader, other browsers, override edits seen from both sides under load.
 
+**Clean checkout:** at `bb718cc`, a fresh clone ran `npm ci`, `db:init`, `build`,
+served requests, stopped cleanly and passed `npm run verify` (2,059 and 18
+browser tests), leaving no uncommitted file:
+[log](evidence/m5-t08/clean-checkout.log). Same machine, not a new one; the
+README walkthrough is M6-T03.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
