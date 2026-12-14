@@ -5,7 +5,7 @@
   "description": "Entitlements API: pure domain, SQLite persistence, evaluation and management services, Fastify HTTP boundary.",
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/persistence/migrations', 'dist/persistence/migrations', { recursive: true })\""
   },
   "dependencies": {
     "@fastify/type-provider-typebox": "6.3.1",
