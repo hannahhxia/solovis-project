@@ -263,7 +263,9 @@ Frozen for the page tasks: `EntryEditor` (capability, target, entry, `version` f
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
 | Review of `7bcfc55..db15975` | code reading, reproductions against the built server, 45 injected faults | E1 | Accept after fixes. One critical defect (a creation, answered 201, was reported as unknown), two high, two medium-low and three low. T01 acceptable with notes | none saved | `db15975` | Independent agent |
-| Fixes | `npm run verify`, `verify:negative`, `test:browser`; the reviewer's faults and new ones re-injected | E1 | 1687 tests, 7 of 7, 5 browser tests. Faults still unnoticed are each behind a second safeguard (aborted or other-address data, start, cancel, change and field locking while saving) | `tests/web/client-api.test.ts` and the web tests | `2850588` | Re-check pending |
+| Fixes | `npm run verify`, `verify:negative`, `test:browser`; the reviewer's faults and new ones re-injected | E1 | 1687 tests, 7 of 7, 5 browser tests. Faults still unnoticed are each behind a second safeguard (aborted or other-address data, start, cancel, change and field locking while saving) | `tests/web/client-api.test.ts` and the web tests | `2850588` | Re-checked, next row |
+| Re-check of `db15975..934cb52` | reproductions and 47 faults | E1 | Accept after fixes: the critical defect fixed; one earlier finding partly fixed, two new defects in the held entry, two minor | none saved | `934cb52` | Independent agent |
+| Re-check fixes | `npm run verify`, `test:browser`; 7 faults in the fixes | E1 | 1691 tests, 5 browser tests, 7 of 7 caught | web tests | `66d7205` | Lead; not independently re-checked |
 
 **Limitation, for M4-T03 and T04:** leaving a row or reloading the browser while a save is in flight loses its outcome, with no warning. A committed change still appears in history.
 
