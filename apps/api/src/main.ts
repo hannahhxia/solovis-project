@@ -6,9 +6,11 @@ import { createApp } from './app.js';
 import { ACTORS, HOST, SHUTDOWN_TIMEOUT_MS, readConfig } from './config.js';
 import { collectMetrics } from './metrics.js';
 import { createEvaluationRepository } from './persistence/evaluation.js';
+import { createReadRepository } from './persistence/reads.js';
 import { openExistingDatabase } from './persistence/startup.js';
 import { createEvaluationService } from './services/evaluation.js';
 import { createManagementService } from './services/management.js';
+import { createReadService } from './services/reads.js';
 
 async function start(): Promise<void> {
   const config = readConfig();
@@ -16,6 +18,10 @@ async function start(): Promise<void> {
   const app = createApp({
     evaluation: createEvaluationService(createEvaluationRepository(db)),
     management: createManagementService({ db, actors: ACTORS }),
+    reads: createReadService({
+      catalog: createReadRepository(db),
+      actors: ACTORS,
+    }),
     logger: true,
   });
   const metrics = config.metrics ? collectMetrics() : undefined;

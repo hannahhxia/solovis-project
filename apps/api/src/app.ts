@@ -9,7 +9,9 @@ import { handleError, sendError } from './http/errors.js';
 import { createConnectionGuard } from './http/protocol.js';
 import { evaluationRoutes } from './http/evaluation.js';
 import { mutationRoutes, type ManagementService } from './http/mutation.js';
+import { readRoutes } from './http/read.js';
 import type { EvaluationService } from './services/evaluation.js';
+import type { ReadService } from './services/reads.js';
 
 export const BODY_LIMIT_BYTES = 16 * 1024;
 export const RECEIVE_TIMEOUT_MS = 10_000;
@@ -21,6 +23,8 @@ export interface AppOptions {
   readonly evaluation: EvaluationService;
   /** Without it the application is read-only. */
   readonly management?: ManagementService;
+  /** Catalog, detail and search reads. */
+  readonly reads?: ReadService;
   /** Off by default. Request bodies, actors and reasons are never logged. */
   readonly logger?: FastifyServerOptions['logger'];
   /** Shortened only by tests. */
@@ -30,6 +34,7 @@ export interface AppOptions {
 export function createApp({
   evaluation,
   management,
+  reads,
   logger = false,
   receiveTimeoutMs = RECEIVE_TIMEOUT_MS,
 }: AppOptions) {
@@ -105,6 +110,7 @@ export function createApp({
   app.setErrorHandler(handleError);
   app.setNotFoundHandler((_request, reply) => sendError(reply, 'route_not_found'));
   app.register(evaluationRoutes, { service: evaluation });
+  if (reads !== undefined) app.register(readRoutes, { service: reads });
   if (management !== undefined) app.register(mutationRoutes, { service: management });
   return app;
 }

@@ -25,7 +25,7 @@ export interface CapabilityRow {
 const capabilityCheck = Compile(Capability);
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-function decodeText(bytes: Buffer, what: string): string {
+export function decodeText(bytes: Buffer, what: string): string {
   try {
     return utf8.decode(bytes);
   } catch {
@@ -34,7 +34,7 @@ function decodeText(bytes: Buffer, what: string): string {
 }
 
 /** Stored JSON must be exactly what `JSON.stringify` writes. */
-function parseCanonical(bytes: Buffer, what: string): unknown {
+export function parseCanonical(bytes: Buffer, what: string): unknown {
   const text = decodeText(bytes, what);
   let value: unknown;
   try {
