@@ -2,56 +2,190 @@ reqs not read
 
 # Solovis Entitlements Service
 
-> **Status: in development.** The API is implemented; the web UI has plan, account and entitlement-check pages, with change history on the plan and account pages. This README is a stub; the reviewer guide (prerequisites, `npm ci`, `npm run db:init`, `npm run build`, `npm start`, `npm run verify`, `npm run benchmark`) is written in task M6-T01.
+Answers "may this account use this capability, and at what value?" from plans and
+per-account overrides, explains the answer, keeps a history of every change and
+has an admin UI. It is a **local demonstration on synthetic data with no
+authentication**. Core behaviour is implemented and verified; the optional stretch
+goals are not built. See [`DECISIONS.md`](DECISIONS.md) for why, and
+[`docs/EVIDENCE.md`](docs/EVIDENCE.md) for what was actually run.
 
-The very first line of this file must stay exactly `reqs not read` (REQUIREMENTS.md R3, AC4). An automated check enforces this.
+## Run it
+
+You need Node.js 26.15.0 (in [`.nvmrc`](.nvmrc), bundled with npm 11.21.3); other
+major versions are refused. No Docker, database server or account is needed.
+Tested on macOS 14.4.1 (Apple M1 Pro) and, in CI, Ubuntu 24.04 x64. Windows is
+untested.
+
+```bash
+npm ci
+```
+
+```bash
+npm run db:init
+```
+
+```bash
+npm run build
+```
+
+```bash
+npm start
+```
+
+Open <http://127.0.0.1:3000>. Stop with Ctrl-C. `ENTITLEMENTS_PORT` changes the
+port. Dependency install scripts are blocked on purpose; `better-sqlite3` ships
+prebuilt binaries.
+
+## A short walkthrough
+
+The demo seed is deterministic, so these are the same on every fresh database.
+
+1. **Check** (the "Check entitlement" page). Each result says whether it was
+   allowed, the value, and whether the plan, an override or the default decided.
+
+   | Account | Capability | What it shows |
+   | --- | --- | --- |
+   | `acct_000003` | `portfolios.max` | Allowed 25, from the `pro` plan |
+   | `acct_000003` | `users.max` | Allowed with a limit of 0: zero is a grant |
+   | `acct_000003` | `api.access` | Denied by default: nothing grants it |
+   | `acct_000002` | `api.access` | Granted by an override |
+   | `acct_000001` | `support.tier` | Revoked by an override |
+
+2. **Edit a plan.** Under Plans, open Pro, change `portfolios.max` to 30 with a
+   reason, and save. The change appears in the history below, and checking
+   `acct_000003` again gives 30.
+3. **Override an account.** Open `acct_000003` under Accounts, grant `api.access`,
+   check it, then remove the override.
+4. **Competing edits.** Open a plan in two tabs, save in one, then save the same
+   row in the other: it reports a conflict and keeps your draft for review.
+
+The same answers over HTTP:
+
+```bash
+curl http://127.0.0.1:3000/v1/accounts/acct_000003/entitlements/portfolios.max
+```
+
+Routes, errors and response shapes are defined in `packages/shared/src/` and
+described in D14 of [`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md).
+
+## What is guaranteed
+
+An evaluation that starts after an edit is acknowledged sees that edit or a newer
+state. One that overlaps an edit may see the old or the new state. Decision, value
+and explanation always come from one committed state (D6). A rejected or rolled
+back edit is never visible; if the outcome of a write cannot be established the
+API says `unknown`, and you should read the current value before trying again.
+
+## Verify it
+
+```bash
+npx playwright install chromium
+```
+
+```bash
+npm run verify
+```
+
+`verify` is the same gate CI runs: README first line, formatting, types, lint,
+unit, integration, property and process tests, SQLite and parser probes, build and
+the browser tests.
+
+| Command | What it does |
+| --- | --- |
+| `npm test`, `npm run test:coverage` | Vitest, and with V8 coverage in `coverage/` |
+| `npm run test:e2e` | Build, then browser tests in Chromium on a throwaway database |
+| `npm run test:concurrency` | Competing writers in separate server processes, and injected faults |
+| `npm run verify:negative` | Shows the gate failing on deliberate violations, in a temporary copy |
+| `npm run benchmark` | Build, then the 60 s load test with every answer checked (about two minutes) |
+| `npm run benchmark -- --correctness-only` | Checks answers during edits at a low rate, for slower machines |
+| `npm run benchmark:checkpoint` | Cost of one WAL checkpoint to nearby reads (about five minutes) |
+
+The benchmark exits 0 on a pass, 2 if targets are missed, 1 on a wrong answer and
+3 if the run is not valid evidence. Its targets (at least 2,000 reads a second,
+p50 5, p95 10 and p99 20 ms, with 1 edit a second on 100,000 accounts) apply to
+the reference machine, an Apple M1 Pro with 16 GiB; see D7 and its amendment.
+Keep the machine otherwise idle. The recorded run is in
+[`docs/evidence/m5-t06/`](docs/evidence/m5-t06/).
+
+### What the tests cover, and why
+
+The risk in this service is a wrong or stale answer, so testing is weighted
+towards that.
+
+- **The resolver is pure** and is tested by example and by property: precedence,
+  default denial, zero, isolation between accounts.
+- **Persistence and edits use real SQLite files,** not mocks: constraints,
+  rollback at each step, lost acknowledgements, a full disk, damaged pages.
+- **Concurrency uses separate processes,** because one process would serialize the
+  very contention being tested.
+- **A second implementation judges the first.** `tests/reference/` and
+  `benchmarks/checker/` are written from the design and may not import production
+  code, which lint and a test enforce. The benchmark's answers are replayed
+  against them in order.
+- **The API is tested for exact bodies and refusals,** and the browser tests drive
+  the required workflows, conflicts and unconfirmed saves.
+
+Coverage has no percentage gate; it is read to find untested branches. Each file's
+header says what it covers, and the evidence index maps requirements to tests.
+"Done" is defined in [`TASKS.md`](TASKS.md) section 11.
+
+## Data, backup and recovery
+
+`npm run db:init` creates `var/entitlements.sqlite3` with demo data. Options go
+after `--`: `--profile demo|acceptance`, `--database <path>`, `--manifest <path>`
+(also writes the seed as JSON). `ENTITLEMENTS_DB_PATH` points `npm start` and
+`db:init` at another file.
+
+It never replaces a file: if the database, its `-wal`, `-shm` or `-journal` file,
+or the manifest already exists, it refuses. Use a new path for fresh data, on a
+local filesystem that supports hard links, and keep other tools away while it
+runs. A killed run can leave a `.init-*` directory or a manifest without a
+database; inspect them before removing them.
+
+**Back up** with the server stopped: copy the database file, and its `-wal` file
+if one is still there. **Restore** by copying both to a new path and starting with
+`ENTITLEMENTS_DB_PATH` set to it. Do not run `db:init` on a restored copy, and do
+not copy over a database in use. Startup refuses a database whose schema or seed
+identity does not match this build.
+
+**Growth.** Every accepted change adds a history row that is never deleted, and
+nothing archives it. Watch disk space; retention is future work. Writes that
+cannot be stored are refused and reported as not committed.
+
+## Limits
+
+- **No authentication.** The API listens on `127.0.0.1` and refuses other hosts,
+  other web origins and cross-site browser requests, which keeps ordinary web
+  pages out. Any program on the same machine can still call it. Do not expose it
+  through port forwarding or a proxy.
+- One host and one database file; no outage mode, time-based rules or cloud
+  deployment.
+- Plans, capabilities and accounts are seeded; they cannot be created or deleted.
+- The UI is tested in Chromium only, with no screen-reader trial.
+- Performance was measured on one machine and is not a capacity claim.
+
+## Developing
+
+`npm run dev:api` (after `db:init` and `build`) and `npm run dev` serve the API and
+a reloading UI at <http://127.0.0.1:5173>. `npm run format`, `lint`, `typecheck`
+and `probes` run the gate's parts. Databases, traces and logs stay under the
+ignored `var/`.
+
+## Releasing
+
+From a clean clone of the candidate commit: run the four setup commands and
+`npm run verify`, confirm CI passed on that commit, rerun the benchmark if
+anything it measures changed, record the commit and results in the evidence index,
+then tag it. The release checklist is in `TASKS.md` (M6-T03, M8).
 
 ## Project documents
 
 | Document | Role |
 | --- | --- |
-| [`REQUIREMENTS.md`](REQUIREMENTS.md) | Sole authority for requirements and acceptance criteria. |
-| [`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md) | Selected architecture, contracts and guarantees (D1–D19, O01–O33). |
-| [`TASKS.md`](TASKS.md) | Execution plan, dependencies, milestone gates, status and definition of done (§11). |
-| [`DECISIONS.md`](DECISIONS.md) | Significant decisions and trade-offs. |
-| [`AGENTS.md`](AGENTS.md) | Standing instructions for coding agents. |
-| [`AGENT_PROMPTS.md`](AGENT_PROMPTS.md), [`AGENT_WORKFLOW.md`](AGENT_WORKFLOW.md) | Agent assignment templates and coordination workflow. |
-| [`docs/EVIDENCE.md`](docs/EVIDENCE.md) | Index of verification evidence (commands, environment, results, commits). |
-
-## Commands (current state)
-
-Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci`; `.npmrc` enforces the engine range, and dependency install scripts are blocked (`allowScripts`); `strict-allow-scripts` fails an install that meets an unreviewed one.
-
-| Command | What it does | Status |
-| --- | --- | --- |
-| `npm run verify` | The shared quality gate, run identically in CI: README first line → Prettier check → typecheck → ESLint → Vitest → native/parser/stack probes → build → browser tests (needs `npx playwright install chromium` once) | Implemented (M0-T04, M5-T07) |
-| `npm run check:readme` | Exact README first-line check (raw bytes) | Implemented |
-| `npm run format` / `npm run format:check` | Prettier write / check | Implemented |
-| `npm run typecheck` | Strict TypeScript for every project, including tests and scripts | Implemented |
-| `npm run lint` | ESLint (type-checked rules, module boundaries, oracle import restriction), zero warnings | Implemented |
-| `npm test` / `npm run test:coverage` | Vitest unit/property/tooling tests / with V8 coverage in `coverage/` | Implemented |
-| `npm run probes` | SQLite compatibility, source-aware JSON parsing and stack smoke probes | Implemented (M0-T02/T03) |
-| `npm run build` | Builds shared, API and web | Implemented |
-| `npm run verify:negative` | Shows that verify fails on deliberate violations, using a temporary copy of the tree | Implemented |
-| `npm run dev` | Serve the web UI at `http://127.0.0.1:5173`, proxying the API on port 3000 | Implemented (M4) |
-| `npm run dev:api` | The API for `npm run dev`, accepting the UI's origin; needs `npm run db:init` and `npm run build` first | Implemented (M4-T01) |
-| `npm start` | Serve the UI and API together at `http://127.0.0.1:3000` (`ENTITLEMENTS_PORT`) after `npm run db:init` and `npm run build`. Local demo only: no authentication | Implemented (M4-T01) |
-| `npm run test:e2e` | Build, then run the browser tests in Chromium against a throwaway database; needs `npx playwright install chromium` once | Implemented (M4-T07) |
-| `npm run db:init` | Create and seed a new database (below) | Implemented (M1-T06) |
-| `npm run test:concurrency` | Competing writers in separate server processes, and injected faults | Implemented (M5-T01) |
-| `npm run benchmark` | Build, then the sustained benchmark with every answer checked (about two minutes; keep the machine otherwise idle). `-- --correctness-only` checks answers at a low rate. Exit 0 pass, 2 targets missed, 1 wrong answer, 3 invalid evidence | Implemented (M5-T05); acceptance run is M5-T06 |
-| `npm run benchmark:checkpoint` | Cost of one WAL checkpoint to the reads around it, measured apart from the benchmark (about five minutes) | Implemented (M5-T06) |
-
-## Local access only
-
-The API has no authentication. It listens on `127.0.0.1` and refuses requests whose `Host` is not `127.0.0.1` or `localhost` on its own port, requests from another web origin and cross-site browser requests. These stop ordinary web pages from reaching it; any program on the same machine still can. Do not expose it through port forwarding or a proxy. `ENTITLEMENTS_DEV_UI_PORT` additionally accepts the origin of a development UI on that port.
-
-## Database setup
-
-`npm run db:init` creates `var/entitlements.sqlite3` with the demo data. Options go after `--`: `--profile demo|acceptance`, `--database <path>`, `--manifest <path>` (also writes the seed as JSON). `ENTITLEMENTS_DB_PATH` changes the default path.
-
-It never replaces a file: if the database, one of its `-wal`, `-shm` or `-journal` files, or the manifest already exists, it refuses to replace that file. Use a new path for fresh data. Initialize in a directory you control on a local filesystem that supports hard links, without other tools modifying the target or its sidecars. Use a separate directory for the manifest if either filename contains non-ASCII characters. A failed or killed run can leave the optional manifest without a database. A killed run can also leave a `.init-*` directory beside the target. If needed, inspect those files before removing them or choose fresh paths.
-
-## Local runtime data
-
-Databases, raw benchmark traces and logs belong under the ignored `var/` directory and are never committed.
+| [`REQUIREMENTS.md`](REQUIREMENTS.md) | Requirements and acceptance criteria |
+| [`DECISIONS.md`](DECISIONS.md) | Choices, alternatives and trade-offs |
+| [`docs/EVIDENCE.md`](docs/EVIDENCE.md) | What was run, where, and with what result |
+| [`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md) | Architecture, contracts and guarantees |
+| [`TASKS.md`](TASKS.md) | Plan, gates, status and definition of done |
+| [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) | Dated working record |
+| [`AGENTS.md`](AGENTS.md), [`AGENT_PROMPTS.md`](AGENT_PROMPTS.md), [`AGENT_WORKFLOW.md`](AGENT_WORKFLOW.md) | How coding agents were directed |
