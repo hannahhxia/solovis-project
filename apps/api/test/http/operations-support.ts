@@ -8,9 +8,11 @@ import { createApp } from '../../src/app.js';
 import { openDatabase } from '../../src/persistence/connection.js';
 import { createEvaluationRepository } from '../../src/persistence/evaluation.js';
 import { createHealthRepository } from '../../src/persistence/health.js';
+import { createHistoryRepository } from '../../src/persistence/history.js';
 import { createReadRepository } from '../../src/persistence/reads.js';
 import { createEvaluationService } from '../../src/services/evaluation.js';
 import { createHealthService } from '../../src/services/health.js';
+import { createHistoryService } from '../../src/services/history.js';
 import { createManagementService, type ManagementHooks } from '../../src/services/management.js';
 import { createReadService } from '../../src/services/reads.js';
 import { ACTORS } from './read-support.js';
@@ -49,6 +51,7 @@ export function operationsHarness({ hooks = {}, damage, devUiPort }: HarnessOpti
     evaluation: createEvaluationService(createEvaluationRepository(db)),
     management: createManagementService({ db, actors: ACTORS, hooks }),
     reads: createReadService({ catalog: createReadRepository(db), actors: ACTORS }),
+    history: createHistoryService(createHistoryRepository(db, ACTORS)),
     health: createHealthService(createHealthRepository(db)),
     ...(devUiPort === undefined ? {} : { devUiPort }),
     logger: {

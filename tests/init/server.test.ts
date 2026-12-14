@@ -78,10 +78,13 @@ describe('server process', () => {
       expect(await edit.text()).toContain('"value":9007199254740991,"revision":1');
       const after = await fetch(`${base}/v1/accounts/acct_000001/entitlements/portfolios.max`);
       expect(await after.json()).toMatchObject({ value: 9007199254740991, policyRevision: 1 });
+      // The server reads history with the same actors it accepts on edits.
+      const history = await fetch(`${base}/v1/history`);
+      expect(await history.json()).toMatchObject({ items: [{ actor: 'demo-admin-1' }] });
       running.child.kill('SIGTERM');
       expect(await running.exited).toBe(0);
-      // Opt-in counters: two reads and one create were answered.
-      expect(running.output()).toMatch(/^metrics \{.*"statuses":\{"200":2,"201":1\}\}$/m);
+      // Opt-in counters: three reads and one create were answered.
+      expect(running.output()).toMatch(/^metrics \{.*"statuses":\{"200":3,"201":1\}\}$/m);
     } finally {
       running.child.kill('SIGKILL');
     }

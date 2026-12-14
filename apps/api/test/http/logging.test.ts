@@ -84,6 +84,19 @@ describe('the log', () => {
     expect(h.log()).not.toContain('SECRET');
   });
 
+  it.each([
+    ['/v1/capabilities', '/v1/capabilities'],
+    ['/v1/plans', '/v1/plans'],
+    ['/v1/plans/pro', '/v1/plans/:planId'],
+    ['/v1/accounts', '/v1/accounts'],
+    ['/v1/accounts/acct_000001', '/v1/accounts/:accountId'],
+    ['/v1/history', '/v1/history'],
+    ['/v1/actors', '/v1/actors'],
+  ])('logs one line for %s, by its route', async (url, route) => {
+    expect((await h.app.inject(url)).statusCode).toBe(200);
+    expect(h.lines()).toMatchObject([{ msg: 'management read', route, status: 200 }]);
+  });
+
   it('never quotes a URL, query or body it refuses', async () => {
     await put('{"value": SECRET', `${PLAN}?q=SECRET-query`);
     await put(body, '/v1/plans/SECRET-plan/grants/portfolios.max');
