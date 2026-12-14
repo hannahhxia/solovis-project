@@ -519,8 +519,14 @@ the limits above accepted. No push or merge was authorized.
 At `e6b9004` (E1, macOS arm64): `npm run verify` now runs README line,
 formatting, types, lint (including the oracle import rules), 2,049 tests, probes,
 build and 18 Chromium tests; `verify:negative` shows each gate failing on its own
-violation, 8 of 8. CI is set to run both, but **has not run for M3 to M5**: the
-branch is not pushed.
+violation, 8 of 8.
+
+**CI, Linux x64 (`ubuntu-24.04`):**
+[run 49393468200](https://github.com/hannahhxia/solovis-project/actions/runs/49393468200)
+passed, **as reported by the owner** on 2026-12-14; the lead could not open it
+(private repository, not signed in). The branch `m4-admin-ui` was pushed once, at
+`f5adec1`, with the owner's authorization. This is the first Linux run of M3 to M5
+work; `main` is unchanged.
 
 Coverage (`npm run test:coverage`): 95.0% of statements, 91.9% of branches, with
 no percentage gate. `main.ts`, `metrics.ts` and `cli/db-init.ts` show 0% because
@@ -544,8 +550,8 @@ transaction.
 | R3 submission documents | **Open:** reviewer README, two-page `DECISIONS.md`, time spent and the repository link are M6 and M8 |
 | S1 to S3, B1 | Not selected; no claim |
 
-Open gaps: no Linux x64 run of M3 to M5; browser tests in Chromium only; no
-screen-reader trial; branch protection not checked (it needs repository access).
+Open gaps: browser tests in Chromium only; no screen-reader trial; performance
+measured on the reference Mac only; branch protection not checked (it needs repository access).
 
 ## Actual time
 
