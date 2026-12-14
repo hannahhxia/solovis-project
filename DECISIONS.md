@@ -71,3 +71,12 @@ Routine choices within D14 and O11, not owner decisions.
 - **Account search** is one query for a name prefix or an exact ID; an empty search uses a separate query that walks the name index.
 - **An edit refused before it could run reports `not_committed`,** including an edit to a path that is not a route. Where the refused bytes' method is not known, no outcome is given.
 - **A listed account whose plan is missing is an error,** as on the detail read.
+
+## M3 operational choices (14 December 2026)
+
+Routine choices within D16 and D17, not owner decisions.
+
+- **`SQLITE_CORRUPT` and `SQLITE_NOTADB` retire the connection,** from any read or edit; the process then reports not ready until restart. Busy, locked and I/O errors on reads do not.
+- **Health routes** answer `{"status":"ok"}` (live) and `{"status":"ready"}` (ready), or the 503 envelope. Probes are left out of the load-run counters and are logged only when they fail.
+- **Log lines** carry route template, method, status, duration, error code and edit outcome; successful evaluations and reads are not logged.
+

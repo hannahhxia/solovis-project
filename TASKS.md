@@ -57,7 +57,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M3-T01 | Complete management catalog/detail reads | M2-T06 | Medium | Core | [x] Verified |
 | M3-T02 | Complete history query and pagination | M2-T06 | Medium | Core | [x] Verified |
 | M3-T03 | Finish conditional remove and mutation error contracts | M2-T06 | Medium | Core | [x] Verified |
-| M3-T04 | Operational lifecycle, failure classification and diagnostics | M3-T03 | Medium | Core | [ ] Not started |
+| M3-T04 | Operational lifecycle, failure classification and diagnostics | M3-T03 | Medium | Core | [ ] Ready for verification |
 | M3-T05 | Enforce local transport and browser safeguards | M3-T04 | Medium | Core | [ ] Not started |
 | M3-T06 | Generate OpenAPI if straightforward | M3-T01, M3-T02, M3-T03, M3-T05 | Small | Conditional | [ ] Not started |
 | M4-T01 | Build UI shell and same-origin delivery | M2-T06, M0-T05 | Medium | Core | [ ] Not started |

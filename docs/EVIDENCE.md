@@ -170,6 +170,20 @@ Verified below. Branch `m3-complete-api`, local only, so no Linux x64 run.
 
 **Approved by the owner on 2026-12-14:** M3-T01, T02 and T03 are Verified, on the condition that the checks passed when run again. At `d21418b`, `npm run verify` passed (1472 tests in 30 files) and `npm run verify:negative` passed 7 of 7. The known limitations above are accepted. No push or merge was authorized.
 
+### M3-T04 lifecycle, health and diagnostics
+
+Ready for verification.
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| M3-T04 health, quarantine, safe logs, shutdown deadline | `npm run verify`; `npm run verify:negative`; `node tests/checker/live-capture.ts`; built server start, edit, SIGTERM; faults injected into a copy | E1 | 1512 tests passed, 7 of 7 negative checks, live trace passed, built server exited 0; 15 of 15 faults caught before review | `apps/api/test/http/{health,logging}.test.ts`, `apps/api/test/persistence/quarantine.test.ts`, `apps/api/test/lifecycle.test.ts` | `6a7a508`, `7ca43ab` | Independent agent: no production defect found; corrections required to tests (four faults went unnoticed). Corrected and shown caught, not re-reviewed |
+
+**Limitations:**
+
+- A disk-full or I/O failure at COMMIT retires the connection until restart and reports `unknown`.
+- A shutdown signal with a partly received request ends with exit 1 after 10 s, without an explicit database close.
+- Damage was injected into the file before it was opened. Not checked: real disk-full or I/O faults, damage appearing under a running process, a replaced database file, load, Linux.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
