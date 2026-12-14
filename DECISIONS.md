@@ -62,3 +62,12 @@ The accounts that tests, the demo and the benchmark aim at (hot grant, its share
 
 - **Go on the selected stack and architecture.** All six corrected short HTTP runs passed, and a 60-second rehearsal met the coverage minima. The numeric targets are final and durability settings unchanged; the minima are fixed for M5 (D7 amendment). Record: [docs/evidence/m2-gate.md](docs/evidence/m2-gate.md).
 - **Coverage is a validity condition, not a result.** The checker accepts a trace with no overlap and the workload produces little, so the M5 runner must reject a run below the stated minima.
+
+## M3 read and edit choices (14 December 2026)
+
+Routine choices within D14 and O11, not owner decisions.
+
+- **A badly percent-encoded query is refused** on administration and history reads, rather than searched for literally.
+- **Account search** is one query for a name prefix or an exact ID; an empty search uses a separate query that walks the name index.
+- **An edit refused before it could run reports `not_committed`,** including an edit to a path that is not a route. Where the refused bytes' method is not known, no outcome is given.
+- **A listed account whose plan is missing is an error,** as on the detail read.

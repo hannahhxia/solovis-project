@@ -149,6 +149,23 @@ Built under the M2 verification-order exception; Verified at the M2 gate below.
 - **No Linux x64 run:** nothing from M2 has been pushed, so CI has not run on it. No push or merge was authorized with this approval.
 - **Accepted limitations:** 15 s feasibility runs and one 60 s rehearsal, on battery, on one macOS machine; client keep-alive neither set nor verified; reads rarely saw both sides of one edit; the checker is a prototype for one serialized writer. Carried items are listed in [m2-gate.md](evidence/m2-gate.md).
 
+## M3 — Management API (T01 to T03)
+
+Ready for verification. Branch `m3-complete-api`, local only, so no Linux x64 run.
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| M3-T01 catalog, detail and account search reads | `npm run verify`; faults injected into a copy; account queries timed on the acceptance profile | E1 | Passed. Last page of 100,000 accounts about 2 ms; widest name prefix (12,707 matches) deep page about 7 ms; equal-name ordering fault initially survived, then given a test | `apps/api/test/http/reads.test.ts` | `cb6caa6` to `5a67966` | Independent agent: corrections required (search never tested past its first page); corrected, not re-reviewed |
+| M3-T02 history read | same | E1 | Passed; both query forms use an index without sorting | `apps/api/test/http/history.test.ts` | `e6cd449`, `8e3c808` | Independent agent: accept |
+| M3-T03 remove routes and mutation errors | same; `npm run verify:negative` | E1 | 1472 tests passed, 7 of 7 negative checks. Refused edits that never reach a handler now report `not_committed` (closes the item carried from M2); bytes of unknown method claim nothing | `apps/api/test/http/remove.test.ts`, `edit-refusals.test.ts` | `ea7f752` to `c6bf94a` | Independent agent: accept |
+
+**Known limitations, left as found by the review:**
+
+- History serves a stored row whose time is not a real date, whose subject does not exist, or an update with identical values. Only a direct database write can create one.
+- A request body with a repeated key keeps the last value, as standard JSON parsing does.
+- Account reads run synchronously on the server's one thread, about 7 ms at worst in the timings above. Not measured under concurrent load.
+- Not checked: the built server process, logging output, Linux.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
