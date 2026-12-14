@@ -38,9 +38,11 @@ function handleMutationError(
   const refuse = (issues: BodyError['issues']) =>
     sendError(reply, 'validation_failed', { issues, ...NOT_COMMITTED });
   const tried = attempted.has(request);
-  if (!tried && error instanceof BodyError) return refuse(error.issues);
-  if (!tried && error.validation !== undefined) return refuse(issuesOf(error));
-  const status = tried ? 500 : ((error as FastifyError).statusCode ?? 500);
+  if (!tried) {
+    if (error instanceof BodyError) return refuse(error.issues);
+    if (error.validation !== undefined) return refuse(issuesOf(error));
+  }
+  const status = tried || error instanceof BodyError ? 500 : (error.statusCode ?? 500);
   if (status === 413) return sendError(reply, 'payload_too_large', NOT_COMMITTED);
   if (status === 415) return sendError(reply, 'unsupported_media_type', NOT_COMMITTED);
   if (status >= 400 && status < 500) {
