@@ -104,6 +104,10 @@ The owner approved cutting optional M3-T06. The shared schemas and HTTP response
 
 - **M3 is passed** and M3-T06 (OpenAPI) is cut. It has had no Linux x64 run; the branch is not pushed.
 
+## M4 gate (owner approved, 14 December 2026)
+
+- **M4 is passed** with no UI or browser scope cut, including the review fixes in `0e31beb`. Neither M3 nor M4 has had a Linux x64 run; the branches are not pushed.
+
 ## M4 shell choices (14 December 2026)
 
 Routine choices within D15 and D17, not owner decisions.

@@ -321,7 +321,7 @@ Verified by the owner, decision below.
 
 ### M4-T07 integrated workflows and recovery
 
-Ready for verification.
+Verified by the owner at the M4 gate.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
@@ -353,8 +353,11 @@ pages built on it), so approving the gate also accepts these changes.
 
 ## M4 gate
 
-Awaiting the owner. M4-T01 to T06 are Verified (changed since, see above);
-M4-T07 is Ready for verification. Checks at `2833bbd`: `npm run verify` 1763 tests,
+**Approved by the owner on 2026-12-14, at `67c3182`:** M4-T07 is Verified and
+the M4 gate is passed, including the changes in `0e31beb` to tasks verified
+earlier, with the limits below accepted. No push or merge was authorized.
+
+Checks at `2833bbd`: `npm run verify` 1763 tests,
 `verify:negative` 7 of 7, `test:e2e` 18 passed. The built server, started as
 `npm start` does, answered `/` and a direct page link with the UI, the plan list
 as JSON and an unknown API address with 404, and stopped cleanly.
