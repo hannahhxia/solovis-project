@@ -28,14 +28,23 @@ export const DEFAULT_PAGE_LIMIT = 20;
 export const MAX_PAGE_LIMIT = 100;
 
 /**
- * Pattern for text that must contain a non-whitespace character and no NUL.
- * Linear-time: the leading `\s*` can only give back whitespace, which the next
- * class rejects immediately. `\s` matches the same set that `String.prototype.trim`
- * removes.
+ * Building blocks for free text: no NUL and no unpaired surrogate. A surrogate
+ * pair (an emoji, say) is accepted whether or not the validator compiles the
+ * pattern with the `u` flag. Each run of ordinary characters is separated by a
+ * pair, so matching stays linear.
  */
-export const NONBLANK_NO_NUL_PATTERN = '^\\s*[^\\s\\u0000][^\\u0000]*$';
-/** Pattern for text that must not contain NUL. */
-export const NO_NUL_PATTERN = '^[^\\u0000]*$';
+const PLAIN = '[^\\u0000\\uD800-\\uDFFF]';
+const PAIR = '[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]';
+const TEXT_TAIL = `${PLAIN}*(?:${PAIR}${PLAIN}*)*`;
+
+/**
+ * Pattern for well-formed text that must contain a non-whitespace character and
+ * no NUL. The leading `\s*` can only give back whitespace, which the next class
+ * rejects immediately. `\s` matches the set `String.prototype.trim` removes.
+ */
+export const NONBLANK_NO_NUL_PATTERN = `^\\s*(?:[^\\s\\u0000\\uD800-\\uDFFF]|${PAIR})${TEXT_TAIL}$`;
+/** Pattern for well-formed text that must not contain NUL. */
+export const NO_NUL_PATTERN = `^${TEXT_TAIL}$`;
 
 /**
  * Object schema that rejects unknown properties. Every object in the wire

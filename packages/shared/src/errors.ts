@@ -87,13 +87,15 @@ const ServiceCode = Type.Union([
   Type.Literal('storage_unavailable'),
   Type.Literal('internal_error'),
 ]);
-const ProtocolCode = Type.Union([
+/** Protocol rejections made before any handler runs, so nothing was attempted. */
+const PreHandlerCode = Type.Union([
   Type.Literal('route_not_found'),
   Type.Literal('forbidden'),
-  Type.Literal('request_timeout'),
   Type.Literal('payload_too_large'),
   Type.Literal('unsupported_media_type'),
 ]);
+const TimeoutCode = Type.Literal('request_timeout');
+const ProtocolCode = Type.Union([...PreHandlerCode.anyOf, TimeoutCode]);
 
 // ---------------------------------------------------------------------------
 // Read errors (evaluation and management GETs): no `outcome`, because nothing
@@ -118,8 +120,10 @@ export type ReadErrorResponse = Static<typeof ReadErrorResponse>;
 
 // ---------------------------------------------------------------------------
 // Mutation errors (PUT and remove): `outcome` is always present (D14, D16 O16).
-// Known rejections are `not_committed`; only storage and internal failures may
-// be `unknown`. Conflict details carry the route's own entry type.
+// `not_committed` only when rejection or rollback is confirmed; storage,
+// internal and timeout failures may be `unknown`. Clients treat a missing or
+// unrecognized acknowledgement as unknown and never retry automatically.
+// Conflict details carry the route's own entry type.
 // ---------------------------------------------------------------------------
 
 function mutationErrorBody<const E extends TSchema>(entry: E) {
@@ -150,7 +154,17 @@ function mutationErrorBody<const E extends TSchema>(entry: E) {
       message,
       details: strictObject({ outcome: MutationOutcome }),
     }),
-    strictObject({ code: ProtocolCode, message, details: strictObject({ outcome: NotCommitted }) }),
+    strictObject({
+      code: PreHandlerCode,
+      message,
+      details: strictObject({ outcome: NotCommitted }),
+    }),
+    /** A timeout does not imply the transaction was cancelled (D16 O16). */
+    strictObject({
+      code: TimeoutCode,
+      message,
+      details: strictObject({ outcome: MutationOutcome }),
+    }),
   ]);
 }
 

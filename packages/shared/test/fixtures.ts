@@ -28,6 +28,10 @@ import {
   RemoveMutationResponse,
   RemoveRequest,
   StoredReason,
+  BenefitValue,
+  Description,
+  EnumOption,
+  Reason,
 } from '../src/index.js';
 
 export interface Case {
@@ -96,6 +100,12 @@ const revoke = {
 
 const astral = '\u{1F600}'; // one code point, two UTF-16 units
 
+const textCases = [
+  bad('unpaired high surrogate', 'a\uD800'),
+  bad('unpaired low surrogate', '\uDC00a'),
+  ok('international text and emoji', 'Zoë 漢字 \u{1F600}'),
+];
+
 const err = (code: string, details: Record<string, unknown>, message = 'x') => ({
   error: { code, message, details },
 });
@@ -139,6 +149,7 @@ export const SUITES: Suite[] = [
     name: 'Name',
     schema: Name,
     cases: [
+      ...textCases,
       ok('plain', 'Pro'),
       ok('200 astral code points (400 UTF-16 units)', astral.repeat(200)),
       bad('201 code points', 'a'.repeat(201)),
@@ -148,9 +159,30 @@ export const SUITES: Suite[] = [
     ],
   },
   {
+    name: 'Description',
+    schema: Description,
+    cases: [...textCases],
+  },
+  {
+    name: 'Reason',
+    schema: Reason,
+    cases: [...textCases],
+  },
+  {
+    name: 'EnumOption',
+    schema: EnumOption,
+    cases: [...textCases],
+  },
+  {
+    name: 'BenefitValue',
+    schema: BenefitValue,
+    cases: [...textCases],
+  },
+  {
     name: 'StoredReason',
     schema: StoredReason,
     cases: [
+      ...textCases,
       ok('500 astral code points', astral.repeat(500)),
       bad('501 code points', 'a'.repeat(501)),
       bad('blank', ' \t\n'),
@@ -734,6 +766,10 @@ export const SUITES: Suite[] = [
     name: 'PlanGrantMutationErrorResponse',
     schema: PlanGrantMutationErrorResponse,
     cases: [
+      ok('timeout with unknown outcome', err('request_timeout', { outcome: 'unknown' })),
+      ok('timeout confirmed not committed', err('request_timeout', { outcome: 'not_committed' })),
+      bad('timeout without outcome', err('request_timeout', {})),
+      bad('pre-handler rejection with unknown outcome', err('forbidden', { outcome: 'unknown' })),
       ok(
         'validation failure',
         err('validation_failed', { issues: [issue('/body/value')], outcome: 'not_committed' }),
@@ -795,6 +831,10 @@ export const SUITES: Suite[] = [
     name: 'OverrideMutationErrorResponse',
     schema: OverrideMutationErrorResponse,
     cases: [
+      ok('timeout with unknown outcome', err('request_timeout', { outcome: 'unknown' })),
+      ok('timeout confirmed not committed', err('request_timeout', { outcome: 'not_committed' })),
+      bad('timeout without outcome', err('request_timeout', {})),
+      bad('pre-handler rejection with unknown outcome', err('forbidden', { outcome: 'unknown' })),
       ok(
         'revision conflict with override entry',
         err('revision_conflict', { currentEntry: overrideEntry, outcome: 'not_committed' }),

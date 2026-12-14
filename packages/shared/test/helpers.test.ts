@@ -4,6 +4,8 @@ import {
   CACHE_CONTROL_NO_STORE,
   ERROR_STATUS,
   MAX_PAGE_LIMIT,
+  NONBLANK_NO_NUL_PATTERN,
+  NO_NUL_PATTERN,
   NonNegativeSafeInteger,
   REASON_MAX_CODE_POINTS,
   ROUTES,
@@ -277,5 +279,54 @@ describe('HTTP contract constants', () => {
 
   it('keeps identifiers with inner dots, which are not dot segments', () => {
     expect(paths.planGrant('pro', 'a..b')).toBe('/v1/plans/pro/grants/a..b');
+  });
+});
+
+describe('text patterns (well-formed Unicode, no NUL)', () => {
+  const nonblank = new RegExp(NONBLANK_NO_NUL_PATTERN, 'u');
+  const nonblankNoFlag = new RegExp(NONBLANK_NO_NUL_PATTERN);
+  const noNul = new RegExp(NO_NUL_PATTERN, 'u');
+
+  it.each(['a\uD800', '\uDC00', 'a\uDC00\uD800b', '\uD800 ', ' \uDFFF'])(
+    'rejects unpaired surrogates in %j',
+    (text) => {
+      for (const pattern of [nonblank, nonblankNoFlag, noNul]) {
+        expect(pattern.test(text)).toBe(false);
+      }
+    },
+  );
+
+  it.each(['\u{1F600}', ' \u{1F600}x\u{1F600} ', 'é漢字', 'é', '�'])(
+    'accepts valid Unicode %j',
+    (text) => {
+      for (const pattern of [nonblank, nonblankNoFlag, noNul]) {
+        expect(pattern.test(text)).toBe(true);
+      }
+    },
+  );
+
+  it('agrees with a plain definition for arbitrary strings', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: 'binary' }), (text) => {
+        const clean = text.isWellFormed() && !text.includes('\u0000');
+        expect(noNul.test(text)).toBe(clean);
+        expect(nonblank.test(text)).toBe(clean && text.trim().length > 0);
+      }),
+      { numRuns: 2000 },
+    );
+  });
+
+  it('stays fast on long hostile input', () => {
+    const inputs = [
+      ' '.repeat(1_000_000),
+      '\u{1F600}'.repeat(500_000),
+      `${'a'.repeat(1_000_000)}\uD800`,
+    ];
+    const started = Date.now();
+    for (const text of inputs) {
+      nonblank.test(text);
+      noNul.test(text);
+    }
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 });

@@ -108,3 +108,12 @@ The independent M0 review recommended corrections. Findings and dispositions for
 - 1 for F3;
 - 6 for the M0-T04 import enforcement.
 
+## Owner clarifications (2026-12-13)
+
+The owner approved the contract additions with clarifications. Two exposed defects, both fixed:
+
+- **Unpaired surrogates were accepted** by every text schema (`Name`, `Description`, `Reason`, `StoredReason`, enum values); only the reason and search helpers rejected them. The earlier "well-formed Unicode" statement was too broad. Both text patterns now exclude unpaired surrogates, with or without the regex `u` flag, with fixtures, a property test and a long-input timing test.
+- **A mutation `request_timeout` was forced to `not_committed`.** It may now be `unknown` or `not_committed`; other protocol rejections stay `not_committed`.
+
+Result: `npx vitest run packages/shared` 707/707; typecheck and ESLint clean. The counts earlier in this report predate this change. Remaining obligations for M1–M4 are listed in `DECISIONS.md`.
+
