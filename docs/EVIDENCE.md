@@ -236,7 +236,7 @@ Open: M3 has not been pushed, so it has no Linux x64 run.
 
 ### M4-T01 shell and same-origin delivery
 
-Ready for verification.
+Verified by the owner, decision below.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
@@ -250,7 +250,7 @@ Not covered: browsers other than Chromium; browser tests are not part of `npm ru
 
 ### M4-T02 typed fetch and edit recovery
 
-Ready for verification.
+Verified by the owner, decision below.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
@@ -268,6 +268,10 @@ Frozen for the page tasks: `EntryEditor` (capability, target, entry, `version` f
 | Re-check fixes | `npm run verify`, `test:browser`; 7 faults in the fixes | E1 | 1691 tests, 5 browser tests, 7 of 7 caught | web tests | `66d7205` | Lead; not independently re-checked |
 
 **Limitation, for M4-T03 and T04:** leaving a row or reloading the browser while a save is in flight loses its outcome, with no warning. A committed change still appears in history.
+
+### M4-T01 and T02 decision
+
+**Approved by the owner on 2026-12-14, at `9c5442a`:** M4-T01 and M4-T02 are Verified, with the limitations above accepted, including that the last fixes were not independently re-checked. No push or merge was authorized.
 
 ## Actual time
 
