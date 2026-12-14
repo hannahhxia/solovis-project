@@ -3,7 +3,8 @@
 Written from the technical design, not from production code. Imports from
 `@solovis/shared` are type-only; nothing under `apps/` is used.
 
-- `model.ts`: `new ReferenceModel(manifest)`, `evaluate(accountId, capabilityKey)`
+- `model.ts`: `new ReferenceModel(manifest, actors)` (the configured simulated
+  identities), `evaluate(accountId, capabilityKey)`
   and `apply(edit, historyId)`. History IDs may have gaps, so pass the ID the
   server committed (the acknowledged `policyRevision`); it is ignored when the
   model expects a no-op or a rejection. Compare the returned result with the

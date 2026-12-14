@@ -11,7 +11,7 @@ const manifest = readSeedManifest(new URL('./fixtures/hand.manifest.json', impor
 
 let model: ReferenceModel;
 beforeEach(() => {
-  model = new ReferenceModel(manifest);
+  model = new ReferenceModel(manifest, ['alice', 'bob']);
 });
 
 const body = (accountId: string, capabilityKey: string) => {
@@ -184,6 +184,7 @@ describe('evaluation', () => {
       code: 'account_not_found',
     });
     expect(model.evaluate('ACCT_000001', 'sso')).toMatchObject({ code: 'validation_failed' });
+    expect(model.evaluate('acct_000001', 'Bad Key')).toMatchObject({ code: 'validation_failed' });
   });
 });
 
@@ -351,7 +352,20 @@ describe('edits', () => {
     ['blank reason', { ...override(1, null), reason: '   ' }],
     ['overlong reason', { ...override(1, null), reason: 'x'.repeat(501) }],
     ['NUL in reason', { ...override(1, null), reason: 'a\u0000b' }],
-    ['bad actor', { ...override(1, null), actor: 'Not An Actor' }],
+    ['unknown actor', { ...override(1, null), actor: 'mallory' }],
+    ['unpaired surrogate in reason', { ...override(1, null), reason: 'a\uD800' }],
+    ['malformed capability key', { ...override(1, null), capabilityKey: 'Bad Key' }],
+    ['malformed subject ID', { ...override(1, null), subjectId: 'Bad ID' }],
+    ...[true, null].map((value): [string, Edit] => {
+      const revoke: Edit = {
+        ...account,
+        action: 'put',
+        effect: 'revoke',
+        capabilityKey: 'sso',
+        expectedRevision: null,
+      };
+      return [`revoke carrying ${String(value)}`, Object.assign(revoke, { value })];
+    }),
     ['wrong type for the capability', { ...override(1, null), capabilityKey: 'sso' }],
     [
       'unknown enum option',
@@ -368,6 +382,15 @@ describe('edits', () => {
     expect(model.apply(edit, 1)).toEqual({ ok: false, status: 400, code: 'validation_failed' });
     expect(model.policyRevision).toBe(0);
     expect(model.entry('account', 'acct_000001', edit.capabilityKey)).toBeNull();
+  });
+
+  it('accepts a null or configured actor', () => {
+    expect(model.apply({ ...override(1, null), actor: null }, 1)).toMatchObject({
+      history: { actor: null },
+    });
+    expect(model.apply({ ...override(2, 1), actor: 'bob' }, 2)).toMatchObject({
+      history: { actor: 'bob' },
+    });
   });
 
   it('orders errors: shape, subject, capability, token, then value (O17)', () => {

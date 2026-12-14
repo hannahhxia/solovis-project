@@ -28,7 +28,7 @@ export type Snapshot = PlanSnapshot | OverrideSnapshot;
 interface EditCommon {
   subjectId: string;
   capabilityKey: string;
-  /** Simulated actor; omitted means none. */
+  /** Simulated actor from the configured list; omitted or `null` means none. */
   actor?: string | null;
   reason?: string;
 }
@@ -113,9 +113,9 @@ function storedReason(reason: unknown): string | null | undefined {
 }
 
 /** Request shape rules, checked before any stored state is consulted (O17). */
-function isWellShaped(edit: Edit): boolean {
+function isWellShaped(edit: Edit, actors: ReadonlySet<string>): boolean {
   if (!isIdentifier(edit.subjectId) || !isIdentifier(edit.capabilityKey)) return false;
-  if (edit.actor !== undefined && edit.actor !== null && !isIdentifier(edit.actor)) return false;
+  if (edit.actor !== undefined && edit.actor !== null && !actors.has(edit.actor)) return false;
   const token: unknown = edit.expectedRevision;
   const isToken = typeof token === 'number' && Number.isSafeInteger(token) && token >= 0;
   if (!isToken && !(token === null && edit.action === 'put')) return false;
@@ -126,6 +126,7 @@ function isWellShaped(edit: Edit): boolean {
 
 export class ReferenceModel {
   readonly identity: SeedIdentity;
+  readonly #actors: ReadonlySet<string>;
   readonly #capabilities = new Map<string, Capability>();
   readonly #planIds = new Set<string>();
   readonly #accountPlans = new Map<string, string>();
@@ -136,8 +137,13 @@ export class ReferenceModel {
   };
   #policyRevision = 0;
 
-  /** Build the initial state. Every seeded entry has revision 0 and there is no history. */
-  constructor(manifest: SeedManifest) {
+  /**
+   * Build the initial state. Every seeded entry has revision 0 and there is no
+   * history. `actors` is the configured list of simulated identities (D14,
+   * O17); it is runtime configuration, so the manifest does not carry it.
+   */
+  constructor(manifest: SeedManifest, actors: readonly string[]) {
+    this.#actors = new Set(actors);
     this.identity = { ...manifest.identity };
     for (const item of manifest.capabilities) this.#capabilities.set(item.key, item);
     for (const plan of manifest.plans) this.#planIds.add(plan.id);
@@ -227,7 +233,7 @@ export class ReferenceModel {
    */
   apply(edit: Edit, historyId: number): EditResult {
     const reason = storedReason(edit.reason);
-    if (reason === undefined || !isWellShaped(edit)) {
+    if (reason === undefined || !isWellShaped(edit, this.#actors)) {
       return { ok: false, status: 400, code: 'validation_failed' };
     }
 

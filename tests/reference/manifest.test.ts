@@ -67,8 +67,16 @@ describe('seed manifest', () => {
         ['acct_000001', 'sso', 'grant', true],
       ],
     ],
+    ['surrogate in an account name', 'accounts', [['acct_000001', 'A\uD800', 'pro']]],
+    ['surrogate in a plan name', 'plans', [{ id: 'a', name: '\uDC00' }]],
+    ['surrogate in a description', 'capabilities', [{ ...boolean, description: '\uD800' }]],
+    ['surrogate in an option', 'capabilities', [{ ...enumeration, enumOptions: ['\uD800'] }]],
+    ['surrogate in the profile', 'identity', { generatorVersion: '1', seed: 1, profile: '\uD800' }],
   ])('rejects %s', (_label, key, value) => {
-    expect(() => parseSeedManifest(withProperty(key, value))).toThrow(ManifestError);
+    const parse = () => parseSeedManifest(withProperty(key, value));
+    expect(parse).toThrow(ManifestError);
+    // The error must come from the replaced property, not from a reference it broke.
+    expect(parse).toThrow(key === 'extra' ? 'exactly the properties' : `/${key}`);
   });
 
   it('accepts zero and the largest safe integer', () => {
@@ -96,7 +104,7 @@ describe('seed manifest', () => {
       planGrants: range(125).map((i) => [plan(i), capability(Math.floor(i / 5)), true]),
       overrides: range(20_000).map((i) => [account(i * 5), capability(i), 'revoke']),
     });
-    const model = new ReferenceModel(manifest);
+    const model = new ReferenceModel(manifest, []);
     expect(model.evaluate('acct_000001', 'cap-0')).toMatchObject({
       ok: true,
       body: { allowed: false, explanation: { source: 'override' } },
