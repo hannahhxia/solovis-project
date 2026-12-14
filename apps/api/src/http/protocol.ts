@@ -1,6 +1,9 @@
 /**
- * Rejections Node makes before there is a request to route. They still use the
- * envelope and `no-store` (D14). Nothing was attempted on these.
+ * Rejections Node makes before there is a request to route. They use the
+ * envelope and `no-store` (D14) when the answer cannot be mistaken for another
+ * request's: a client must never read a rejection as the fate of an earlier
+ * edit that was in fact carried out. Otherwise the connection just closes, and
+ * the outcome is unknown. Either way nothing more is read from it.
  */
 import { CACHE_CONTROL_NO_STORE, type ErrorCode } from '@solovis/shared';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -15,25 +18,59 @@ function envelope(code: ErrorCode): string {
   return JSON.stringify(errorBody(code, details));
 }
 
-export function rejectConnection(error: NodeJS.ErrnoException, socket: Socket): void {
-  if (error.code === 'ECONNRESET' || !socket.writable) {
-    socket.destroy();
-    return;
-  }
-  const [status, code]: [string, ErrorCode] =
-    error.code === 'ERR_HTTP_REQUEST_TIMEOUT'
-      ? ['408 Request Timeout', 'request_timeout']
-      : error.code === 'HPE_HEADER_OVERFLOW'
-        ? ['431 Request Header Fields Too Large', 'payload_too_large']
-        : ['400 Bad Request', 'validation_failed'];
-  const body = envelope(code);
-  socket.end(
-    `HTTP/1.1 ${status}\r\n` +
-      'content-type: application/json; charset=utf-8\r\n' +
-      `cache-control: ${CACHE_CONTROL_NO_STORE}\r\n` +
-      `content-length: ${String(Buffer.byteLength(body))}\r\n` +
-      `connection: close\r\n\r\n${body}`,
-  );
+interface Connection {
+  latest: { readonly request: IncomingMessage; readonly response: ServerResponse };
+  unanswered: number;
+}
+
+/** Whether the next response on the wire would belong to the failed bytes. */
+function canAnswer(connection: Connection | undefined): boolean {
+  if (connection === undefined) return true;
+  const { latest, unanswered } = connection;
+  // A complete request means the failure is in whatever followed it.
+  if (latest.request.complete) return unanswered === 0;
+  // Otherwise it is in this request's body, which nothing has acted on.
+  return unanswered === 1 && !latest.response.headersSent;
+}
+
+export function createConnectionGuard() {
+  const connections = new WeakMap<Socket, Connection>();
+
+  return {
+    /** Call for every request the server accepts. */
+    observe(request: IncomingMessage, response: ServerResponse): void {
+      const latest = { request, response };
+      const connection = connections.get(request.socket) ?? { latest, unanswered: 0 };
+      connection.latest = latest;
+      connection.unanswered += 1;
+      connections.set(request.socket, connection);
+      response.once('close', () => {
+        connection.unanswered -= 1;
+      });
+    },
+
+    reject(error: NodeJS.ErrnoException, socket: Socket): void {
+      if (error.code !== 'ECONNRESET' && socket.writable && canAnswer(connections.get(socket))) {
+        const [status, code]: [string, ErrorCode] =
+          error.code === 'ERR_HTTP_REQUEST_TIMEOUT'
+            ? ['408 Request Timeout', 'request_timeout']
+            : error.code === 'HPE_HEADER_OVERFLOW'
+              ? ['431 Request Header Fields Too Large', 'payload_too_large']
+              : ['400 Bad Request', 'validation_failed'];
+        const body = envelope(code);
+        socket.write(
+          `HTTP/1.1 ${status}\r\n` +
+            'content-type: application/json; charset=utf-8\r\n' +
+            `cache-control: ${CACHE_CONTROL_NO_STORE}\r\n` +
+            `content-length: ${String(Buffer.byteLength(body))}\r\n` +
+            `connection: close\r\n\r\n${body}`,
+        );
+      }
+      // Not `end()`: that keeps reading, so a rejected request could still run,
+      // and a client that never closed would hold up shutdown.
+      socket.destroy();
+    },
+  };
 }
 
 /** Any `Expect` other than `100-continue`. */

@@ -6,7 +6,7 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { CACHE_CONTROL_NO_STORE, IDENTIFIER_MAX_LENGTH } from '@solovis/shared';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { handleError, sendError } from './http/errors.js';
-import { rejectConnection, rejectExpectation } from './http/protocol.js';
+import { createConnectionGuard, rejectExpectation } from './http/protocol.js';
 import { evaluationRoutes } from './http/evaluation.js';
 import type { EvaluationService } from './services/evaluation.js';
 
@@ -29,6 +29,7 @@ export function createApp({
   logger = false,
   receiveTimeoutMs = RECEIVE_TIMEOUT_MS,
 }: AppOptions) {
+  const connections = createConnectionGuard();
   const app = Fastify({
     logger,
     disableRequestLogging: true,
@@ -36,7 +37,9 @@ export function createApp({
     requestTimeout: receiveTimeoutMs,
     http: { connectionsCheckingInterval: TIMEOUT_CHECK_INTERVAL_MS },
     // Failures before there is a request to answer.
-    clientErrorHandler: rejectConnection,
+    clientErrorHandler: (error, socket) => {
+      connections.reject(error, socket);
+    },
     // A request that arrives while draining is served, not refused.
     return503OnClosing: false,
     keepAliveTimeout: KEEP_ALIVE_TIMEOUT_MS,
@@ -53,6 +56,9 @@ export function createApp({
   }).withTypeProvider<TypeBoxTypeProvider>();
   app.server.headersTimeout = receiveTimeoutMs;
   app.server.on('checkExpectation', rejectExpectation);
+  app.server.prependListener('request', (request, response) => {
+    connections.observe(request, response);
+  });
 
   app.addHook('onRequest', (_request, reply, done) => {
     reply.header('cache-control', CACHE_CONTROL_NO_STORE);

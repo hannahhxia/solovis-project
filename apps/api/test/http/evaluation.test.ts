@@ -256,6 +256,77 @@ describe('rejections before routing', () => {
   });
 });
 
+describe('a connection that fails part way', () => {
+  const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms));
+  const head = (length: number) =>
+    `POST /test-edit HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: ${String(length)}\r\n\r\n`;
+
+  /** A listening app with a route that stands in for an edit, and a client. */
+  async function dial(receiveTimeoutMs = 10_000) {
+    await app.close();
+    app = createApp({
+      evaluation: createEvaluationService(createEvaluationRepository(demo.db)),
+      receiveTimeoutMs,
+    });
+    let handled = 0;
+    app.post('/test-edit', () => {
+      handled += 1;
+      return { saved: true };
+    });
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const address = app.server.address();
+    const port = typeof address === 'object' ? (address?.port ?? 0) : 0;
+    // Half-open, like a client that never closes its side.
+    const socket = connect({ port, host: '127.0.0.1', allowHalfOpen: true });
+    let answer = '';
+    socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
+    socket.on('error', () => undefined);
+    const ended = new Promise((settle) => {
+      socket.on('end', settle);
+      socket.on('close', settle);
+    });
+    return { socket, ended, answer: () => answer, handled: () => handled };
+  }
+
+  it('does not answer stray bytes where an edit’s answer is expected', async () => {
+    const client = await dial();
+    client.socket.write(`${head(2)}{}GARBAGE\r\n\r\n`);
+    await client.ended;
+    expect(client.answer()).toBe('');
+    client.socket.destroy();
+  });
+
+  it('still answers stray bytes that follow an answered request', async () => {
+    const client = await dial();
+    client.socket.write(`${head(2)}{}`);
+    await pause(100);
+    client.socket.write('GARBAGE\r\n\r\n');
+    await client.ended;
+    expect(client.answer()).toMatch(/^HTTP\/1\.1 200 [\s\S]*HTTP\/1\.1 400 /);
+    client.socket.destroy();
+  });
+
+  it('never runs a request that it timed out', async () => {
+    const client = await dial(300);
+    client.socket.write(`${head(2)}{`);
+    await client.ended;
+    expect(client.answer()).toMatch(/^HTTP\/1\.1 408 /);
+    client.socket.write('}');
+    await pause(200);
+    expect(client.handled()).toBe(0);
+    client.socket.destroy();
+  }, 20_000);
+
+  it('does not let a client that stays connected hold up closing', async () => {
+    const client = await dial();
+    client.socket.write('GARBAGE\r\n\r\n');
+    await client.ended;
+    const closed = app.close().then(() => 'closed');
+    await expect(Promise.race([closed, pause(2_000).then(() => 'hung')])).resolves.toBe('closed');
+    client.socket.destroy();
+  });
+});
+
 describe('closing', () => {
   it('closes the connection after answering a request whose body was still arriving', async () => {
     app.post('/test-body', () => ({}));
