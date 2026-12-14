@@ -3,7 +3,7 @@
  * disposable database. Every response is `no-store`.
  */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { CACHE_CONTROL_NO_STORE, IDENTIFIER_MAX_LENGTH } from '@solovis/shared';
+import { CACHE_CONTROL_NO_STORE, IDENTIFIER_MAX_LENGTH, ROUTES } from '@solovis/shared';
 import Fastify, { LogController, type FastifyServerOptions } from 'fastify';
 import { errorSent, handleError, isEdit, sendError, unrouted } from './http/errors.js';
 import { createConnectionGuard } from './http/protocol.js';
@@ -23,6 +23,16 @@ export const RECEIVE_TIMEOUT_MS = 10_000;
 export const KEEP_ALIVE_TIMEOUT_MS = 5_000;
 /** How often Node looks for late requests; its default of 30 s would hide the timeout. */
 const TIMEOUT_CHECK_INTERVAL_MS = 1_000;
+
+const MANAGEMENT_READS = new Set<string>([
+  ROUTES.capabilities,
+  ROUTES.plans,
+  ROUTES.plan,
+  ROUTES.accounts,
+  ROUTES.account,
+  ROUTES.history,
+  ROUTES.actors,
+]);
 
 export interface AppOptions {
   readonly evaluation: EvaluationService;
@@ -116,7 +126,8 @@ export function createApp({
   });
   // Successful evaluations are not logged: it would distort load (O21).
   app.addHook('onResponse', (request, reply, done) => {
-    if (reply.statusCode >= 400) {
+    const failed = reply.statusCode >= 400;
+    if (failed || MANAGEMENT_READS.has(request.routeOptions.url ?? '')) {
       request.log.info(
         {
           route: request.routeOptions.url ?? null,
@@ -125,7 +136,7 @@ export function createApp({
           ms: Math.round(reply.elapsedTime),
           ...errorSent(reply),
         },
-        'request failed',
+        failed ? 'request failed' : 'management read',
       );
     }
     done();

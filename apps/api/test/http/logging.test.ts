@@ -69,6 +69,21 @@ describe('the log', () => {
     expect(h.log()).not.toMatch(/SECRET|demo-admin|987654|123456/);
   });
 
+  it('logs successful management reads without their parameters or search text', async () => {
+    expect((await h.app.inject('/v1/accounts?search=SECRET-name')).statusCode).toBe(200);
+    expect(h.lines()).toMatchObject([
+      {
+        msg: 'management read',
+        route: '/v1/accounts',
+        method: 'GET',
+        status: 200,
+      },
+    ]);
+    expect(h.lines()[0]?.['reqId']).toMatch(/^req-/);
+    expect(h.lines()[0]?.['ms']).toBeTypeOf('number');
+    expect(h.log()).not.toContain('SECRET');
+  });
+
   it('never quotes a URL, query or body it refuses', async () => {
     await put('{"value": SECRET', `${PLAN}?q=SECRET-query`);
     await put(body, '/v1/plans/SECRET-plan/grants/portfolios.max');
