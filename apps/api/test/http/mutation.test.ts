@@ -354,6 +354,7 @@ describe('logs of refused edits', () => {
     [409, planUrl('portfolios.max'), { value: 5, expectedRevision: 9 }],
     [404, planUrl('nope'), { value: 5, expectedRevision: null }],
     [400, planUrl('portfolios.max'), { value: -1, expectedRevision: 0 }],
+    [400, planUrl('portfolios.max'), { value: true, expectedRevision: 0 }],
   ])('hold no reason or actor after a %i', async (status, url, body) => {
     const response = await put(
       url,
@@ -426,6 +427,13 @@ describe('failures', () => {
       () =>
         build(undefined, () => {
           throw Object.assign(new Error('leak-me'), { statusCode: 400 });
+        }),
+    ],
+    [
+      'something shaped like a validation failure throws after the commit',
+      () =>
+        build(undefined, () => {
+          throw Object.assign(new Error('leak-me'), { validation: [] });
         }),
     ],
     ['something throws after the commit', () => build(undefined, () => boom())],

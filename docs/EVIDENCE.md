@@ -123,7 +123,13 @@ Branch `m2-api-spike`, local only. **The owner approved M2-T01 and T02 as Verifi
 
 **Follow-up after a further review (`1a8fa21`, `996b7f4`, `bf4fee9`, local).** Another author changed two behaviors: a connection whose transaction outcome cannot be established is retired and fences later reads and edits, as D16 requires (a lost acknowledgement after a successful commit keeps the connection); and an unsupported `Expect` ends the connection without running later requests on it. The model test now compares the whole ordered history. The lead session, which did not write these commits, read the diff and on E1 ran `npm run verify`, `verify:negative` (7/7) and 17 deliberate faults: 16 were caught, and one (requests arriving during shutdown refused with 503) was not, because a replaced test had been its only cover. The earlier independent reviewer accepted T02, found the same gap in T01 and no runtime defect. `bf4fee9` adds the test, which fails with that fault; it was **not re-reviewed**. Now 21 files / 1228 tests, and server and HTTP tests passed 8 repeated runs. This supersedes the test count and commit in the batch 2A integrated row. **Linux x64 still not run.**
 
-**Limitations:** no edit route exists yet, so no HTTP evidence for edits; no load or throughput measurement; process-kill recovery, cross-process contention and a real I/O error at commit are untested (M5-T01); Host/Origin checks are M3-T05.
+| Task / claim | Commands and method | Environment | Actual result | Artifact | Commit | Reviewer / decision |
+|---|---|---|---|---|---|---|
+| M2-T03 plan grant and override edit routes | `npx vitest run apps/api/test/http tests/init/server.test.ts`; faults injected into a copy | E1 | Raw non-canonical number tokens, mixed branches, unknown and prototype keys, invalid UTF-8, wrong type and oversize refused with policy and history unchanged; 201/200/409 bodies; lost acknowledgement and post-commit failures report `unknown`; real server accepted an edit and evaluated it. 13 deliberate faults caught, after two tests were strengthened and three added | `apps/api/src/http/body.ts`, `mutation.ts` | `0d549ce`, `6cdcf57` and the commit after it | Separate independent reviewer: corrections required (tests) at `0d549ce`; accepted at `6cdcf57`. Its two non-blocking leftovers are fixed in the following commit, not re-reviewed |
+
+Protocol rejections of a PUT that never reach the handler (unreadable URL, stalled or badly framed body) carry no `details.outcome`. Nothing commits on those paths and a client treats a missing outcome as unknown; assigned to M3-T03.
+
+**Limitations (batch 2A as first recorded):** no edit route existed yet, so no HTTP evidence for edits; no load or throughput measurement; process-kill recovery, cross-process contention and a real I/O error at commit are untested (M5-T01); Host/Origin checks are M3-T05.
 
 ## Actual time
 
