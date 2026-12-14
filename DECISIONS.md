@@ -53,3 +53,7 @@ The accounts that tests, the demo and the benchmark aim at (hot grant, its share
 - **Simulated actors** are `demo-admin-1` and `demo-admin-2`. The API port defaults to 3000; the host is fixed to `127.0.0.1`.
 - **A broken connection is answered only when the answer cannot be mistaken for another request’s.** Otherwise it is closed and the client sees an unknown outcome. It is always destroyed, so nothing further on it runs and it cannot delay shutdown. A request that arrives while the server is closing is served rather than refused.
 - **An unsupported `Expect` ends the connection:** the 417 is sent in response order and nothing later on that connection runs.
+
+## M2 verification order (owner decision, 13 December 2026)
+
+- **For M2 only, M2-T03 to T06 may build on a predecessor that has passed its checks and an independent review,** before the owner marks it Verified. The owner verifies them together at the M2 gate. This is an exception to `AGENTS.md` §2 and ends with M2. Risk accepted: a problem found at the gate may mean reworking later tasks.

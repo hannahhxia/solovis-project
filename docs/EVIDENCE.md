@@ -113,7 +113,7 @@ Same branch. Approved: see the M1 gate decision below. A separate agent reviewed
 
 ## M2 — Evaluation route and edit transaction (batch 2A)
 
-Branch `m2-api-spike`, local only. Not yet approved.
+Branch `m2-api-spike`, local only. **The owner approved M2-T01 and T02 as Verified on 2026-12-13, at `c0ba3f9`,** without a Linux x64 run of these commits and with the `bf4fee9` test not re-reviewed.
 
 | Task / claim | Commands and method | Environment | Actual result | Artifact | Commit | Reviewer / decision |
 |---|---|---|---|---|---|---|
