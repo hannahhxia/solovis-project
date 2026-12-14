@@ -67,12 +67,18 @@ Branch `m1-data-resolver`, from `main`. Only M1-T01, T02 and T04 are started: la
 
 | Task / claim | Commands and method | Environment | Actual result | Artifact | Commit | Reviewer / decision |
 |---|---|---|---|---|---|---|
-| M1-T01 resolver and value rules | `npx vitest run apps/api/test/domain`, `tsc -p apps/api` | E1 | 50 tests pass: every type × plan grant × override path, boundaries, invalid stored values fail closed; responses match the wire schema | `apps/api/src/domain/`, `apps/api/test/domain/` | `7fd241a` | Owner approval pending; no independent review |
-| M1-T02 independent reference model | Separate agent, told not to open `apps/`; `npx vitest run tests/reference`; transitive oracle import check | E1 | 62 tests pass; shared imports are type-only; 100k-account manifest loads in about 0.1 s (agent's measurement) | [tests/reference/README.md](../tests/reference/README.md) | `d64e882` | Independence reviewed by the lead (imports and logic); owner approval pending |
-| M1-T04 STRICT schema and connections | `npx vitest run apps/api/test/persistence` on real temporary files; built output opened and migrated a database | E1 | 64 tests pass: constraints, append-only triggers including REPLACE, ID bound with rollback, PRAGMA readback; five weakened safeguards each caught. Old engines are refused by version string; no old engine was actually run | `apps/api/src/persistence/`, `apps/api/test/persistence/` | `cd2b06c` | Owner approval pending; no independent review |
-| M1 batch 1A integrated | `npm run verify`; `npm run verify:negative` | E1 | exit 0, 12 files / 957 tests; negative checks 7/7. Linux x64 not run for these commits | — | `d64e882` | — |
+| M1-T01 resolver and value rules | `npx vitest run apps/api/test/domain`, `tsc -p apps/api` | E1 | 52 tests pass: every type × plan grant × override path, boundaries, invalid stored values fail closed including a beaten grant; responses match the wire schema | `apps/api/src/domain/`, `apps/api/test/domain/` | `7fd241a`, `4a3c81d` | Independent review: accept; its test gaps since closed. Owner approval pending |
+| M1-T02 independent reference model | Separate agent, told not to open `apps/`; `npx vitest run tests/reference`; transitive oracle import check | E1 | 73 tests pass; configured actor list checked; shared imports are type-only; 100k-account manifest loads in about 0.1 s (author agent's measurement). A reviewer's differential run against the first version (4000 random worlds, 2000 edits) found no disagreement with the resolver and schema | [tests/reference/README.md](../tests/reference/README.md) | `d64e882`, `aa2ea29` | Independent review: accept, with follow-ups since fixed. Owner approval pending |
+| M1-T04 STRICT schema and connections | `npx vitest run apps/api/test/persistence` on real temporary files; built output opened and migrated a database | E1 | Tests on real temporary files: constraints including raw NUL, append-only triggers including REPLACE, increasing IDs, ID bound with rollback, engine check and PRAGMA read-back at open; 16 weakenings each caught. Old engines are simulated; none was run | `apps/api/src/persistence/`, `apps/api/test/persistence/` | `cd2b06c`, `07462e6` | Independent review: corrections required (embedded NUL; untested guarantees), since fixed and not re-reviewed. Owner approval pending |
+| M1 batch 1A integrated | `npm run verify`; `npm run verify:negative` | E1 | exit 0, 12 files / 992 tests; negative checks 7/7. Linux x64 not run for these commits | — | `aa2ea29` | — |
+
+**Carried to later M1 tasks** (from the independent review):
+
+- **M1-T05:** the manifest has no field for hot pairs or unaffected controls; choose a sidecar file or format version 2. The database accepts bad reference IDs, blank names, empty enum grants and duplicate enum options, so the generator must validate them.
+- **M1-T06:** processes racing to create the same database file can get `SQLITE_BUSY` at open; initialization must not share the target while building it.
+- **M1-T07:** the resolver trusts capability metadata and revoke shape; row mapping must reject bad types, malformed enum options and a revoke with a value.
 
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
-M1 batch 1A: under half an hour of elapsed session time on 13 December 2026, ending about 20:20 EST.
+M1 batch 1A: under half an hour of elapsed session time on 13 December 2026, ending about 20:20 EST; independent review and corrections added about 10 minutes.
