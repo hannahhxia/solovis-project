@@ -15,7 +15,7 @@ Raw traces, reports and logs are under the ignored `var/` directory. A first att
 
 Two sets of six runs, all reported, on unchanged criteria. An independent review of set 1 found the harness reported overlap too generously, dropped due times from traces, counted queue wait as scheduling lateness, and did not gate warm-up failures or the checker on reads-only runs. Set 2 repeats all six with those fixed (`a9cee15`).
 
-Every run in both sets: 30,750 of 30,750 reads successful, 2,049.8–2,049.9/s in the window, no drop, missed deadline or unexpected status, 20,500 warm-up reads without failure, 15 of 15 edits saved where scheduled, checker pass, verdict "meets the criteria". Latency in ms as p50 / p95 / p99 / max.
+Both sets reported 30,750 successful reads per run, 2,049.8–2,049.9/s inside the window, and 15 acknowledged edits where scheduled. These are historical figures from the original harness. Set 1 is exploratory because several validity checks were absent. The corrected gate evaluates generator lag for every run.
 
 | Run | From dispatch | From due time | Edits p50 / max | Generator p99 lateness / loop delay | Server loop delay p99 / max |
 |---|---|---|---|---|---|
@@ -32,7 +32,7 @@ Every run in both sets: 30,750 of 30,750 reads successful, 2,049.8–2,049.9/s i
 | 5, reads only | 0.67 / 1.77 / 3.68 / 15.38 | 1.58 / 3.12 / 7.90 / 18.04 | — | 4.67 / **5.11** | 1.76 / 19.36 |
 | 6, reads only | 0.66 / 1.72 / 3.28 / 12.55 | 1.57 / 3.02 / 7.72 / 13.57 | — | 4.62 / 4.18 | 1.84 / 19.64 |
 
-Two reads-only runs exceeded the generator's 5 ms loop-delay bound. The plan makes that "inconclusive rather than fail", which applies when a criterion is missed; here the excess can only have raised latencies that were within target. Server CPU was 9.2–10.0 s per run (startup, warm-up and window), resident memory 221–279 MB; server loop delay covers the server's whole life.
+Two reads-only runs exceeded the generator's 5 ms loop-delay bound. Run 3 is exploratory with set 1. Run 5 is inconclusive under the predeclared bound even though its reported latency figures were within target. Generator lag can alter dispatch and overlap as well as measured latency. Server CPU was 9.2–10.0 s per run (startup, warm-up and window), resident memory 221–279 MB. Server loop delay covers the server's whole life.
 
 ### Coverage of the entries being edited
 
@@ -78,3 +78,39 @@ Settings read back: WAL, `synchronous=FULL` (2), `fullfsync=0`, `checkpoint_full
 - Removal edits (no route until M3) and competing writers under load.
 - A checkpoint's effect on tail latency under HTTP load; only its duration was timed.
 - Capture and serialization overhead were not isolated; they are inside the measured figures. Serialization alone was about 0.55 µs per response (M2-T01 micro-measure).
+
+## Corrected repeat and coverage rehearsal
+
+Code at `bd86b7c6b09e87de57af4debf8cb69704af8ba2a` on the reference Mac, on battery power. The integrated gate passed with 1,324 tests in 25 files. Live HTTP replay checked 488 reads and 9 writes with zero unchecked exchanges.
+
+After `npm run verify` builds the service, run the following sequentially from the repository root.
+
+```bash
+node tests/checker/live-capture.ts
+for round in 1 2 3; do
+  for mode in off on; do
+    node benchmarks/load/run.ts --edits "$mode" --out "var/m2-followup/$round-$mode"
+  done
+done
+node benchmarks/load/run.ts --edits on --duration 60 --out var/m2-followup/rehearsal
+node --conditions=source --import ./tests/support/ts-resolve.mjs benchmarks/feasibility/sqlite.ts
+```
+
+All six corrected 15-second runs exited 0 with a passing checker and no warm-up failures, measured drops, or late completions. Each used the 100,000-account profile, 10 seconds of warm-up, and 30,750 measured reads. Each mixed run completed 15 changes. Figures are rounded for display only.
+
+| Run | Reads/s | Dispatch p50/p95/p99 (ms) | Due p50/p95/p99 (ms) | Generator lateness / loop-delay p99 (ms) | Plan / override edits with overlap |
+| --- | ---: | --- | --- | --- | --- |
+| 1, reads only | 2049.87 | 0.44 / 1.36 / 2.98 | 1.24 / 2.56 / 5.40 | 2.76 / 2.60 | 0 / 0 |
+| 1, edits | 2049.80 | 0.46 / 1.15 / 2.51 | 1.24 / 2.34 / 4.77 | 2.12 / 2.05 | 4 / 4 |
+| 2, reads only | 2049.93 | 0.46 / 1.37 / 2.61 | 1.25 / 2.53 / 4.98 | 2.62 / 3.29 | 0 / 0 |
+| 2, edits | 2049.80 | 0.45 / 1.43 / 2.85 | 1.24 / 2.60 / 4.83 | 2.31 / 1.89 | 5 / 7 |
+| 3, reads only | 2049.80 | 0.44 / 1.41 / 2.68 | 1.25 / 2.59 / 4.83 | 2.57 / 1.97 | 0 / 0 |
+| 3, edits | 2049.93 | 0.45 / 1.35 / 3.26 | 1.24 / 2.54 / 5.34 | 2.56 / 2.16 | 3 / 4 |
+
+The 60-second rehearsal exited 0 at 2,049.98 reads/s and 5.59 ms due-time p99. It completed 123,000 reads and 60 changes. Plan overlaps covered 23 distinct reads across 19 edits. Override overlaps covered 22 reads across 18 edits. The minima across all edits were 168 affected reads before and 84 after, and the rarest decision combination occurred 31 times. All three candidate coverage rules held on this run. This was a coverage rehearsal. The final acceptance run and its remaining evidence requirements stay under M5.
+
+In the corrected SQLite probe, the nominal 5 ms and 20 ms groups returned 20 successful edits each, with release observed before the response. These do not isolate the server-side wait. The 50 ms and 100 ms groups held the lock through the HTTP response. Each returned 20 storage-unavailable rejections with confirmed non-commit, unchanged target policy, and unchanged history revision. COMMIT p99 was 0.218 ms. TRUNCATE succeeded with busy, log, and checkpointed all zero, emptying a 5,154,152-byte WAL in 0.89 ms. Mean evaluation reads were 36.33 and 35.63 µs before and after adding 10,000 history rows. Auto-checkpoint was disabled only while accumulating the WAL for the isolated checkpoint probe.
+
+Exit-status probes returned 2 for a warmed-up reads-only run deliberately offered at 500 reads/s, with all criteria except throughput passing. Invalid CLI configuration returned 3. A separate cold 100 reads/s probe returned 3 because it also exceeded the generator lateness bound.
+
+Linux x64 was not run. Client keep-alive configuration and verification remain open.

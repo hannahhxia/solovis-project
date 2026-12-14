@@ -60,5 +60,5 @@ The accounts that tests, the demo and the benchmark aim at (hot grant, its share
 
 ## M2 gate (proposed 13 December 2026, not yet approved)
 
-- **Go on the selected stack and architecture.** Real HTTP met the D7 targets with room to spare on the reference machine, so no tuning, stack or durability change. Targets are proposed as final and unchanged. Record and proposed D7 amendment: [docs/evidence/m2-gate.md](docs/evidence/m2-gate.md).
+- **Retain the selected stack and architecture pending the M2 decision.** All six corrected short HTTP runs passed. A 60-second coverage rehearsal met the candidate floors. The M2 gate and proposed D7 workload rules await owner approval. Keep the numeric targets and durability settings. Record and proposed D7 amendment: [docs/evidence/m2-gate.md](docs/evidence/m2-gate.md).
 - **Coverage is a validity condition, not a result.** The checker accepts a trace with no overlap and the workload produces little, so the M5 runner must reject a run below the stated minima.

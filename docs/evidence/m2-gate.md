@@ -2,41 +2,29 @@
 
 13 December 2026. Evidence: [m2-feasibility.md](m2-feasibility.md), criteria fixed beforehand in [m2-feasibility-plan.md](m2-feasibility-plan.md).
 
-## Recommendation: go
+## Recommendation
 
-Proceed to M3 and M4 with the selected stack and architecture. No target, guarantee, contract, durability setting or cost changes.
+Recommend go for the M2 feasibility checkpoint on the selected stack and durability settings. All six corrected 15-second runs passed on the reference Mac. The owner still decides the gate and the D7 amendment.
 
-| Predeclared criterion | Result, 12 runs |
-|---|---|
-| ≥2,000 successful evaluations/s | 2,049.8–2,049.9 |
-| p50/p95/p99 ≤5/10/20 ms from dispatch | worst 0.67 / 1.85 / 4.80 |
-| Same from due time | worst 1.59 / 3.26 / 8.44 |
-| No unexpected status, drop or missed deadline; edits succeed | none; 90 of 90 edits |
-| Checker passes; reads overlap both edit kinds | pass; thinly (7–12 affected reads per kind per 15 s) |
+Set 1 is exploratory because its harness did not apply the corrected overlap, warm-up, and checker rules. In set 2, the reads-only run with generator p99 loop delay of 5.11 ms is inconclusive under the predeclared 5 ms limit. Earlier timing samples are retained in [the feasibility report](m2-feasibility.md). The follow-up uses one common arrival origin, a precomputed schedule, an independently checked seed baseline, and an unrounded verdict that checks the generator bound in every run.
 
-- **Query and index:** the evaluation query uses indexes throughout and did not slow with 10,000 more history rows. No tuning is needed.
-- **Transactions and locks:** COMMIT p99 0.13 ms against the 25 ms busy timeout, which is kept. A 20 ms foreign lock is waited out; 50 ms returns 503 without saving.
-- **Checker:** revision-indexed replay through the independent model works on live traces of acceptance size. It is a prototype: one serialized writer, no ambiguous outcomes, no history API or headers, and it accepts a trace with no overlap, so the runner must enforce coverage.
-- **Limits:** 15 s windows, battery power, one macOS machine. M2 did not run the 60 s acceptance run or Linux.
+The earlier 20 ms trial demonstrates a successful edit during a nominal lock experiment. It does not isolate how long the server actually waited. The follow-up distinguishes timed short holds from a lock held until the rejection response arrived, and checks policy and history after each rejection.
 
-## Proposed D7 amendment (dated 13 December 2026)
+The [corrected repeats and coverage rehearsal](m2-feasibility.md#corrected-repeat-and-coverage-rehearsal) report the measurements and commands.
 
-To be added to `TECHNICAL_DESIGN.md` D7 only if the owner approves.
+## Proposed D7 amendment
 
-1. **Targets:** unchanged, and no longer provisional.
-2. **Reference machine:** MacBookPro18,1, Apple M1 Pro (10 cores), 16 GiB, macOS 14.4.1, Node 26.15.0, SQLite 3.54.1, local disk, loopback. Power source is recorded with each run.
-3. **Validity minima** for the 60 s run. A run below any of them is invalid evidence, not a pass, and the runner enforces them.
+For owner review before adding it to D7. Keep the original throughput and latency numbers and use the documented MacBookPro18,1 as the reference machine. Record power source on every run. Report the candidate below in a rehearsal without treating the rehearsal as R2 acceptance. Calibrate prospectively before freezing the M5 acceptance run.
 
-An **affected read** of an edit is a successful read of the edited capability whose answer the edit could change: for an override edit, by that account; for a plan edit, by any account on that plan whose decision does not come from an override. It **overlaps** the edit if its dispatch-to-completion interval and the edit's intersect, ends included. An **acknowledged edit** is one answered 200 or 201.
+An affected read of an override edit is a successful read of that account and capability. For a plan edit, it is a successful read of that capability for an account on that plan whose decision does not come from an override. Count only checker-validated evidence. Overlap means that the dispatch-to-completion read interval intersects the write interval. Count each read at most once per edit kind. Count only real changes acknowledged with 200 or 201.
 
+| Candidate minimum for a 60-second measured run | Purpose |
+| --- | --- |
+| Every acknowledged edit has at least 50 affected reads completed in the second before dispatch and 50 affected reads started in the second after acknowledgement, with the latter reporting the edit revision or newer | Require coverage on both sides of every acknowledged edit |
+| Each edit kind has at least 10 distinct overlapping affected reads across at least 3 distinct edits with overlap | Keep one slow edit from satisfying the entire overlap floor |
+| Each of the 12 valid type × source × outcome combinations has at least 10 reads | Require coverage beyond the common outcomes |
 
-| Minimum | Seen at M2 (15 s) | Why this number |
-|---|---|---|
-| Every acknowledged edit: ≥50 affected reads completed in the second before it, and ≥50 started in the second after it | fewest 89 | a little over half the lowest seen |
-| Each edit kind: ≥10 affected reads overlapping an edit, over the whole run (not per edit) | 7–12 per run | a 60 s run has four times the edits, so about 28 or more are expected; up to half the edits had none, so no per-edit minimum |
-| Each of the 12 type × source × outcome combinations: ≥10 reads | rarest 7 | about 28 expected in 60 s |
-
-The minima do not require reads on both sides of a new revision during one edit: the workload produces that too rarely to demand it. M5's process tests must show visibility during edits.
+The before/after windows are clipped to the measured window. Edits start at nominal half-second offsets, so the first and last windows may be shorter than one second. Apply the same counts to those windows. Do not borrow warm-up reads or reads that start in drain. The overlap floors test workload exposure. They cannot establish that a single edit was observed from both sides of its revision. Report the per-edit distribution and use controlled M5 process tests to demonstrate that transition.
 
 ## Carried forward
 
@@ -47,5 +35,5 @@ The minima do not require reads on both sides of a new revision during one edit:
 | Checker: history API, response headers, duplicate JSON keys, removals, ambiguous outcomes | M5-T03, M5-T04 |
 | Linux CI has not run on any M2 commit (nothing pushed) | owner |
 | Show visibility *during* an edit, not only immediately after it | M5-T01 |
-| Pass the configured actors to the checker; a trace with no reads must not pass | M5-T02, M5-T04 |
+| Require independent arrival schedules and configured actors for M5 acceptance; the prototype can also replay diagnostic traces without a schedule | M5-T02, M5-T04 |
 | No minimum is proposed for reads of unaffected control entries | M5-T02 |
