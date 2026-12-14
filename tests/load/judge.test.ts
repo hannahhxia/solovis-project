@@ -48,7 +48,7 @@ const evidence = (over: Partial<Evidence> = {}): Evidence => ({
   manifest,
   requests: reads(2000),
   window: { start: 0n, end: 1000n * MS },
-  check: { verdict: 'pass' },
+  check: { verdict: 'pass', findings: [] },
   ...over,
 });
 
@@ -114,9 +114,12 @@ describe('the verdict', () => {
     expect(judge(evidence({ requests: slow })).exitCode).toBe(2);
     expect(judge(evidence({ requests: wrong })).exitCode).toBe(1);
     expect(
-      judge(evidence({ requests: wrong, check: { verdict: 'invalid-evidence' } })).exitCode,
+      judge(evidence({ requests: wrong, check: { verdict: 'invalid-evidence', findings: [] } }))
+        .exitCode,
     ).toBe(3);
-    expect(judge(evidence({ check: { verdict: 'correctness-failure' } })).exitCode).toBe(1);
+    expect(
+      judge(evidence({ check: { verdict: 'correctness-failure', findings: [] } })).exitCode,
+    ).toBe(1);
   });
 
   it.each<[string, Partial<Evidence>]>([
@@ -139,24 +142,66 @@ describe('the verdict', () => {
     expect(judge(evidence(over)).exitCode).toBe(3);
   });
 
-  it('requires the coverage minima of a sixty second run with edits', () => {
-    const run = { offeredRate: 1, windowSeconds: 60, edits: true };
-    const result = judge(evidence({ facts: facts(run), window: { start: 0n, end: 60_000n * MS } }));
+  const acceptance = {
+    profile: 'acceptance',
+    edits: true,
+    offeredRate: 2050,
+    warmupSeconds: 10,
+    windowSeconds: 60,
+  };
+
+  it('requires the coverage minima of the acceptance run', () => {
+    const result = judge(evidence({ facts: facts(acceptance) }));
     expect(result.exitCode).toBe(3);
     expect(result.validity.reasons.join()).toContain('lack affected reads');
     expect(result.validity.reasons.join()).toContain('too little overlap with plan edits');
     expect(result.validity.reasons.join()).toContain('enum/default/denied');
   });
 
-  it('ties an acceptance run to a commit', () => {
-    const run = {
-      profile: 'acceptance',
-      edits: true,
-      offeredRate: 2050,
-      warmupSeconds: 10,
-      windowSeconds: 60,
+  it('asks a shorter run at the target rate only to have read across both edits', () => {
+    const result = judge(evidence({ facts: facts({ edits: true }) }));
+    expect(result.validity.reasons).toContain('no read overlapped one kind of edit');
+    expect(result.validity.reasons.join()).not.toContain('lack affected reads');
+  });
+
+  it('does not fail a slow run for missing overlap, but says it did', () => {
+    const slow = facts({ edits: true, offeredRate: 100, windowSeconds: 1 });
+    const read = reads(100);
+    const edit: Exchange = {
+      ...(read[50] as Exchange),
+      seq: 100,
+      method: 'PUT',
+      responseBody: '{"changed":true,"policyRevision":1}',
     };
-    const dirty = { ...facts(run), environment: { uncommittedChanges: true } };
+    const result = judge(evidence({ facts: slow, requests: [...read, edit] }));
+    expect(result.validity.reasons.join()).not.toContain('overlap');
+    expect(result.claim).toContain('no throughput or latency claim');
+    expect(result.claim).toContain('not every kind of edit was read');
+  });
+
+  it.each([
+    ['the profile', { profile: 'demo' }],
+    ['edits', { edits: false }],
+    ['the rate', { offeredRate: 2049 }],
+    ['the warm-up', { warmupSeconds: 9 }],
+    ['the duration', { windowSeconds: 59 }],
+  ])('is not the acceptance run if %s differs', (_name, over) => {
+    expect(judge(evidence({ facts: facts(acceptance) })).acceptanceRun).toBe(true);
+    const result = judge(evidence({ facts: facts({ ...acceptance, ...over }) }));
+    expect(result.acceptanceRun).toBe(false);
+  });
+
+  it('reports a wrong answer even when the evidence is also incomplete', () => {
+    const check = {
+      verdict: 'invalid-evidence',
+      findings: [{ kind: 'evidence' }, { kind: 'correctness' }],
+    } as const;
+    const result = judge(evidence({ check }));
+    expect([result.exitCode, result.correctness.correct]).toEqual([3, false]);
+  });
+
+  it('ties an acceptance run to a commit', () => {
+    const dirty = { ...facts(acceptance), environment: { uncommittedChanges: true } };
     const result = judge(evidence({ facts: dirty }));
     expect(result.acceptanceRun).toBe(true);
     expect(result.validity.reasons.join()).toContain('cannot be tied to a commit');

@@ -8,6 +8,7 @@
  * Exit 0 pass, 2 targets missed, 1 wrong answer or edit, 3 invalid evidence
  * (also any usage or harness error).
  */
+import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { capture } from './load/capture.ts';
 import { ACCEPTANCE } from './report/judge.ts';
@@ -42,6 +43,8 @@ try {
     ) {
       throw new Error('invalid profile, edit mode, rate, warm-up or duration');
     }
+    // The server measured is always built from the sources whose commit is recorded.
+    execFileSync('npm', ['run', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] });
     ({ directory } = await capture({
       profile,
       edits: edits === 'on',

@@ -40,7 +40,8 @@ export function coverage(
   windowEnd: bigint,
 ) {
   const planOf = new Map(manifest.accounts.map(([id, , plan]) => [id, plan]));
-  const parsed = decisions(reads);
+  // Nothing is borrowed from reads that start in the drain (D7).
+  const parsed = decisions(reads).filter((r) => r.start < windowEnd);
   const mix: Record<string, number> = {};
   for (const { body } of parsed) {
     const name = `${body.type}/${body.explanation.source}/${body.allowed ? 'allowed' : 'denied'}`;
@@ -68,11 +69,7 @@ export function coverage(
         revision,
         before: affected.filter((r) => r.end < start && r.end >= start - SECOND).length,
         after: affected.filter(
-          (r) =>
-            r.start > end &&
-            r.start <= end + SECOND &&
-            r.start < windowEnd &&
-            r.body.policyRevision >= revision,
+          (r) => r.start > end && r.start <= end + SECOND && r.body.policyRevision >= revision,
         ).length,
         during: during.map((read) => read.seq),
         sawBoth:

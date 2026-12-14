@@ -81,19 +81,28 @@ describe('two server processes on one database', () => {
     }
   });
 
-  it('never call edits of unrelated entries a conflict', async () => {
+  it('commit both edits of unrelated entries, never calling one a conflict', async () => {
     let [left, right] = [await planToken(a), await planToken(a, OTHER_PLAN_ENTRY)];
+    /** A lock may be refused (25 ms busy timeout), so try again; nothing else may be. */
+    const commit = async (server: Server, url: string, value: number, token: number) => {
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const reply = await server.put(url, { value, expectedRevision: token });
+        if (reply.status === 200) return reply.body.entry?.revision ?? -1;
+        expect([reply.status, reply.body.error?.code, reply.body.error?.details.outcome]).toEqual([
+          503,
+          'storage_unavailable',
+          'not_committed',
+        ]);
+      }
+      throw new Error(`no commit of ${url}`);
+    };
     for (let round = 0; round < ROUNDS; round += 1) {
       const before = db.history().length;
-      const [one, two] = await Promise.all([
-        a.put(PLAN_ENTRY, { value: 300 + round, expectedRevision: left }),
-        b.put(OTHER_PLAN_ENTRY, { value: 400 + round, expectedRevision: right }),
+      [left, right] = await Promise.all([
+        commit(a, PLAN_ENTRY, 300 + round, left),
+        commit(b, OTHER_PLAN_ENTRY, 400 + round, right),
       ]);
-      // A lock may be refused (25 ms busy timeout); a logical conflict may not.
-      for (const reply of [one, two]) expect([200, 503]).toContain(reply.status);
-      expect(db.history()).toHaveLength(before + [one, two].filter((r) => r.status === 200).length);
-      left = one.body.entry?.revision ?? left;
-      right = two.body.entry?.revision ?? right;
+      expect(db.history()).toHaveLength(before + 2);
     }
   });
 

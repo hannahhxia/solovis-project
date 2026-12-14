@@ -6,8 +6,7 @@
  */
 import Database from 'better-sqlite3';
 import { execFileSync } from 'node:child_process';
-import diagnostics from 'node:diagnostics_channel';
-import { copyFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import path from 'node:path';
@@ -31,7 +30,8 @@ import {
   type Phase,
 } from './dispatch.ts';
 import { percentiles } from './percentiles.ts';
-import { createWorkload } from './workload.ts';
+import { connectionPool } from './pool.ts';
+import { createWorkload, WORKLOAD_SEED } from './workload.ts';
 
 export interface CaptureOptions {
   readonly profile: 'demo' | 'acceptance';
@@ -43,7 +43,7 @@ export interface CaptureOptions {
   /** Run the server from its sources rather than the build. */
   readonly fromSource?: boolean;
   /** Test seam: stands between the harness and the server. */
-  readonly request?: typeof fetch;
+  readonly intercept?: (request: typeof fetch) => typeof fetch;
 }
 
 const fileSize = (file: string) => {
@@ -69,6 +69,7 @@ function environment() {
     commit: output('git', ['rev-parse', 'HEAD']),
     uncommittedChanges: output('git', ['status', '--porcelain']) !== '',
     node: process.version,
+    driver: `better-sqlite3 ${driverVersion()}`,
     os: `${os.type()} ${os.release()} ${os.arch()}`,
     cpu: os.cpus()[0]?.model ?? 'unknown',
     cpus: os.cpus().length,
@@ -94,6 +95,18 @@ function readDatabase<T>(file: string, read: (db: Database.Database) => T): T {
   }
 }
 
+/** The server's description of its database, without naming the machine. */
+function withoutHost(line: string): object {
+  const { hostname: _, pid: __, ...rest } = JSON.parse(line) as Record<string, unknown>;
+  return rest;
+}
+
+/** The installed driver's version. */
+function driverVersion(): string {
+  const file = new URL('../../node_modules/better-sqlite3/package.json', import.meta.url);
+  return (JSON.parse(readFileSync(file, 'utf8')) as { version: string }).version;
+}
+
 /** The bodies of every history page, as the API returned them, newest first. */
 async function historyPages(base: string): Promise<string[]> {
   const pages: string[] = [];
@@ -117,12 +130,10 @@ export async function capture(options: CaptureOptions) {
   );
   mkdirSync(directory, { recursive: true });
   const env = environment();
-  const { fromSource = false, request = fetch } = options;
-  let connections = 0;
-  const connected = () => {
-    connections += 1;
-  };
-  diagnostics.subscribe('undici:client:connected', connected);
+  const { fromSource = false, intercept = (send: typeof fetch) => send } = options;
+  // Every read in flight, and the one writer.
+  const pool = connectionPool(MAX_IN_FLIGHT + 1);
+  const request = intercept(pool.request);
   const server = await launch({ profile, fromSource, env: { ENTITLEMENTS_METRICS: '1' } });
   try {
     const manifest = readSeedManifest(server.manifestPath);
@@ -207,7 +218,12 @@ export async function capture(options: CaptureOptions) {
     delay.disable();
     const harnessCpu = process.cpuUsage(cpuBefore);
     const walAfter = fileSize(`${server.databasePath}-wal`);
-    const apiHistory = await historyPages(server.baseUrl);
+    // A run that broke the server is still written down, without the history.
+    let historyError: string | null = null;
+    const apiHistory = await historyPages(server.baseUrl).catch((error: unknown) => {
+      historyError = error instanceof Error ? error.message : 'history read failed';
+      return [];
+    });
     const exitCode = await server.stop();
 
     const schedule = [...warmupPlan, ...measuredPlan, ...writePlan];
@@ -254,7 +270,17 @@ export async function capture(options: CaptureOptions) {
         maxInFlight: MAX_IN_FLIGHT,
         maxQueued: MAX_QUEUED,
         deadlineMs: DEADLINE_MS,
-        transport: 'HTTP on loopback, without TLS',
+        transport: 'HTTP/1.1 keep-alive on loopback, without TLS',
+        client: `node:http agent, at most ${String(MAX_IN_FLIGHT + 1)} connections`,
+        workloadSeed: WORKLOAD_SEED,
+        fixtureSeed: manifest.identity.seed,
+        editsPerSecond: edits ? 1 : 0,
+        editTiming: 'one serial writer, at each half second of the window',
+        query: 'one indexed decision read in one snapshot for each evaluation',
+        logging: 'server request logging on; successful evaluations are not logged',
+        explicitCheckpoints: 0,
+        automaticCheckpoints: 'not observable through the driver',
+        arguments: process.argv.slice(2).filter((a) => !a.includes(path.sep)),
         processes: 'one server, one harness with its writer',
       },
       accounting: account(records, windowEnd),
@@ -269,20 +295,24 @@ export async function capture(options: CaptureOptions) {
         },
         rssBytes: process.memoryUsage().rss,
         /** Connections are reused: far fewer than requests (O25). */
-        connectionsOpened: connections,
+        connectionsOpened: pool.opened(),
       },
       server: {
         exitCode,
         metrics:
           metrics === undefined ? null : (JSON.parse(metrics.slice('metrics '.length)) as object),
-        database: settings === undefined ? null : (JSON.parse(settings) as object),
+        database: settings === undefined ? null : withoutHost(settings),
       },
+      writeLatencyMs: percentiles(
+        writes.flatMap((w) => (w.end === null ? [] : [ms(BigInt(w.start), BigInt(w.end))])),
+      ),
       walBytes: { before: walBefore, after: walAfter },
+      historyError,
     };
     writeFileSync(path.join(directory, 'run.json'), `${JSON.stringify(run, null, 2)}\n`);
     return { directory, tracePath, run };
   } finally {
-    diagnostics.unsubscribe('undici:client:connected', connected);
+    pool.close();
     await server.dispose();
   }
 }

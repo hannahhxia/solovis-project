@@ -115,6 +115,9 @@ Short plan for the Large tasks (AGENTS.md §2.2). Not an owner decision.
   - a new `initial` record after the header: `historyCount` and every current policy row, read from the database before the first request;
   - the `final` record adds `apiHistory`, the exact bodies of every `GET /v1/history?limit=100` page read after the last request, in the order fetched, and `window`, the measured window's `start` and `end`.
 - **Ownership:** the checker agent has `benchmarks/checker/`, `tests/checker/` and additions to `tests/reference/`; the lead has `benchmarks/load/`, `tests/concurrency/`, `tests/failure/` and the root scripts.
+- **Added while building:** `method` may be `POST` (removals). `final.history` rows carry the stored `at`, which the API must repeat, and each planned arrival carries the `actor` it must be sent as.
+- **Where the fixed minima apply (lead reading, after review):** to the acceptance run, as the D7 amendment words it. Another run with edits at or above 2,000 a second is invalid only if no read overlapped one kind of edit; a slower one is not invalidated by missing overlap, and its claim says so.
+- **Load client:** `node:http` keep-alive agent capped at the in-flight limit plus the writer, so connection reuse is set and counted rather than assumed.
 
 ## M4 gate (owner approved, 14 December 2026)
 

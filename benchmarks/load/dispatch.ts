@@ -78,13 +78,14 @@ export async function send(
     ...(outgoing.body === null ? {} : { 'content-type': 'application/json' }),
     ...(outgoing.actor === null ? {} : { 'x-acting-as': outgoing.actor }),
   };
+  const signal = AbortSignal.timeout(remaining);
   try {
     const response = await request(base + planned.path, {
       method: planned.method,
       redirect: 'error',
       headers,
       ...(outgoing.body === null ? {} : { body: outgoing.body }),
-      signal: AbortSignal.timeout(remaining),
+      signal,
     });
     const responseBody = await response.text();
     const answered = {
@@ -101,7 +102,7 @@ export async function send(
     }
     return answered;
   } catch (error) {
-    const timedOut = error instanceof Error && error.name === 'TimeoutError';
+    const timedOut = signal.aborted || (error instanceof Error && error.name === 'TimeoutError');
     return { ...exchange, failure: timedOut ? 'deadline' : 'transport' };
   }
 }

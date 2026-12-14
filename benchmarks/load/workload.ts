@@ -41,7 +41,11 @@ function required<T>(value: T | undefined, what: string): T {
   return value;
 }
 
-export function createWorkload(manifest: SeedManifest, seed = 20261213) {
+export const WORKLOAD_SEED = 20261213;
+/** The simulated identities the writer uses: the two the demo configures. */
+export const ACTORS = ['demo-admin-1', 'demo-admin-2'] as const;
+
+export function createWorkload(manifest: SeedManifest, seed = WORKLOAD_SEED) {
   const integers = new Set(
     manifest.capabilities.filter((c) => c.type === 'integer').map((c) => c.key),
   );
@@ -114,7 +118,7 @@ export function createWorkload(manifest: SeedManifest, seed = 20261213) {
       const step = (kind === 'plan' ? planStep : overrideStep)(Math.floor(k / 2));
       // A third of the edits give an identity and a reason, a third only an
       // identity and a third neither.
-      const actor = k % 3 === 2 ? null : k % 3 === 0 ? 'demo-admin-1' : 'demo-admin-2';
+      const actor = k % 3 === 2 ? null : ACTORS[k % 3 === 0 ? 0 : 1];
       const reason = k % 3 === 0 ? { reason: `benchmark edit ${String(k)}` } : {};
       return {
         kind,

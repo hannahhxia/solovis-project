@@ -1,11 +1,11 @@
 /** Judges a captured run from its files alone, and writes what it found. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ACTORS } from '../../apps/api/src/config.ts';
 import { readSeedManifest } from '../../tests/reference/manifest.ts';
 import { checkTrace } from '../checker/check.ts';
 import type { ScheduledRequest } from '../checker/schedule.ts';
 import type { Exchange } from '../load/dispatch.ts';
+import { ACTORS } from '../load/workload.ts';
 import { judge, MINIMA, TARGETS, type RunFacts } from './judge.ts';
 
 export function report(directory: string) {
@@ -37,7 +37,9 @@ export function report(directory: string) {
 
   const findings: Record<string, number> = {};
   for (const { code } of check.findings) findings[code] = (findings[code] ?? 0) + 1;
+  // What the capture noted comes first: the figures judged here replace its own.
   const full = {
+    ...facts,
     ...judgement,
     targets: TARGETS,
     minima: MINIMA,
@@ -45,9 +47,9 @@ export function report(directory: string) {
       verdict: check.verdict,
       counts: check.counts,
       findings,
+      scheduleChecked: check.scheduleChecked,
       first: check.findings.slice(0, 20),
     },
-    ...facts,
   };
   writeFileSync(file('report.json'), `${JSON.stringify(full, null, 2)}\n`);
   writeFileSync(file('report.md'), summary(full));
@@ -76,6 +78,13 @@ Measured reads: ${String(accounting.measured.successful)} of ${String(accounting
 ${row('From dispatch', performance.latencyMs.fromDispatch)}
 ${row('From due time', performance.latencyMs.fromDue)}
 
-Environment, settings, generator figures, coverage and resource use are in \`report.json\`.
+## Where and how
+
+\`\`\`json
+${JSON.stringify({ environment: full.environment, run: full.run }, null, 2)}
+\`\`\`
+
+Database settings, server counters, generator figures, coverage and resource use are in
+\`report.json\`.
 `;
 }

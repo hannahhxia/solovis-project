@@ -98,7 +98,10 @@ async function startServer(databasePath: string, directory: string): Promise<Ser
     output: () => output,
     async stop() {
       if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+      // A server paused inside a transaction cannot act on the signal.
+      const kill = setTimeout(() => child.kill('SIGKILL'), 2_000);
       await exited;
+      clearTimeout(kill);
     },
   };
 }

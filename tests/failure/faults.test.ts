@@ -143,3 +143,35 @@ describe('the override side of a failed write', () => {
     expect((await b.put(OVERRIDE_ENTRY, create)).status).toBe(201);
   });
 });
+
+describe('one edit seen from both sides while it is in flight', () => {
+  const capability = `/v1/accounts/${ACCOUNT}/entitlements/portfolios.max`;
+
+  it.each([
+    ['a plan grant', '/v1/plans/pro/grants/portfolios.max', { value: 61 }, 61],
+    ['an override', OVERRIDE_ENTRY, { effect: 'revoke' }, null],
+  ] as const)('%s', async (_name, url, change, value) => {
+    const before = (await b.get(capability)).body;
+    const expectedRevision = url === OVERRIDE_ENTRY ? null : await planToken(a, url);
+    await a.arm('afterPolicy', 'pause');
+    await a.arm('afterCommit', 'pause');
+    let answered = false;
+    const pending = a.put(url, { ...change, expectedRevision }).then((reply) => {
+      answered = true;
+      return reply;
+    });
+
+    await a.reached('afterPolicy');
+    expect((await b.get(capability)).body).toEqual(before);
+    a.release('afterPolicy');
+
+    await a.reached('afterCommit');
+    const during = (await b.get(capability)).body;
+    expect(answered).toBe(false);
+    a.release('afterCommit');
+
+    const reply = await pending;
+    expect([during.value, during.policyRevision]).toEqual([value, reply.body.policyRevision]);
+    expect(during.policyRevision).toBeGreaterThan(before.policyRevision ?? -1);
+  });
+});
