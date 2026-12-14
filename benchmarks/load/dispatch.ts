@@ -61,6 +61,8 @@ export function unanswered(
   };
 }
 
+let eventSequence = 0;
+
 /** Sends one request within two seconds of when it was due. */
 export async function send(
   base: string,
@@ -69,16 +71,19 @@ export async function send(
   outgoing: Outgoing,
   clock: Clock = realClock,
   request: typeof fetch = fetch,
+  dispatchBefore?: bigint,
 ): Promise<Exchange> {
   const start = clock.now();
   const exchange = unanswered(planned, phase, start, outgoing);
   const remaining = Math.ceil(DEADLINE_MS - ms(BigInt(planned.due), start));
-  if (remaining <= 0) return { ...exchange, failure: 'deadline' };
+  if (remaining <= 0 || (dispatchBefore !== undefined && start >= dispatchBefore))
+    return { ...exchange, failure: 'deadline' };
   const headers = {
     ...(outgoing.body === null ? {} : { 'content-type': 'application/json' }),
     ...(outgoing.actor === null ? {} : { 'x-acting-as': outgoing.actor }),
   };
   const signal = AbortSignal.timeout(remaining);
+  const startEvent = eventSequence++;
   try {
     const response = await request(base + planned.path, {
       method: planned.method,
@@ -93,17 +98,22 @@ export async function send(
       status: response.status,
       cacheControl: response.headers.get('cache-control'),
       responseBody,
-      end: String(clock.now()),
+      startEvent,
     };
     try {
       JSON.parse(responseBody);
     } catch {
-      return { ...answered, failure: 'malformed' };
+      return {
+        ...answered,
+        end: String(clock.now()),
+        endEvent: eventSequence++,
+        failure: 'malformed',
+      };
     }
-    return answered;
+    return { ...answered, end: String(clock.now()), endEvent: eventSequence++ };
   } catch (error) {
     const timedOut = signal.aborted || (error instanceof Error && error.name === 'TimeoutError');
-    return { ...exchange, failure: timedOut ? 'deadline' : 'transport' };
+    return { ...exchange, startEvent, failure: timedOut ? 'deadline' : 'transport' };
   }
 }
 

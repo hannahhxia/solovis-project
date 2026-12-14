@@ -58,6 +58,11 @@ describe('health', () => {
 
   it('is not ready once shutdown has begun', async () => {
     start();
+    const draining = Promise.withResolvers<void>();
+    h.app.addHook('preClose', (done) => {
+      draining.resolve();
+      done();
+    });
     const port = await h.listen();
     const accepted = once(h.app.server, 'connection') as Promise<[Socket]>;
     const socket = connect(port, '127.0.0.1');
@@ -69,7 +74,7 @@ describe('health', () => {
     const [incoming] = await accepted;
     while (incoming.bytesRead === 0) await new Promise((settle) => setTimeout(settle, 5));
     const closed = h.app.close();
-    await new Promise((settle) => setTimeout(settle, 50));
+    await draining.promise;
     socket.write('\r\n');
     await ended;
     await closed;

@@ -30,6 +30,7 @@ import {
   type Phase,
 } from './dispatch.ts';
 import { percentiles } from './percentiles.ts';
+import { planReads, planWrites } from './plan.ts';
 import { connectionPool } from './pool.ts';
 import { createWorkload, WORKLOAD_SEED } from './workload.ts';
 
@@ -108,16 +109,29 @@ function driverVersion(): string {
 }
 
 /** The bodies of every history page, as the API returned them, newest first. */
-async function historyPages(base: string): Promise<string[]> {
+export async function historyPages(base: string, maxPages: number): Promise<string[]> {
   const pages: string[] = [];
   let before: number | null = null;
   do {
+    if (pages.length >= maxPages) throw new Error('too many history pages');
     const query: string = before === null ? '' : `&before=${String(before)}`;
-    const response = await fetch(`${base}/v1/history?limit=100${query}`);
+    const response = await fetch(`${base}/v1/history?limit=100${query}`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(DEADLINE_MS),
+    });
     const text = await response.text();
     if (response.status !== 200) throw new Error(`history read failed: ${text}`);
     pages.push(text);
-    before = (JSON.parse(text) as { nextBefore: number | null }).nextBefore;
+    const next: unknown = (JSON.parse(text) as { nextBefore?: unknown }).nextBefore;
+    if (
+      next !== null &&
+      (typeof next !== 'number' ||
+        !Number.isSafeInteger(next) ||
+        next <= 0 ||
+        (before !== null && next >= before))
+    )
+      throw new Error('history cursor did not advance');
+    before = next;
   } while (before !== null);
   return pages;
 }
@@ -145,23 +159,12 @@ export async function capture(options: CaptureOptions) {
     }));
     const workload = createWorkload(manifest);
     const now = () => realClock.now();
-    const readPlan = (count: number, firstSeq: number, start: bigint): ScheduledRequest[] =>
-      Array.from({ length: count }, (_, i) => {
-        const { accountId, capabilityKey } = workload.read(i);
-        return {
-          seq: firstSeq + i,
-          method: 'GET',
-          path: `/v1/accounts/${accountId}/entitlements/${capabilityKey}`,
-          actor: null,
-          intent: null,
-          due: String(start + BigInt(Math.round((i * 1e9) / rate))),
-        };
-      });
     const reader = (phase: Phase) => (planned: ScheduledRequest) =>
       send(server.baseUrl, planned, phase, NOTHING, realClock, request);
 
     const warmupCount = Math.round(rate * warmupSeconds);
-    const warmupPlan = readPlan(warmupCount, 0, now() + 500_000_000n);
+    const warmupStart = now() + 500_000_000n;
+    const warmupPlan = planReads(workload, warmupCount, 0, warmupStart, rate);
     const warmup = await openLoop(warmupPlan, 'warmup', reader('warmup'));
     const walBefore = fileSize(`${server.databasePath}-wal`);
 
@@ -169,16 +172,9 @@ export async function capture(options: CaptureOptions) {
     // Reserve time to build the schedule before the common read and write origin.
     const windowStart = now() + 1_000_000_000n;
     const windowEnd = windowStart + BigInt(Math.round(seconds * 1e9));
-    const measuredPlan = readPlan(count, warmupCount, windowStart);
+    const measuredPlan = planReads(workload, count, warmupCount, windowStart, rate);
     const planned = Array.from({ length: edits ? seconds : 0 }, (_, k) => workload.edit(k));
-    const writePlan = planned.map((edit, k): ScheduledRequest => ({
-      seq: warmupCount + count + k,
-      method: edit.method,
-      path: edit.path,
-      actor: edit.actor,
-      intent: edit.fields,
-      due: String(windowStart + BigInt((k + 0.5) * 1e9)),
-    }));
+    const writePlan = planWrites(planned, warmupCount + count, windowStart);
     if (now() >= windowStart) throw new Error('schedule preparation exceeded its lead time');
     while (now() + 2_000_000n < windowStart) await realClock.sleep(1);
 
@@ -191,7 +187,7 @@ export async function capture(options: CaptureOptions) {
       for (const [k, slot] of writePlan.entries()) {
         while (now() < BigInt(slot.due)) await realClock.sleep(1);
         const edit = planned[k];
-        if (edit === undefined) continue;
+        if (edit === undefined) throw new Error('missing planned edit');
         // Every scheduled edit is sent: a failure is recorded, never skipped.
         const outgoing = {
           body: JSON.stringify({
@@ -200,7 +196,15 @@ export async function capture(options: CaptureOptions) {
           }),
           actor: edit.actor,
         };
-        const result = await send(server.baseUrl, slot, 'measured', outgoing, realClock, request);
+        const result = await send(
+          server.baseUrl,
+          slot,
+          'measured',
+          outgoing,
+          realClock,
+          request,
+          windowEnd,
+        );
         writes.push(result);
         if (editSucceeded(result)) {
           const saved = JSON.parse(result.responseBody ?? '') as {
@@ -220,10 +224,12 @@ export async function capture(options: CaptureOptions) {
     const walAfter = fileSize(`${server.databasePath}-wal`);
     // A run that broke the server is still written down, without the history.
     let historyError: string | null = null;
-    const apiHistory = await historyPages(server.baseUrl).catch((error: unknown) => {
-      historyError = error instanceof Error ? error.message : 'history read failed';
-      return [];
-    });
+    const apiHistory = await historyPages(server.baseUrl, Math.max(1, writes.length)).catch(
+      (error: unknown) => {
+        historyError = error instanceof Error ? error.message : 'history read failed';
+        return [];
+      },
+    );
     const exitCode = await server.stop();
 
     const schedule = [...warmupPlan, ...measuredPlan, ...writePlan];
@@ -266,6 +272,7 @@ export async function capture(options: CaptureOptions) {
         edits,
         offeredRate: rate,
         warmupSeconds,
+        warmupStart: String(warmupStart),
         windowSeconds: seconds,
         maxInFlight: MAX_IN_FLIGHT,
         maxQueued: MAX_QUEUED,

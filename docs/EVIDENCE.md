@@ -422,6 +422,28 @@ Verified, with the limits, the unreviewed last fixes and the two readings above
 (load client; where the coverage minima apply) accepted. No push or merge was
 authorized.
 
+## M5 second review and fixes
+
+After the approval, another assistant reviewed the work and changed it, on top of
+`82a50c7`: the report now rebuilds the planned arrivals and compares responses
+with the server's own counts; equal timestamps keep their real order; no edit is
+sent in the drain; history reads are bounded; unexpected failures invalidate a
+run; only a live run can claim R2; and the competing-writer tests check the value
+committed. The lead read the diff before running it and found:
+
+- with one edit never sent, a stale answer disappeared from the findings, so the
+  report could say there was no wrong answer (run still invalid). Fixed;
+- a re-check (`--judge`) would have overwritten the original report with one that
+  claims nothing. It now writes `recheck.*`;
+- 16 of 18 planted faults in the new safeguards went unnoticed by the tests.
+  Tests were added for them.
+
+Checks (E1): `npm run verify` 2048 tests, `verify:negative` 7 of 7 and a
+`--correctness-only` run (exit 0) before the lead's own tests were added. The
+lead's fixes and tests were not independently reviewed. The changes touch tasks
+already Verified and await the owner. A wording change to O23 in
+`TECHNICAL_DESIGN.md` is left uncommitted for the owner to decide.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.

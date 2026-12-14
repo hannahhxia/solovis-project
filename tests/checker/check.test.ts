@@ -124,6 +124,66 @@ describe('real-time order', () => {
     }
   });
 
+  it('uses capture event order to distinguish a stale read at an equal timestamp', () => {
+    function withOrder(ackFirst: boolean) {
+      const scenario = without(patch(5, { start: '200', responseBody: json(before) }), 3);
+      const events = scenario.requests
+        .flatMap(({ seq, start, end }) =>
+          end === null
+            ? []
+            : [
+                { seq, name: 'startEvent', stamp: Number(start) },
+                { seq, name: 'endEvent', stamp: Number(end) },
+              ],
+        )
+        .sort((a, b) =>
+          a.stamp === b.stamp ? (ackFirst ? a.seq - b.seq : b.seq - a.seq) : a.stamp - b.stamp,
+        );
+      events.forEach(({ seq, name }, index) => patch(seq, { [name]: index }, scenario));
+      return outcome(scenario);
+    }
+    expect(withOrder(true)).toEqual(rejected('stale'));
+    expect(withOrder(false)).toEqual(passed);
+  });
+
+  it.each<[string, (scenario: ReturnType<typeof passing>) => void]>([
+    ['a repeated event number', (s) => patch(1, { startEvent: 0 }, s)],
+    ['completion numbered before invocation', (s) => patch(0, { startEvent: 1, endEvent: 0 }, s)],
+  ])('rejects %s', (_name, spoil) => {
+    const scenario = passing();
+    scenario.requests
+      .flatMap(({ seq, start, end }) => [
+        { seq, name: 'startEvent', stamp: Number(start) },
+        { seq, name: 'endEvent', stamp: Number(end) },
+      ])
+      .sort((a, b) => a.stamp - b.stamp)
+      .forEach(({ seq, name }, index) => patch(seq, { [name]: index }, scenario));
+    expect(outcome(scenario)).toEqual(passed);
+    spoil(scenario);
+    expect(outcome(scenario)).toEqual(invalid('clock'));
+  });
+
+  it('still reports a stale read when a later edit was never sent', () => {
+    const scenario = patch(8, { responseBody: json(planned) });
+    scenario.requests
+      .flatMap(({ seq, start, end }) => [
+        { seq, name: 'startEvent', stamp: Number(start) },
+        { seq, name: 'endEvent', stamp: Number(end) },
+      ])
+      .sort((a, b) => a.stamp - b.stamp)
+      .forEach(({ seq, name }, index) => patch(seq, { [name]: index }, scenario));
+    const unsent = write(99, 'PUT', PLAN_PATH, [970, 980], 'alice', { value: 1 }, 200, {});
+    scenario.requests.push({
+      ...unsent,
+      end: null,
+      status: null,
+      cacheControl: null,
+      responseBody: null,
+      failure: 'deadline',
+    });
+    expect(outcome(scenario)).toEqual(invalid('dropped-response', 'stale', 'unchecked'));
+  });
+
   it.each<[string, number, unknown]>([
     ['the first edit', 5, before],
     ['an override removal', 12, overridden],

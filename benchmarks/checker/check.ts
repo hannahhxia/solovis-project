@@ -8,7 +8,8 @@
  * the model reaches the revision the read reported, so state is never copied.
  *
  * Real-time rule: A precedes B only if `A.end < B.start`. Equal stamps do not
- * establish an order, so the two count as concurrent.
+ * establish an order in legacy traces. New captures carry the actual event
+ * sequence for ties.
  *
  * Why the three bounds on a read's revision are enough here. Writes are
  * serialized, so their order, and the state after each, is known. A read whose
@@ -615,9 +616,41 @@ export function checkTrace(
   checkInitialState(model, manifest, trace.initial, report);
   checkPhases(trace.requests, BigInt(trace.final.window.start), report);
 
+  // Keep elapsed timestamps in the capture. Give the ordering sweep a composite
+  // timestamp so that actual event order resolves ties without changing latency.
+  const events = new Set<number>();
+  const ordered = trace.requests.some(
+    ({ raw }) => raw.startEvent !== undefined || raw.endEvent !== undefined,
+  );
+  const position = (stamp: bigint, event: number | undefined) => {
+    if (event === undefined || !Number.isSafeInteger(event) || event < 0 || events.has(event)) {
+      report('clock', 'missing, invalid or repeated event sequence');
+      return stamp << 53n;
+    }
+    events.add(event);
+    return (stamp << 53n) + BigInt(event);
+  };
+  const requests = ordered
+    ? trace.requests.map((timed) => {
+        const { raw, start, end } = timed;
+        // Never sent, so it has no event; its stamp still moves to the same scale.
+        if (raw.startEvent === undefined && end === null && raw.endEvent === undefined)
+          return { ...timed, start: start << 53n };
+        const invoked = position(start, raw.startEvent);
+        const completed = end === null ? null : position(end, raw.endEvent);
+        if (
+          completed !== null &&
+          (completed <= invoked || (raw.endEvent ?? -1) <= (raw.startEvent ?? -1))
+        ) {
+          report('clock', `seq ${String(raw.seq)}: completion did not follow invocation`);
+        }
+        return { ...timed, start: invoked, end: completed };
+      })
+    : trace.requests;
+
   const reads: Read[] = [];
   const writes: { timed: Timed; target: Target }[] = [];
-  for (const timed of trace.requests) {
+  for (const timed of requests) {
     const { method, path, seq, cacheControl } = timed.raw;
     if (method === 'GET') counts.reads += 1;
     else counts.writes += 1;

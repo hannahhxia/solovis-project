@@ -116,7 +116,8 @@ Short plan for the Large tasks (AGENTS.md §2.2). Not an owner decision.
   - the `final` record adds `apiHistory`, the exact bodies of every `GET /v1/history?limit=100` page read after the last request, in the order fetched, and `window`, the measured window's `start` and `end`.
 - **Ownership:** the checker agent has `benchmarks/checker/`, `tests/checker/` and additions to `tests/reference/`; the lead has `benchmarks/load/`, `tests/concurrency/`, `tests/failure/` and the root scripts.
 - **Added while building:** `method` may be `POST` (removals). `final.history` rows carry the stored `at`, which the API must repeat, and each planned arrival carries the `actor` it must be sent as.
-- **Where the fixed minima apply (lead reading, after review):** to the acceptance run, as the D7 amendment words it. Another run with edits at or above 2,000 a second is invalid only if no read overlapped one kind of edit; a slower one is not invalidated by missing overlap, and its claim says so.
+- **Where the fixed minima apply (lead reading, after review):** to the acceptance run, as the D7 amendment words it. Every other run with edits requires at least one affected read overlapping each edit kind, including at correctness-only rates.
+- **Event order (second review):** requests carry `startEvent` and `endEvent`, so equal timestamps keep their real order. Unexpected failures now invalidate a run, as O23 says, and `--judge` re-checks are written to `recheck.*` and claim nothing new.
 - **Load client, departing from O23's named client:** a `node:http` keep-alive agent instead of Node `fetch`. It caps connections at the in-flight limit plus the writer and closes idle ones at 4 s, below the server's 5 s; with `fetch` neither is settable without adding Undici as a dependency.
 
 ## M4 gate (owner approved, 14 December 2026)

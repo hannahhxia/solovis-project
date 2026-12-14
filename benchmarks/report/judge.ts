@@ -22,6 +22,7 @@ export interface RunFacts {
     readonly edits: boolean;
     readonly offeredRate: number;
     readonly warmupSeconds: number;
+    readonly warmupStart?: string;
     readonly windowSeconds: number;
   };
   readonly generator: {
@@ -42,6 +43,8 @@ export interface Evidence {
   readonly requests: readonly Exchange[];
   readonly window: { readonly start: bigint; readonly end: bigint };
   readonly check: CheckResult;
+  readonly liveCapture?: boolean;
+  readonly captureErrors?: readonly string[];
 }
 
 const COMBINATIONS = ['boolean', 'integer', 'enum'].flatMap((type) =>
@@ -74,7 +77,28 @@ export function coverageShortfalls(found: ReturnType<typeof coverage>, edits: nu
   return short;
 }
 
-export function judge({ facts, manifest, requests, window, check }: Evidence) {
+/** What a run may say of itself: R2 only for a live acceptance run that passed. */
+export function claimFor(exitCode: number, acceptance: boolean, timed: boolean, live: boolean) {
+  if (exitCode !== 0) return 'no claim';
+  if (acceptance) {
+    return live
+      ? 'meets R2 on this machine and workload'
+      : 'saved evidence rechecks passed; no new R2 claim';
+  }
+  return timed
+    ? 'meets the targets; not the acceptance run, so no R2 claim'
+    : 'correct at a low rate; no throughput or latency claim';
+}
+
+export function judge({
+  facts,
+  manifest,
+  requests,
+  window,
+  check,
+  liveCapture,
+  captureErrors,
+}: Evidence) {
   const { run } = facts;
   const measured = requests.filter((r) => r.method === 'GET' && r.phase === 'measured');
   const writes = requests.filter((r) => r.method !== 'GET');
@@ -98,7 +122,7 @@ export function judge({ facts, manifest, requests, window, check }: Evidence) {
     run.windowSeconds === ACCEPTANCE.windowSeconds;
   const found = coverage(manifest, measured, writes, window.end);
 
-  const invalid: string[] = [];
+  const invalid = [...(captureErrors ?? [])];
   if (check.verdict === 'invalid-evidence') invalid.push('the checker could not verify the trace');
   const expected = {
     warmup: run.offeredRate * run.warmupSeconds,
@@ -140,7 +164,13 @@ export function judge({ facts, manifest, requests, window, check }: Evidence) {
   const answeredWrongly = requests.filter((r) =>
     ['status', 'malformed', 'transport'].includes(outcomeOf(r)),
   ).length;
-  if (answeredWrongly > 0) wrong.push(`${String(answeredWrongly)} unexpected failures`);
+  if (answeredWrongly > 0) {
+    invalid.push(`${String(answeredWrongly)} unexpected failures`);
+    wrong.push(`${String(answeredWrongly)} unexpected failures`);
+  }
+  if (writes.some((write) => BigInt(write.start) >= window.end)) {
+    invalid.push('an edit missed the measured dispatch window');
+  }
   if (totals.writes.succeeded !== totals.writes.scheduled) wrong.push('not every edit succeeded');
 
   const slow: string[] = [];
@@ -163,14 +193,7 @@ export function judge({ facts, manifest, requests, window, check }: Evidence) {
   }
 
   const exitCode = invalid.length > 0 ? 3 : wrong.length > 0 ? 1 : slow.length > 0 ? 2 : 0;
-  const claim =
-    exitCode !== 0
-      ? 'no claim'
-      : isAcceptance
-        ? 'meets R2 on this machine and workload'
-        : timed
-          ? 'meets the targets; not the acceptance run, so no R2 claim'
-          : 'correct at a low rate; no throughput or latency claim';
+  const claim = claimFor(exitCode, isAcceptance, timed, liveCapture === true);
   return {
     exitCode,
     claim,
@@ -179,7 +202,7 @@ export function judge({ facts, manifest, requests, window, check }: Evidence) {
     correctness: { correct: wrong.length === 0, reasons: wrong },
     performance: {
       judged: timed,
-      met: slow.length === 0,
+      met: timed ? slow.length === 0 : null,
       reasons: slow,
       evaluationsPerSecond: perSecond,
       latencyMs: { fromDispatch, fromDue },

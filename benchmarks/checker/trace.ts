@@ -43,6 +43,9 @@ export interface TraceRequest {
   readonly start: string;
   /** After the whole response was received; `null` if none was. */
   readonly end: string | null;
+  /** Monotonic event order for captures with nanosecond ties. */
+  readonly startEvent?: number;
+  readonly endEvent?: number;
   readonly status: number | null;
   readonly responseBody: string | null;
   /** The `Cache-Control` response header, or `null`. */

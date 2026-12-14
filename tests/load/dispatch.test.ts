@@ -139,6 +139,24 @@ describe('one request', () => {
     expect([result.failure, sent]).toEqual(['deadline', 0]);
   });
 
+  it('does not send an edit in drain even if its due-time deadline has not elapsed', async () => {
+    let sent = 0;
+    const request = (() => {
+      sent += 1;
+      return answering('{}')('');
+    }) as typeof fetch;
+    const result = await send(
+      '',
+      planned(1, 0, 'PUT'),
+      'measured',
+      { body: null, actor: null },
+      clockAt(1),
+      request,
+      MS,
+    );
+    expect([result.failure, sent]).toEqual(['deadline', 0]);
+  });
+
   it.each([
     ['deadline', failing('TimeoutError')],
     ['transport', failing('TypeError')],

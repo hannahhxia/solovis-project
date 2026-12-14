@@ -38,6 +38,25 @@ function expectLoser(reply: Reply, conflict: 'revision_conflict' | 'already_exis
 
 const evaluate = `/v1/accounts/${ACCOUNT}/entitlements/portfolios.max`;
 
+async function expectPlanCommit(server: Server, url: string, revision: number, value: number) {
+  const [, , , plan, , capability] = url.split('/');
+  expect(db.history().find((row) => row.id === revision)).toMatchObject({
+    subject: `plan ${plan ?? ''} ${capability ?? ''}`,
+    operation: 'update',
+    after: JSON.stringify({ value }),
+  });
+  const detail = await server.get(`/v1/plans/${plan ?? ''}`);
+  expect(detail.status).toBe(200);
+  const { grants } = detail.body as {
+    grants?: { capabilityKey: string; value: unknown; revision: number }[];
+  };
+  expect(grants?.find((grant) => grant.capabilityKey === capability)).toEqual({
+    capabilityKey: capability,
+    value,
+    revision,
+  });
+}
+
 describe('two server processes on one database', () => {
   it('are separate processes', () => {
     expect(new Set([a.pid, b.pid, process.pid]).size).toBe(3);
@@ -51,14 +70,19 @@ describe('two server processes on one database', () => {
         a.put(PLAN_ENTRY, { value: 100 + round, expectedRevision: token }),
         b.put(PLAN_ENTRY, { value: 200 + round, expectedRevision: token }),
       ]);
-      const winners = replies.filter((reply) => reply.status === 200);
+      const winners = replies.flatMap((reply, index) =>
+        reply.status === 200 ? [{ reply, index }] : [],
+      );
       expect(winners).toHaveLength(1);
       for (const reply of replies.filter((r) => r.status !== 200)) {
         expectLoser(reply, 'revision_conflict');
       }
       expect(db.history()).toHaveLength(before + 1);
-      token = winners[0]?.body.entry?.revision ?? -1;
-      expect(await planToken(b)).toBe(token);
+      const winner = winners[0];
+      const value = (winner?.index === 0 ? 100 : 200) + round;
+      token = winner?.reply.body.entry?.revision ?? -1;
+      expect(winner?.reply.body.entry).toMatchObject({ value, revision: token });
+      await expectPlanCommit(winner?.index === 0 ? b : a, PLAN_ENTRY, token, value);
     }
   });
 
@@ -87,7 +111,10 @@ describe('two server processes on one database', () => {
     const commit = async (server: Server, url: string, value: number, token: number) => {
       for (let attempt = 0; attempt < 40; attempt += 1) {
         const reply = await server.put(url, { value, expectedRevision: token });
-        if (reply.status === 200) return reply.body.entry?.revision ?? -1;
+        if (reply.status === 200) {
+          expect(reply.body.entry).toMatchObject({ value });
+          return reply.body.entry?.revision ?? -1;
+        }
         expect([reply.status, reply.body.error?.code, reply.body.error?.details.outcome]).toEqual([
           503,
           'storage_unavailable',
@@ -103,6 +130,10 @@ describe('two server processes on one database', () => {
         commit(b, OTHER_PLAN_ENTRY, 400 + round, right),
       ]);
       expect(db.history()).toHaveLength(before + 2);
+      await Promise.all([
+        expectPlanCommit(b, PLAN_ENTRY, left, 300 + round),
+        expectPlanCommit(a, OTHER_PLAN_ENTRY, right, 400 + round),
+      ]);
     }
   });
 

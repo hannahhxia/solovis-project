@@ -112,7 +112,7 @@ describe('the verdict', () => {
     const slow = slowFrom(0, 30n * MS);
     const wrong = slow.map((r, i) => (i === 0 ? { ...r, status: 500 } : r));
     expect(judge(evidence({ requests: slow })).exitCode).toBe(2);
-    expect(judge(evidence({ requests: wrong })).exitCode).toBe(1);
+    expect(judge(evidence({ requests: wrong })).exitCode).toBe(3);
     expect(
       judge(evidence({ requests: wrong, check: { verdict: 'invalid-evidence', findings: [] } }))
         .exitCode,
@@ -175,6 +175,13 @@ describe('the verdict', () => {
     expect(judge(evidence({ facts: facts(acceptance) })).acceptanceRun).toBe(true);
     const result = judge(evidence({ facts: facts({ ...acceptance, ...over }) }));
     expect(result.acceptanceRun).toBe(false);
+  });
+
+  it('is invalid when an edit is sent only after the window', () => {
+    const [read] = reads(1);
+    const late: Exchange = { ...(read as Exchange), seq: 9, method: 'PUT', start: '1000000000' };
+    const result = judge(evidence({ requests: [...reads(2000), late] }));
+    expect(result.validity.reasons).toContain('an edit missed the measured dispatch window');
   });
 
   it('reports a wrong answer even when the evidence is also incomplete', () => {

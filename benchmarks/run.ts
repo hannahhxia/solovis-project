@@ -31,6 +31,10 @@ try {
       judge: { type: 'string' },
     },
   });
+  if (values.judge !== undefined && values['correctness-only']) {
+    throw new Error('--judge and --correctness-only cannot be combined');
+  }
+  const capturing = values.judge === undefined;
   let directory = values.judge;
   if (directory === undefined) {
     const { profile, edits } = values;
@@ -47,7 +51,7 @@ try {
       !whole(warmupSeconds, 0) ||
       !whole(seconds, 1) ||
       !whole(rate * seconds, 1) ||
-      (slow && rate >= TARGETS.perSecond)
+      (slow && (rate >= TARGETS.perSecond || profile !== 'acceptance' || edits !== 'on'))
     ) {
       throw new Error('invalid profile, edit mode, rate, warm-up or duration');
     }
@@ -66,7 +70,7 @@ try {
       out: values.out,
     }));
   }
-  const result = report(directory);
+  const result = report(directory, { liveCapture: capturing });
   const { exitCode, claim, validity, correctness, performance } = result;
   process.stdout.write(
     `${JSON.stringify({ exitCode, claim, validity, correctness, performance, directory }, null, 2)}\n`,
