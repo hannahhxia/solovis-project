@@ -13,13 +13,14 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 const RULE = '@typescript-eslint/no-restricted-imports';
+const ORACLE_RULES = new Set([RULE, 'no-restricted-syntax', 'no-restricted-properties']);
 
 const eslint = new ESLint({
   cwd: repoRoot,
   overrideConfig: [
-    { files: ['**/*.ts', '**/*.tsx'], ...tseslint.configs.disableTypeChecked },
+    { files: ['**/*.{ts,tsx,mts,cts}'], ...tseslint.configs.disableTypeChecked },
     {
-      files: ['**/*.ts', '**/*.tsx'],
+      files: ['**/*.{ts,tsx,mts,cts}'],
       languageOptions: { parserOptions: { project: false, projectService: false } },
     },
   ],
@@ -31,7 +32,7 @@ async function restrictedImportMessages(filePath: string, code: string): Promise
   const fatal = result.messages.filter((message) => message.fatal === true);
   expect(fatal).toEqual([]);
   return result.messages
-    .filter((message) => message.ruleId === RULE)
+    .filter((message) => message.ruleId !== null && ORACLE_RULES.has(message.ruleId))
     .map((message) => message.message);
 }
 
@@ -62,6 +63,74 @@ describe('independent oracle import restriction (tests/reference, benchmarks/che
     const messages = await restrictedImportMessages(filePath, code);
     expect(messages).toHaveLength(1);
     expect(messages[0]).toContain('independent oracle');
+  });
+
+  // Review finding F1: routes around the direct-import rule.
+  it.each([
+    [
+      'dynamic import',
+      'tests/reference/model.ts',
+      "export const load = () => import('../../apps/api/src/domain/resolver.js');\n",
+    ],
+    [
+      'dynamic import of a shared value',
+      'tests/reference/model.ts',
+      "export const load = async () => (await import('@solovis/shared')).normalizeReason;\n",
+    ],
+    [
+      'require call',
+      'tests/reference/model.cts',
+      "const r = require('../../apps/api/src/domain/resolver.js');\nexport = r;\n",
+    ],
+    [
+      'createRequire',
+      'tests/reference/model.ts',
+      "import { createRequire } from 'node:module';\nexport const r = createRequire(import.meta.url);\n",
+    ],
+    [
+      'process.getBuiltinModule',
+      'tests/reference/model.ts',
+      "export const m = process.getBuiltinModule('node:module');\n",
+    ],
+    [
+      'node_modules symlink into shared source',
+      'tests/reference/model.ts',
+      "import { helper } from '../../node_modules/@solovis/shared/src/index.js';\nexport const y = helper;\n",
+    ],
+    [
+      'node_modules symlink into the API',
+      'benchmarks/checker/reads.ts',
+      "import { x } from '../../node_modules/@solovis/api/src/index.js';\nexport const y = x;\n",
+    ],
+    [
+      'path through node_modules to an aliased package',
+      'tests/reference/model.ts',
+      "import { helper } from '../../node_modules/shared-alias/src/index.js';\nexport const y = helper;\n",
+    ],
+    [
+      'deep @solovis/api path',
+      'tests/reference/model.ts',
+      "import { resolve } from '@solovis/api/src/domain/resolver.js';\nexport const y = resolve;\n",
+    ],
+    [
+      'type import() expression',
+      'tests/reference/model.ts',
+      "export type R = typeof import('../../apps/api/src/domain/resolver.js');\n",
+    ],
+    [
+      '.mts oracle file',
+      'tests/reference/model.mts',
+      "import { helper } from '@solovis/shared';\nexport const y = helper;\n",
+    ],
+    [
+      '.mjs oracle file',
+      'benchmarks/checker/reads.mjs',
+      "import { resolve } from '../../apps/api/src/domain/resolver.js';\nexport const y = resolve;\n",
+    ],
+  ])('rejects a %s', async (_, filePath, code) => {
+    const messages = await restrictedImportMessages(filePath, code);
+    expect(messages.length).toBeGreaterThanOrEqual(1);
+    expect(messages.every((message) => message.includes('independent oracle'))).toBe(true);
   });
 
   it.each([

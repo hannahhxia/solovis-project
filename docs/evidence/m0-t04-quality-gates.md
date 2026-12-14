@@ -48,3 +48,49 @@ The deliberate forbidden-import fixture exists only inside the temporary copy an
 ## CI status
 
 **Pending.** The workflow exists but has **never run**: the private GitHub repository has not been created, and pushes need owner authorization. M0 may pass with CI explicitly pending (TASKS M0-T04 acceptance), but actual CI is mandatory by M5 and release. Once hosting exists, the first run also provides the Linux x64 evidence for M0-T03.
+
+## Review corrections (independent review, 2026-12-13)
+
+**F1 (Medium, fixed): the oracle import restriction could be bypassed.** The reviewer showed that oracle files could reach production code or shared values with every gate green, by these routes:
+
+- dynamic `import()`;
+- `require` or `createRequire`;
+- paths through `node_modules` symlinks;
+- deep `@solovis/api/...` paths;
+- `.mts` files, which were not linted;
+- a bridge module that re-exports production code.
+
+Changes:
+
+- **`eslint.config.js`:**
+  - TypeScript rules now cover `.mts`/`.cts`, and JS rules cover `.mjs`/`.cjs`.
+  - Oracle rules apply to every source extension under `tests/reference` and `benchmarks/checker` (single source: `scripts/lib/oracle-dirs.ts`).
+  - Patterns are unanchored (`**/@solovis/api/**`, `**/@solovis/shared/**` type-only, `**/apps/**`, `**/packages/shared/**` type-only), and `**/node_modules/**` is added.
+  - Loader modules are banned: `module`, `vm`, `worker_threads`, `child_process`.
+  - In oracle files, `no-restricted-syntax` bans `import()`, `require()`, `import x = require()` and `import()` types, and `no-restricted-properties` bans `process.getBuiltinModule` and `module.createRequire`.
+  - The focused-test ban is repeated in the oracle block, so the later block does not drop it.
+- **`scripts/lib/oracle-imports.ts`** with `tests/tooling/oracle-independence.test.ts` (22 tests):
+  - It follows the runtime import graph transitively from every oracle file, with TypeScript module resolution and real paths.
+  - It reports any route to `apps/`, any value import of `packages/shared`, unresolvable local imports, non-literal dynamic loads and loader APIs. Type-only imports are not followed.
+  - It runs on the real repository (currently 0 oracle files, 0 violations), and on a fixture workspace with 19 oracle cases plus a checker bridge chain. That workspace includes `node_modules` workspace symlinks and `.mts`/`.cts`/`.mjs` files.
+- **`tests/tooling/import-restrictions.test.ts`:** 12 new lint regression cases, one per bypass route, now 26 tests.
+
+**Mutation re-check.** These were applied one at a time in a throwaway copy, and each made the tooling tests fail:
+
+- removing the `import()` ban;
+- removing the `node_modules` pattern (after a node_modules-only alias case was added);
+- narrowing oracle globs to `.ts`/`.tsx`;
+- stopping the checker from following bridges;
+- ignoring loader modules;
+- treating inline type imports as values.
+
+**F9 dispositions:**
+
+- **Not changed: `verify:negative` copies untracked files** (`git ls-files --cached --others --exclude-standard`). This is deliberate: it checks the working tree before a commit, and CI runs `npm run verify` on the committed tree.
+- **Kept as is: failure detection by npm step name.** The reviewer confirmed each fixture triggers only its intended rule.
+
+**Results after corrections (E1):**
+
+- `npm run verify`: exit 0, Vitest 8 files / 730 tests, ESLint 0 problems.
+- `npm run verify:negative`: exit 0, 7/7 as expected; the clean tree passes and each violation fails at its intended step.
+

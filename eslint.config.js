@@ -9,15 +9,29 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import { ORACLE_DIRS } from './scripts/lib/oracle-dirs.ts';
 
-const TS_FILES = ['**/*.ts', '**/*.tsx'];
-const TEST_FILES = ['**/*.test.ts', '**/*.test.tsx'];
+const TS_FILES = ['**/*.{ts,tsx,mts,cts}'];
+const JS_FILES = ['**/*.{js,mjs,cjs}'];
+const TEST_FILES = ['**/*.test.{ts,tsx,mts,cts}'];
 
-/** Independent reference model and checker (M1-T02, M2-T04, M5-T03/T04, O26). */
-export const ORACLE_FILES = ['tests/reference/**/*.{ts,tsx}', 'benchmarks/checker/**/*.{ts,tsx}'];
+/** Independent reference model and checker (M1-T02, M2-T04, M5-T03/T04, O26). Every source extension. */
+export const ORACLE_FILES = ORACLE_DIRS.map((dir) => `${dir}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`);
 
 const ORACLE_MESSAGE =
   'The independent oracle must be written from the design, not production code: no production API/web imports and only type imports from @solovis/shared (AGENTS.md §3, O26).';
+const ORACLE_LOADER_MESSAGE =
+  'The independent oracle may not load modules dynamically or through Node loader APIs, which would bypass the import restrictions (AGENTS.md §3, O26). Use static imports.';
+
+/** No focused or skipped tests in committed code. */
+const FOCUSED_TEST_RESTRICTIONS = ['describe', 'it', 'test'].flatMap((object) =>
+  ['only', 'skip'].map((property) => ({
+    object,
+    property,
+    message:
+      'Do not commit focused or skipped tests; use an explicit condition (skipIf) with a reason.',
+  })),
+);
 
 const NODE_BUILTINS = ['node:*'];
 const SERVER_PACKAGES = ['fastify', '@fastify/*', 'better-sqlite3', 'secure-json-parse', 'pino'];
@@ -38,7 +52,7 @@ export default defineConfig([
   js.configs.recommended,
 
   {
-    files: ['**/*.js'],
+    files: JS_FILES,
     languageOptions: { globals: { ...globals.node } },
   },
 
@@ -105,37 +119,25 @@ export default defineConfig([
   },
 
   {
-    files: ['**/*.js'],
+    files: JS_FILES,
     extends: [tseslint.configs.disableTypeChecked],
   },
 
   // Tests: no focused or skipped tests in committed code.
   {
     files: TEST_FILES,
-    rules: {
-      'no-restricted-properties': [
-        'error',
-        ...['describe', 'it', 'test'].flatMap((object) =>
-          ['only', 'skip'].map((property) => ({
-            object,
-            property,
-            message:
-              'Do not commit focused or skipped tests; use an explicit condition (skipIf) with a reason.',
-          })),
-        ),
-      ],
-    },
+    rules: { 'no-restricted-properties': ['error', ...FOCUSED_TEST_RESTRICTIONS] },
   },
 
   // Application source: structured logging only, no console output.
   {
-    files: ['apps/*/src/**/*.{ts,tsx}', 'packages/*/src/**/*.ts'],
+    files: ['apps/*/src/**/*.{ts,tsx,mts,cts}', 'packages/*/src/**/*.{ts,mts,cts}'],
     rules: { 'no-console': 'error' },
   },
 
   // Shared contracts: no server, browser framework, SQL or Node runtime (D15/O12).
   {
-    files: ['packages/shared/src/**/*.ts'],
+    files: ['packages/shared/src/**/*.{ts,mts,cts}'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -161,7 +163,7 @@ export default defineConfig([
 
   // Pure domain: no SQL, HTTP, clock or Node runtime (D15/O12).
   {
-    files: ['apps/api/src/domain/**/*.ts'],
+    files: ['apps/api/src/domain/**/*.{ts,mts,cts}'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
@@ -211,28 +213,67 @@ export default defineConfig([
     },
   },
 
-  // Independent oracle: never production semantics (TASKS M0-T04, O26).
+  // Independent oracle: never production semantics (TASKS M0-T04, O26). This
+  // lint rule covers direct imports; tests/tooling/oracle-independence.test.ts
+  // also follows imports transitively (bridge modules, loader calls).
   {
     files: ORACLE_FILES,
+    plugins: { '@typescript-eslint': tseslint.plugin },
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {
-          paths: [
-            { name: '@solovis/shared', allowTypeImports: true, message: ORACLE_MESSAGE },
-            { name: '@solovis/api', message: ORACLE_MESSAGE },
-            { name: '@solovis/web', message: ORACLE_MESSAGE },
-          ],
+          // Unanchored patterns match bare package names, deep paths and relative paths.
           patterns: [
-            { group: ['@solovis/api/*', '@solovis/web/*', '**/apps/**'], message: ORACLE_MESSAGE },
             {
-              group: ['@solovis/shared/*', '**/packages/shared/**'],
+              group: [
+                '**/@solovis/api',
+                '**/@solovis/api/**',
+                '**/@solovis/web',
+                '**/@solovis/web/**',
+                '**/apps/**',
+              ],
+              message: ORACLE_MESSAGE,
+            },
+            {
+              group: ['**/@solovis/shared', '**/@solovis/shared/**', '**/packages/shared/**'],
               allowTypeImports: true,
               message: ORACLE_MESSAGE,
+            },
+            // Paths through node_modules reach workspace packages via their symlinks.
+            { group: ['**/node_modules/**'], message: ORACLE_MESSAGE },
+            {
+              group: [
+                'module',
+                'node:module',
+                'vm',
+                'node:vm',
+                'worker_threads',
+                'node:worker_threads',
+                'child_process',
+                'node:child_process',
+              ],
+              message: ORACLE_LOADER_MESSAGE,
             },
           ],
         },
       ],
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'ImportExpression', message: ORACLE_LOADER_MESSAGE },
+        { selector: "CallExpression[callee.name='require']", message: ORACLE_LOADER_MESSAGE },
+        { selector: 'TSExternalModuleReference', message: ORACLE_LOADER_MESSAGE },
+        { selector: 'TSImportType', message: ORACLE_LOADER_MESSAGE },
+      ],
+      // Repeats the test-file restrictions, because a later block replaces the rule's options.
+      'no-restricted-properties': [
+        'error',
+        ...FOCUSED_TEST_RESTRICTIONS,
+        { object: 'process', property: 'getBuiltinModule', message: ORACLE_LOADER_MESSAGE },
+        { object: 'module', property: 'createRequire', message: ORACLE_LOADER_MESSAGE },
+      ],
+      'no-eval': 'error',
+      'no-new-func': 'error',
     },
   },
 
