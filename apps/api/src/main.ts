@@ -2,6 +2,8 @@
  * Server entry point (O18): check configuration and database before listening;
  * on a signal, stop accepting, drain, then close the database.
  */
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { ACTORS, HOST, SHUTDOWN_TIMEOUT_MS, readConfig } from './config.js';
 import { createShutdown } from './lifecycle.js';
@@ -17,9 +19,13 @@ import { createHistoryService } from './services/history.js';
 import { createManagementService } from './services/management.js';
 import { createReadService } from './services/reads.js';
 
+/** Where `npm run build` leaves the UI, from both `src/` and `dist/`. */
+const WEB_ROOT = fileURLToPath(new URL('../../web/dist', import.meta.url));
+
 async function start(): Promise<void> {
   const config = readConfig();
   const db = openExistingDatabase(config.databasePath);
+  const built = existsSync(`${WEB_ROOT}/index.html`);
   const app = createApp({
     evaluation: createEvaluationService(createEvaluationRepository(db)),
     management: createManagementService({ db, actors: ACTORS }),
@@ -29,10 +35,12 @@ async function start(): Promise<void> {
     }),
     history: createHistoryService(createHistoryRepository(db, ACTORS)),
     health: createHealthService(createHealthRepository(db)),
+    ...(built ? { webRoot: WEB_ROOT } : {}),
     ...(config.devUiPort === undefined ? {} : { devUiPort: config.devUiPort }),
     logger: true,
   });
   app.log.info(describeDatabase(db), 'database verified');
+  if (!built) app.log.warn('the UI is not built: serving the API only');
   const metrics = config.metrics ? collectMetrics() : undefined;
   if (metrics !== undefined) {
     app.addHook('onResponse', (request, reply, done) => {

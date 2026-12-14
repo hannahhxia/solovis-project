@@ -234,14 +234,19 @@ Open: M3 has not been pushed, so it has no Linux x64 run.
 
 ## M4 — Admin UI
 
-### M4-T01 shell and development proxy (in progress)
+### M4-T01 shell and same-origin delivery
+
+Ready for verification.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
-| Routes, navigation, simulated identity picker; dev proxy passes the API's local safeguards and Vite refuses a foreign Host | `npm run verify` | E1 | 1581 tests passed | `apps/web/test/shell.test.tsx`, `tests/web/dev-proxy.test.ts` | the commit adding this | Not yet reviewed |
-| Shell in the desktop app's browser over the dev proxy | manual | E1 | Default redirect, navigation with focus on content, back, direct link and identity list behaved | none saved | same | Lead |
+| Routes, navigation, simulated identity picker; dev proxy passes the API's local safeguards and Vite refuses a foreign Host | `npm run verify` | E1 | 1603 tests passed | `apps/web/test/shell.test.tsx`, `tests/web/dev-proxy.test.ts` | `300ff18` and the commit adding this | Not yet reviewed |
+| Built UI served by the API; unknown API addresses stay 404; nothing outside the build is served | same | E1 | Passed | `apps/api/test/http/pages.test.ts` | the commit adding this | Not yet reviewed |
+| Built UI in Chromium under the security policy: no refusals on `127.0.0.1` or `localhost`, direct links, back and forward, keyboard, focus | `npm run test:browser` | E1 | 5 passed | `tests/browser/shell.spec.ts` | same | Not yet reviewed |
 
-Not done: the API does not serve the built UI, so the security policy is untested against it; no browser test runner.
+Added with the owner's approval: `@fastify/static` 11.0.0, `@playwright/test` 1.66.0, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `jsdom` 31.3.0 and Playwright's Chromium. `npm audit` reported 0 vulnerabilities.
+
+Not covered: browsers other than Chromium; browser tests are not part of `npm run verify` or CI, and have not run on Linux.
 
 ## Actual time
 

@@ -103,3 +103,11 @@ The owner approved cutting optional M3-T06. The shared schemas and HTTP response
 ## M3 gate (owner approved, 14 December 2026)
 
 - **M3 is passed** and M3-T06 (OpenAPI) is cut. It has had no Linux x64 run; the branch is not pushed.
+
+## M4 shell choices (14 December 2026)
+
+Routine choices within D15 and D17, not owner decisions.
+
+- **One page route serves the built UI:** files under `assets/`, otherwise `index.html`. Addresses under `/v1` and `/health` are never answered with a page.
+- **`npm start` runs the API, which serves the UI** from `apps/web/dist`. If it is not built, the server warns and serves the API only.
+- **Browser tests are a separate command,** `npm run test:browser`, against a throwaway database. Adding them to CI is left to M5-T07.

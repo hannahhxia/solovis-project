@@ -11,6 +11,7 @@ import { evaluationRoutes } from './http/evaluation.js';
 import { healthRoutes } from './http/health.js';
 import { historyRoutes } from './http/history.js';
 import { mutationRoutes, type ManagementService } from './http/mutation.js';
+import { isApiPath, PAGE_ROUTE, pageRoutes } from './http/pages.js';
 import { readRoutes } from './http/read.js';
 import { createLocalGuard, SECURITY_HEADERS } from './http/security.js';
 import type { EvaluationService } from './services/evaluation.js';
@@ -42,6 +43,8 @@ export interface AppOptions {
   readonly reads?: ReadService;
   readonly history?: HistoryService;
   readonly health?: HealthService;
+  /** Directory of the built UI. Without it only the API is served. */
+  readonly webRoot?: string;
   /** Also accept the development UI's origin (D17). */
   readonly devUiPort?: number;
   /** Off by default. Request bodies, actors and reasons are never logged. */
@@ -56,6 +59,7 @@ export function createApp({
   reads,
   history,
   health,
+  webRoot,
   devUiPort,
   logger = false,
   receiveTimeoutMs = RECEIVE_TIMEOUT_MS,
@@ -113,8 +117,11 @@ export function createApp({
     }
     reply.header('cache-control', CACHE_CONTROL_NO_STORE).headers(SECURITY_HEADERS);
     // Before the body is read, so a refused edit is never parsed or run.
+    // Only a page may be linked to from another site. The page route also
+    // matches unknown API paths, which are judged by their own address.
     const route = request.routeOptions.url;
-    const page = route !== undefined && !route.startsWith('/v1/') && !route.startsWith('/health/');
+    const matched = route === PAGE_ROUTE ? `/${(request.params as { '*': string })['*']}` : route;
+    const page = matched !== undefined && !isApiPath(matched.slice(1));
     const refusal = refusalOf(request.raw, !page);
     if (refusal !== null) {
       request.log.info({ reason: refusal }, 'refused by the local guard');
@@ -163,5 +170,6 @@ export function createApp({
   if (reads !== undefined) app.register(readRoutes, { service: reads });
   if (history !== undefined) app.register(historyRoutes, { service: history });
   if (management !== undefined) app.register(mutationRoutes, { service: management });
+  if (webRoot !== undefined) app.register(pageRoutes, { root: webRoot });
   return app;
 }
