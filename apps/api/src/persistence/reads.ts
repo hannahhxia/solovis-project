@@ -71,18 +71,20 @@ const literal = (text: string) => text.replace(/[\\%_]/g, '\\$&');
 
 // Columns are qualified because `name` alone, in `ORDER BY`, would mean the
 // selected bytes: case-sensitive order, and no index.
-const ACCOUNT_COLUMNS = 'a.id, CAST(a.name AS BLOB) AS name, a.plan_id, p.id AS known_plan_id';
-const ACCOUNT_SOURCE = 'accounts a LEFT JOIN plans p ON p.id = a.plan_id';
+// The plan is looked up by a subquery, which runs for returned rows only; a
+// join would also run for every row the offset skips.
+const ACCOUNT_COLUMNS = `a.id, CAST(a.name AS BLOB) AS name, a.plan_id,
+  (SELECT p.id FROM plans p WHERE p.id = a.plan_id) AS known_plan_id`;
 const ACCOUNT_PAGE = 'ORDER BY a.name COLLATE NOCASE, a.id LIMIT :limit OFFSET :offset';
 
 /** Ordered as `accounts_by_name`, so a page of the whole list reads only that page. */
 export const ACCOUNT_BROWSE_QUERY = `
-  SELECT ${ACCOUNT_COLUMNS} FROM ${ACCOUNT_SOURCE}
+  SELECT ${ACCOUNT_COLUMNS} FROM accounts a
   ${ACCOUNT_PAGE}`;
 
 /** A name prefix, ignoring ASCII case, or one exact ID. */
 export const ACCOUNT_SEARCH_QUERY = `
-  SELECT ${ACCOUNT_COLUMNS} FROM ${ACCOUNT_SOURCE}
+  SELECT ${ACCOUNT_COLUMNS} FROM accounts a
   WHERE a.id = :search OR a.name LIKE :prefix ESCAPE '\\'
   ${ACCOUNT_PAGE}`;
 
