@@ -78,7 +78,20 @@ Branch `m1-data-resolver`, from `main`. **The owner approved M1-T01, T02 and T04
 - **M1-T06:** processes racing to create the same database file can get `SQLITE_BUSY` at open; initialization must not share the target while building it.
 - **M1-T07:** the resolver trusts capability metadata and revoke shape; row mapping must reject bad types, malformed enum options and a revoke with a value.
 
+## M1 — Domain and persistence (batch 1B)
+
+Same branch. **Ready for verification; not yet approved by the owner.** Both tasks were reviewed by a separate agent at `94da084`. It recommended accepting T03 and requiring corrections to T05. The corrections (`9733cc4`, `bbffefb`) were checked by replaying 11 deliberate faults, all caught, and were **not re-reviewed**.
+
+| Task / claim | Commands and method | Environment | Actual result | Artifact | Commit | Reviewer / decision |
+|---|---|---|---|---|---|---|
+| M1-T03 resolver against the reference model | `npx vitest run tests/domain/resolver.property.test.ts`; fast-check seed 20261213, 300 runs per property; `FC_SEED`, `FC_PATH` and `-t` replay one | E1 | 3 properties pass: complete responses agree before and after edits, plan sharers included; inputs frozen. Six resolver faults caught across the author's checks. Valid data only: invalid-policy paths rest on the M1-T01 table tests. Isolation at the database query is left to M1-T07 | `tests/domain/resolver.property.test.ts` | `7662952`, `bbffefb` | Independent review: accept; replay and input-mutation findings since fixed |
+| M1-T05 demo and acceptance seeds | `npx vitest run apps/api/test/persistence/seed.test.ts tests/domain/seed-model.test.ts` | E1 | Demo 3 plans / 9 capabilities / 40 accounts / 16 grants / 24 overrides; acceptance 5 / 50 / 100,000 / 125 / 20,000. Generator version 1, seed 20261213; manifest SHA-256 pinned (demo `8502b506…`, acceptance `93ba6248…`). Every table matches the manifest; revision 0, no history; the reference model agrees on the named cases, the first 40 accounts and a sample of overrides | `apps/api/src/persistence/seed/`, its tests | `94da084`, `9733cc4` | Independent review: corrections required; all addressed, not re-reviewed |
+| M1 batch 1B integrated | `npm run verify`; `npm run verify:negative` | E1 | exit 0, 15 files / 1032 tests; negative checks 7/7. Linux x64 not run | — | `bbffefb` | — |
+
+**Limitations:** nothing writes the manifest or fixtures to disk yet; M1-T06 (`db:init`) and the benchmark will. No benchmark has been run against these seeds.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
 M1 batch 1A: under half an hour of elapsed session time on 13 December 2026, ending about 20:20 EST; independent review and corrections added about 10 minutes.
+M1 batch 1B (T03, T05), including independent review and corrections: under 20 minutes of elapsed session time on 13 December 2026, ending about 20:40 EST.

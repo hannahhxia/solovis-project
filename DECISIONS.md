@@ -33,3 +33,7 @@ Human owner retains material decisions, scope cuts, verification/gate approval a
 - Actors are fixed simulated identifiers, not names or authenticated identities. Besides identifier syntax, M2/M3 enforce the configured allowlist and reject empty, invalid or ambiguous values; an omitted header maps to null.
 - Text rejects unpaired surrogates, keeps all other Unicode, applies code-point limits and is never silently normalized. M2 must also reject invalid UTF-8 request bytes rather than let decoding replace them.
 - **Open for M2-T01:** Fastify's serializer checks which union shape applies on each response (about 0.8 µs against 0.2 µs in a rough probe). No separate validation pass is to be added on the evaluation path; M2-T01 measures this and maps serializer failures to the safe error envelope.
+
+## Seed fixtures sit beside the manifest (M1-T05, 13 December 2026)
+
+The accounts that tests, the demo and the benchmark aim at (hot grant, its sharers and overrider, an unaffected control, one case per source and type) are returned by the generator next to the manifest, not inside it. Manifest format version 1 stays as the reference model reads it: the fixtures describe how to exercise the data, not what the database holds.
