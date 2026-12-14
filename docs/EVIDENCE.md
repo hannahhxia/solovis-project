@@ -308,6 +308,13 @@ Ready for verification.
 |---|---|---|---|---|---|---|
 | Newest first on plan and account pages; before and after, UTC time, simulated actor and reason as text; older pages by cursor; read again after a confirmed change | `npm run verify`; `npm run test:browser` | E1 | 1747 tests and 9 browser tests passed; a markup reason stayed text in Chromium under the policy | `apps/web/test/history.test.tsx`, `tests/browser/pages.spec.ts` | the commit adding this | Not yet reviewed |
 
+### M4-T06 independent review
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| Review of `7a883bd` | real API in Chromium with 20, 21 and 45 changes; injected faults | E1 | Accept after fixes: no wrong history; a refresh that could give no sign, a reason able to imitate entries, a late answer able to throw, two weak tests, no browser paging | none saved | `7a883bd` | Independent agent |
+| Fixes | `npm run verify`, `test:browser`; 7 faults in the fixes | E1 | 1750 tests, 10 browser tests including paging 23 changes, 7 of 7 caught | history tests, `tests/browser/pages.spec.ts` | `d86ec75` | Lead; not independently re-checked |
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
