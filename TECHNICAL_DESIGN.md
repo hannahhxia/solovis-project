@@ -134,6 +134,24 @@ Zero incorrect decisions/explanations and unexpected request failures. Performan
 
 Measure real HTTP end-to-end latency on a documented local machine. Use deterministic data and configurable traffic; include hot entries affected by edits, not only random requests. Distinguish three stages: (1) an early, small feasibility benchmark after stack selection and minimum concrete data/query design; (2) the sustained mixed-load acceptance benchmark; (3) optional exploratory stress/optimization tests. Targeted controlled concurrency and failure tests supplement, not replace, the acceptance benchmark. The sustained benchmark must include both plan and override edits and check every evaluation decision, resolved value and complete explanation against the D6 guarantee using independent verification, not sampling or the production resolver as the sole oracle. Document reproducible commands, workload, measured setup, concurrency, edit distribution, actual achieved throughput, latency percentiles and request/failure accounting. Harness and methodology are selected in D18 (O23–O26). Do not claim success without evidence.
 
+### D7 amendment — Final targets and benchmark validity minima (13 December 2026) | Owner approved
+
+Approved by the owner at the M2 gate. Evidence: [docs/evidence/m2-gate.md](docs/evidence/m2-gate.md).
+
+The throughput and latency numbers above are unchanged and are now final, superseding "provisional". The reference machine is MacBookPro18,1 (Apple M1 Pro, 16 GiB, macOS 14.4.1, Node 26.15.0, SQLite 3.54.1); record the power source on every run.
+
+The minima below are fixed for the M5 acceptance run. A run below any of them is invalid evidence, not a pass. Changing one needs the owner, before the run it applies to.
+
+An affected read of an override edit is a successful read of that account and capability. For a plan edit, it is a successful read of that capability for an account on that plan whose decision does not come from an override. Count only checker-validated evidence. Overlap means that the dispatch-to-completion read interval intersects the write interval. Count each read at most once per edit kind. Count only real changes acknowledged with 200 or 201.
+
+| Minimum for a 60-second measured run | Purpose |
+| --- | --- |
+| Every acknowledged edit has at least 50 affected reads completed in the second before dispatch and 50 affected reads started in the second after acknowledgement, with the latter reporting the edit revision or newer | Require coverage on both sides of every acknowledged edit |
+| Each edit kind has at least 10 distinct overlapping affected reads across at least 3 distinct edits with overlap | Keep one slow edit from satisfying the entire overlap floor |
+| Each of the 12 valid type × source × outcome combinations has at least 10 reads | Require coverage beyond the common outcomes |
+
+The before/after windows are clipped to the measured window. Edits start at nominal half-second offsets, so the first and last windows may be shorter than one second. Apply the same counts to those windows. Do not borrow warm-up reads or reads that start in drain. The overlap floors test workload exposure. They cannot establish that a single edit was observed from both sides of its revision. Report the per-edit distribution and use controlled M5 process tests to demonstrate that transition.
+
 ## D8 — Stretch scope \| Agreed, as refined by D10 and the outage amendment
 
 | **Goal**                       | **Priority and boundary**                                                                                                                                                       |
@@ -675,3 +693,5 @@ Include discoverable tests and rationale, runnable evidence for claims that cann
 - v0.8.1 — Applied final independent review (no P0 findings). P1-1 clarified seed ID format; rejected the defect premise because `[a-z0-9._-]` already includes underscore. P1-2 bounded global history API and independent I4 final-state check; P1-3 removed secondary benchmark; P1-4 explicit strict Ajv settings and negative tests; P1-5 distinguish confirmed lock failure from conflict and measure commit latency. P2-1 added I1–I6; P2-2 truncated seed WAL, report observable checkpoint counts (automatic count may be unavailable) and separate checkpoint-cost measurement; P2-3 narrowed OS-dependent durability claim; P2-4 allow exact loopback aliases and explicit IPv4 proxy; P2-5 separate benchmark result categories/exit codes and correctness-only mode; P2-6 adopted offline temporary build with atomic **no-replacement hard-link publication**, not ordinary rename (which can overwrite on POSIX); P2-7 recorded owner-approved ordered cuts, only cut 1 applied. P3-1 dropped Location rather than adding entry GETs; P3-2 retained Sec-Fetch-Site until cut 3 is needed; P3-3 deferred cross-table type triggers to avoid duplicating authoritative domain validation (I2 tested); P3-4 selected canonical unsigned integer wire syntax and source-aware validation; P3-5 automated exact README line, kept DECISIONS.md approximately two-page artifact review rather than arbitrary word limit; P3-6 documented naming/unknown precedence; P3-7 added decisions documentation guidance; P3-8 corrected register wording. No requirements changed; no implementation, dependency, benchmark or security verification claimed. M0/M2 still verify native compatibility, serializer overhead, event-loop stalls and client keep-alive behavior.
 
 - v0.8.2 — Owner reaffirmed Option A: one plan per customer. Documented rejected multiple-plan alternatives, aggregation trade-offs and future migration path in D3, and recorded the decision in the draft `DECISIONS.md`. No schema, API, consistency, scope or requirement changes; implementation remains unverified.
+
+- v0.8.3 — Owner approved the M2 gate and the D7 amendment: provisional performance targets made final, unchanged; reference machine and benchmark validity minima recorded.

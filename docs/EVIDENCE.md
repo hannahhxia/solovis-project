@@ -133,14 +133,21 @@ Protocol rejections of a PUT that never reach the handler (unreadable URL, stall
 
 ### M2-T03 to T06 follow-on
 
-Ready for verification, not Verified. Built under the M2 verification-order exception.
+Built under the M2 verification-order exception; Verified at the M2 gate below.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
 | M2-T04 trace checker prototype | `npx vitest run tests/checker`; `node tests/checker/live-capture.ts`; faults injected into a copy | E1 | Overlapping live traces pass; stale, future, regression and mixed-explanation counterexamples rejected; 9 of 9 deliberate faults caught | `benchmarks/checker/`, `tests/checker/` | `596cac3` | Written by a separate agent; lead review |
 | M2-T05 HTTP feasibility and SQLite probes | `node benchmarks/load/run.ts --edits on`/`off`; `benchmarks/feasibility/sqlite.ts` | E1, battery | Historical measurements retained. Set 1 is exploratory and set 2 reads-only run 5 exceeded the generator bound | [m2-feasibility.md](evidence/m2-feasibility.md) | `365e35a`, `a9cee15` | Independent review: figures accepted, corrections required to reporting and evidence; corrected |
 | M2-T06 gate decision | none | — | Historical go proposal superseded by follow-up review. The revised D7 amendment awaits the owner | [m2-gate.md](evidence/m2-gate.md) | `f6e1ff1` and the commit after it | Same reviewer: corrections required (documents) at `f6e1ff1`; corrected, not re-reviewed. It accepted T04 and the T03 leftovers, and the corrections to T05 apart from one wrong probe claim, since fixed |
-| M2-T04–T06 review follow-up | `npm run verify`; live checker; sequential repeats, 60-second rehearsal and SQLite probes | macOS ARM64, reference Mac on battery | 1,324 tests passed; live checker validated 497 exchanges with zero unchecked; 6/6 corrected short runs passed; rehearsal met candidate coverage floors; SQLite probe passed | [Corrected repeat](evidence/m2-feasibility.md#corrected-repeat-and-coverage-rehearsal) | `bd86b7c` and the commit after it | Follow-up written by a second assistant. Lead review: figures recomputed from raw traces and matched; code identical to the commit; five untested safeguards given tests (not independently reviewed); gate record's criteria comparison restored. M2 and D7 owner decisions pending |
+| M2-T04–T06 review follow-up | `npm run verify`; live checker; sequential repeats, 60-second rehearsal and SQLite probes | macOS ARM64, reference Mac on battery | 1,324 tests passed; live checker validated 497 exchanges with zero unchecked; 6/6 corrected short runs passed; rehearsal met candidate coverage floors; SQLite probe passed | [Corrected repeat](evidence/m2-feasibility.md#corrected-repeat-and-coverage-rehearsal) | `bd86b7c` and the commit after it | Follow-up written by a second assistant. Lead review: figures recomputed from raw traces and matched; code identical to the commit; five untested safeguards given tests (not independently reviewed); gate record's criteria comparison restored. M2 and D7 approved by the owner |
+
+## M2 gate decision
+
+**Approved by the owner on 2026-12-13, at `c151497`:** M2-T03 to T06 are Verified, the M2 gate is passed, and the D7 amendment is adopted. The M2 verification-order exception has ended.
+
+- **No Linux x64 run:** nothing from M2 has been pushed, so CI has not run on it. No push or merge was authorized with this approval.
+- **Accepted limitations:** 15 s feasibility runs and one 60 s rehearsal, on battery, on one macOS machine; client keep-alive neither set nor verified; reads rarely saw both sides of one edit; the checker is a prototype for one serialized writer. Carried items are listed in [m2-gate.md](evidence/m2-gate.md).
 
 ## Actual time
 

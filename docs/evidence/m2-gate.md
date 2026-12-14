@@ -1,10 +1,10 @@
-# M2 gate record (M2-T06) — proposed, awaiting the owner
+# M2 gate record (M2-T06) — approved by the owner
 
 13 December 2026. Evidence: [m2-feasibility.md](m2-feasibility.md), criteria fixed beforehand in [m2-feasibility-plan.md](m2-feasibility-plan.md).
 
 ## Recommendation
 
-Recommend go for the M2 feasibility checkpoint on the selected stack and durability settings. All six corrected 15-second runs passed on the reference Mac. The owner still decides the gate and the D7 amendment.
+Recommend go for the M2 feasibility checkpoint on the selected stack and durability settings. All six corrected 15-second runs passed on the reference Mac. **Approved by the owner on 13 December 2026:** go, the M2 gate passed, and the D7 amendment below adopted.
 
 Set 1 is exploratory because its harness did not apply the corrected overlap, warm-up, and checker rules. In set 2, the reads-only run with generator p99 loop delay of 5.11 ms is inconclusive under the predeclared 5 ms limit. Earlier timing samples are retained in [the feasibility report](m2-feasibility.md). The follow-up uses one common arrival origin, a precomputed schedule, an independently checked seed baseline, and an unrounded verdict that checks the generator bound in every run.
 
@@ -30,11 +30,11 @@ Corrected runs at `bd86b7c`: six of 15 s and one 60 s rehearsal. Worst value acr
 - **Checker:** revision-indexed replay through the independent model works at rehearsal size. It remains a prototype for one serialized writer.
 - **Limits:** battery power and one macOS machine. No Linux run. The rehearsal is not R2 acceptance.
 
-## Proposed D7 amendment
+## D7 amendment (adopted)
 
-For owner review before adding it to D7. The throughput and latency numbers are unchanged and no longer provisional. The reference machine is MacBookPro18,1 (Apple M1 Pro, 16 GiB, macOS 14.4.1, Node 26.15.0, SQLite 3.54.1); record the power source on every run.
+Now part of `TECHNICAL_DESIGN.md` D7, which is the authority. The throughput and latency numbers are unchanged and no longer provisional. The reference machine is MacBookPro18,1 (Apple M1 Pro, 16 GiB, macOS 14.4.1, Node 26.15.0, SQLite 3.54.1); record the power source on every run.
 
-**On approval, the minima below are fixed for the M5 acceptance run.** A run below any of them is invalid evidence, not a pass. Changing one needs the owner, before the run it applies to.
+**The minima below are fixed for the M5 acceptance run.** A run below any of them is invalid evidence, not a pass. Changing one needs the owner, before the run it applies to.
 
 An affected read of an override edit is a successful read of that account and capability. For a plan edit, it is a successful read of that capability for an account on that plan whose decision does not come from an override. Count only checker-validated evidence. Overlap means that the dispatch-to-completion read interval intersects the write interval. Count each read at most once per edit kind. Count only real changes acknowledged with 200 or 201.
 

@@ -58,7 +58,7 @@ The accounts that tests, the demo and the benchmark aim at (hot grant, its share
 
 - **For M2 only, M2-T03 to T06 may build on a predecessor that has passed its checks and an independent review,** before the owner marks it Verified. The owner verifies them together at the M2 gate. This is an exception to `AGENTS.md` §2 and ends with M2. Risk accepted: a problem found at the gate may mean reworking later tasks.
 
-## M2 gate (proposed 13 December 2026, not yet approved)
+## M2 gate (owner approved, 13 December 2026)
 
-- **Retain the selected stack and architecture pending the M2 decision.** All six corrected short HTTP runs passed. A 60-second coverage rehearsal met the candidate floors. The M2 gate and proposed D7 workload rules await owner approval. Keep the numeric targets and durability settings. Record and proposed D7 amendment: [docs/evidence/m2-gate.md](docs/evidence/m2-gate.md).
+- **Go on the selected stack and architecture.** All six corrected short HTTP runs passed, and a 60-second rehearsal met the coverage minima. The numeric targets are final and durability settings unchanged; the minima are fixed for M5 (D7 amendment). Record: [docs/evidence/m2-gate.md](docs/evidence/m2-gate.md).
 - **Coverage is a validity condition, not a result.** The checker accepts a trace with no overlap and the workload produces little, so the M5 runner must reject a run below the stated minima.

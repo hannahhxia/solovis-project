@@ -20,7 +20,7 @@ Build a TypeScript modular monolith (Fastify, React/Vite/Tailwind, SQLite WAL vi
 
 **Risk focus:** native runtime/SQLite compatibility and integer parsing (M0); no-clobber initialization and coherent reads (M1); FULL durability commit/lock/checkpoint effects on synchronous Node, real HTTP and independent checker viability (M2); false success/rollback claims, unsafe input and local browser boundaries (M3–M4); benchmark workload validity and oracle independence (M5).
 
-**Performance baseline (D7/O25):** 100,000 accounts, 5 plans, 50 capabilities, 125 plan grants, 20,000 overrides, 60 seconds, 2,000 successful evaluation responses/sec completed in measured window, 1 real edit/sec, p50/p95/p99 ≤5/10/20 ms for both HTTP and due-to-completion distributions, zero unexpected failures, zero incorrect or unchecked responses. Targets provisional until measured M2 gate; <10 ms p99 aspirational, not mandatory. No arbitrary time estimate or production SLA.
+**Performance baseline (D7/O25):** 100,000 accounts, 5 plans, 50 capabilities, 125 plan grants, 20,000 overrides, 60 seconds, 2,000 successful evaluation responses/sec completed in measured window, 1 real edit/sec, p50/p95/p99 ≤5/10/20 ms for both HTTP and due-to-completion distributions, zero unexpected failures, zero incorrect or unchecked responses. Targets final and validity minima fixed at the M2 gate (D7 amendment, 13 December 2026); <10 ms p99 aspirational, not mandatory. No arbitrary time estimate or production SLA.
 
 **Tracker convention:** `R1.2` means R1 AC2 (position in canonical requirements, not a new ID); ranges are inclusive. `[ ]` in the task index is authoritative status; task details do not duplicate status. Status starts Not started; use In progress / Blocked / Verified / Deferred / Cut as appropriate, and `[x]` only for verified completion. Agents report Ready for verification; only the human owner/lead approves Verified or cuts, including batch approvals. A designated editor may record an explicit approval. Each task has a default one coherent commit boundary (or a small reviewable series for large tasks); completed-task commits only after checks; explicitly labeled local WIP checkpoints are permitted under AGENTS.md but are not verified or merge-ready; no artificial history. Conditional work is not a core dependency. Record actual evidence path, commands/result, commit SHA, decisions/limitations and reviewer in `docs/EVIDENCE.md` from M0 onward; lead owns updates, M5-T07 audits completeness. Large tasks may be split into smaller stable subtasks after interfaces settle; retain parent ID and acceptance gate.
 
@@ -50,10 +50,10 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M1-T07 | Implement coherent evaluation query and mapping | M1-T04, M1-T05 | Medium | Core | [x] Verified               |
 | M2-T01 | Compose minimal Fastify app and evaluation route | M0-T04, M0-T05, M1-T01, M1-T06, M1-T07 | Medium | Core | [x] Verified |
 | M2-T02 | Implement atomic single-entry mutation transaction | M1-T01, M1-T04, M1-T06 | Large | Core | [x] Verified |
-| M2-T03 | Expose representative plan and override edit routes | M2-T01, M2-T02, M0-T05 | Medium | Core | [ ] Ready for verification |
-| M2-T04 | Prototype independent trace checker | M1-T02, M2-T03 | Medium | Supporting | [ ] Ready for verification |
-| M2-T05 | Measure real HTTP feasibility and SQLite risks | M2-T03, M1-T05 | Large | Supporting | [ ] Ready for verification |
-| M2-T06 | Decide architecture and performance gate | M2-T04, M2-T05, M1-T03 | Small | Supporting | [ ] Ready for verification |
+| M2-T03 | Expose representative plan and override edit routes | M2-T01, M2-T02, M0-T05 | Medium | Core | [x] Verified |
+| M2-T04 | Prototype independent trace checker | M1-T02, M2-T03 | Medium | Supporting | [x] Verified |
+| M2-T05 | Measure real HTTP feasibility and SQLite risks | M2-T03, M1-T05 | Large | Supporting | [x] Verified |
+| M2-T06 | Decide architecture and performance gate | M2-T04, M2-T05, M1-T03 | Small | Supporting | [x] Verified |
 | M3-T01 | Complete management catalog/detail reads | M2-T06 | Medium | Core | [ ] Not started |
 | M3-T02 | Complete history query and pagination | M2-T06 | Medium | Core | [ ] Not started |
 | M3-T03 | Finish conditional remove and mutation error contracts | M2-T06 | Medium | Core | [ ] Not started |
