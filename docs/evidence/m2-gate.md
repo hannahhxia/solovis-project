@@ -12,13 +12,33 @@ The earlier 20 ms trial demonstrates a successful edit during a nominal lock exp
 
 The [corrected repeats and coverage rehearsal](m2-feasibility.md#corrected-repeat-and-coverage-rehearsal) report the measurements and commands.
 
+## Comparison with the predeclared criteria
+
+Corrected runs at `bd86b7c`: six of 15 s and one 60 s rehearsal. Worst value across the six is shown.
+
+| Criterion | Six 15 s runs | 60 s rehearsal |
+| --- | --- | --- |
+| ≥2,000 successful evaluations/s | 2,049.8 at least | 2,049.98 |
+| p50/p95/p99 ≤5/10/20 ms from dispatch | 0.46 / 1.43 / 3.26 | 0.51 / 1.41 / 3.03 |
+| Same from due time | 1.25 / 2.60 / 5.40 | 1.34 / 2.63 / 5.59 |
+| No unexpected status, drop or missed deadline; every edit succeeds | none; 45 of 45 | none; 60 of 60 |
+| Checker passes; reads overlap both edit kinds | pass; 6–9 reads per kind per run | pass; 23 plan, 22 override |
+| Generator p99 lateness and loop delay ≤5 ms | 2.76 and 3.29 at most | 2.79 and 3.08 |
+
+- **Query and index:** indexed throughout, and no slower with 10,000 more history rows. No tuning is needed.
+- **Transactions and locks:** COMMIT p99 0.218 ms against the 25 ms busy timeout, which is kept. A lock held until the response gives 503 with nothing saved.
+- **Checker:** revision-indexed replay through the independent model works at rehearsal size. It remains a prototype for one serialized writer.
+- **Limits:** battery power and one macOS machine. No Linux run. The rehearsal is not R2 acceptance.
+
 ## Proposed D7 amendment
 
-For owner review before adding it to D7. Keep the original throughput and latency numbers and use the documented MacBookPro18,1 as the reference machine. Record power source on every run. Report the candidate below in a rehearsal without treating the rehearsal as R2 acceptance. Calibrate prospectively before freezing the M5 acceptance run.
+For owner review before adding it to D7. The throughput and latency numbers are unchanged and no longer provisional. The reference machine is MacBookPro18,1 (Apple M1 Pro, 16 GiB, macOS 14.4.1, Node 26.15.0, SQLite 3.54.1); record the power source on every run.
+
+**On approval, the minima below are fixed for the M5 acceptance run.** A run below any of them is invalid evidence, not a pass. Changing one needs the owner, before the run it applies to.
 
 An affected read of an override edit is a successful read of that account and capability. For a plan edit, it is a successful read of that capability for an account on that plan whose decision does not come from an override. Count only checker-validated evidence. Overlap means that the dispatch-to-completion read interval intersects the write interval. Count each read at most once per edit kind. Count only real changes acknowledged with 200 or 201.
 
-| Candidate minimum for a 60-second measured run | Purpose |
+| Minimum for a 60-second measured run | Purpose |
 | --- | --- |
 | Every acknowledged edit has at least 50 affected reads completed in the second before dispatch and 50 affected reads started in the second after acknowledgement, with the latter reporting the edit revision or newer | Require coverage on both sides of every acknowledged edit |
 | Each edit kind has at least 10 distinct overlapping affected reads across at least 3 distinct edits with overlap | Keep one slow edit from satisfying the entire overlap floor |

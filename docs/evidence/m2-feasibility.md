@@ -96,6 +96,8 @@ node benchmarks/load/run.ts --edits on --duration 60 --out var/m2-followup/rehea
 node --conditions=source --import ./tests/support/ts-resolve.mjs benchmarks/feasibility/sqlite.ts
 ```
 
+The follow-up ran in a separate checkout, before the commit was made, with code files identical to it. Its raw data is copied to the ignored `var/m2-followup/` here.
+
 All six corrected 15-second runs exited 0 with a passing checker and no warm-up failures, measured drops, or late completions. Each used the 100,000-account profile, 10 seconds of warm-up, and 30,750 measured reads. Each mixed run completed 15 changes. Figures are rounded for display only.
 
 | Run | Reads/s | Dispatch p50/p95/p99 (ms) | Due p50/p95/p99 (ms) | Generator lateness / loop-delay p99 (ms) | Plan / override edits with overlap |
