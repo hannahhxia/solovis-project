@@ -1,5 +1,5 @@
 /** One page of history, optionally for one plan or account (O11). */
-import { MAX_SAFE_VALUE, type HistoryListQuery, type HistoryListResponse } from '@solovis/shared';
+import { type HistoryListQuery, type HistoryListResponse } from '@solovis/shared';
 import type { createHistoryRepository } from '../persistence/history.js';
 
 export type History =
@@ -13,7 +13,8 @@ export function createHistoryService(repository: ReturnType<typeof createHistory
       if (subject !== null && !repository.subjectExists(subject)) {
         return { status: subject.kind === 'plan' ? 'plan_not_found' : 'account_not_found' };
       }
-      const upper = before === null ? MAX_SAFE_VALUE : before - 1;
+      // Let the first page validate even an out-of-range stored history ID.
+      const upper = before === null ? 9_223_372_036_854_775_807n : before - 1;
       const found = repository.entries(subject, upper, limit + 1);
       const items = found.slice(0, limit);
       const nextBefore = found.length > limit ? (items.at(-1)?.id ?? null) : null;

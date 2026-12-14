@@ -25,7 +25,7 @@ export function readHarness() {
       catalog: createReadRepository(demo.db),
       actors: ACTORS,
     }),
-    history: createHistoryService(createHistoryRepository(demo.db)),
+    history: createHistoryService(createHistoryRepository(demo.db, ACTORS)),
   });
 
   return {

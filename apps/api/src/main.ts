@@ -27,7 +27,7 @@ async function start(): Promise<void> {
       catalog: createReadRepository(db),
       actors: ACTORS,
     }),
-    history: createHistoryService(createHistoryRepository(db)),
+    history: createHistoryService(createHistoryRepository(db, ACTORS)),
     health: createHealthService(createHealthRepository(db)),
     ...(config.devUiPort === undefined ? {} : { devUiPort: config.devUiPort }),
     logger: true,

@@ -46,7 +46,7 @@ export const SUBJECT_HISTORY_QUERY = `
 
 const entryCheck = Compile(HistoryEntry);
 
-function mapEntry(row: Row): HistoryEntry {
+function mapEntry(row: Row, actors: readonly string[]): HistoryEntry {
   const capability = mapCapability(row);
   const text = (bytes: Buffer | null, what: string) =>
     bytes === null ? null : decodeText(bytes, what);
@@ -65,6 +65,9 @@ function mapEntry(row: Row): HistoryEntry {
     reason: text(row.reason, 'history reason'),
   };
   if (!entryCheck.Check(entry)) throw new InvalidStoredDataError('history entry');
+  if (entry.actor !== null && !actors.includes(entry.actor)) {
+    throw new InvalidStoredDataError('history actor');
+  }
   for (const side of [entry.before, entry.after]) {
     if (side !== null && 'value' in side && !isValidBenefit(capability, side.value)) {
       throw new InvalidStoredDataError('history value does not fit its capability');
@@ -78,9 +81,11 @@ export interface Subject {
   readonly id: string;
 }
 
-export function createHistoryRepository(db: Database) {
-  const all = db.prepare<[number, number], Row>(HISTORY_QUERY);
-  const bySubject = db.prepare<[string, string, number, number], Row>(SUBJECT_HISTORY_QUERY);
+export function createHistoryRepository(db: Database, actors: readonly string[]) {
+  const all = db.prepare<[number | bigint, number], Row>(HISTORY_QUERY);
+  const bySubject = db.prepare<[string, string, number | bigint, number], Row>(
+    SUBJECT_HISTORY_QUERY,
+  );
   const planExists = db.prepare<[string]>('SELECT 1 FROM plans WHERE id = ?');
   const accountExists = db.prepare<[string]>('SELECT 1 FROM accounts WHERE id = ?');
 
@@ -92,13 +97,13 @@ export function createHistoryRepository(db: Database) {
     },
 
     /** Entries with an ID up to `upper`, at most `count` of them. */
-    entries(subject: Subject | null, upper: number, count: number): HistoryEntry[] {
+    entries(subject: Subject | null, upper: number | bigint, count: number): HistoryEntry[] {
       const rows = readFrom(db, () =>
         subject === null
           ? all.all(upper, count)
           : bySubject.all(subject.kind, subject.id, upper, count),
       );
-      return rows.map(mapEntry);
+      return rows.map((row) => mapEntry(row, actors));
     },
   };
 }

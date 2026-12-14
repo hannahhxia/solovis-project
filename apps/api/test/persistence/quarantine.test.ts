@@ -55,9 +55,13 @@ describe('every read that meets a damaged page', () => {
     [
       'history subject check',
       'sqlite_autoindex_plans_1',
-      (db) => createHistoryRepository(db).subjectExists({ kind: 'plan', id: 'pro' }),
+      (db) => createHistoryRepository(db, []).subjectExists({ kind: 'plan', id: 'pro' }),
     ],
-    ['history page', 'policy_history', (db) => createHistoryRepository(db).entries(null, 100, 10)],
+    [
+      'history page',
+      'policy_history',
+      (db) => createHistoryRepository(db, []).entries(null, 100, 10),
+    ],
     [
       'evaluation',
       'plan_grants',

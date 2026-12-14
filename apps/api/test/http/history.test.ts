@@ -26,15 +26,21 @@ async function page(query = '') {
 const ids = async (query = '') => (await page(query)).items.map((item) => item.id);
 
 /** A history row written directly, so IDs can be chosen. */
-function insert(id: number, subjectKind = 'plan', subjectId = 'pro') {
+function insert(
+  id: number | bigint,
+  subjectKind = 'plan',
+  subjectId = 'pro',
+  actor: string | null = null,
+) {
   h.db
     .prepare(
       `INSERT INTO policy_history
          (id, at, actor, subject_kind, subject_id, capability_key, operation, "before", "after", reason)
-       VALUES (?, '2026-12-14T00:00:00.000Z', NULL, ?, ?, 'exports.monthly', 'create', NULL, ?, NULL)`,
+       VALUES (?, '2026-12-14T00:00:00.000Z', ?, ?, ?, 'exports.monthly', 'create', NULL, ?, NULL)`,
     )
     .run(
       id,
+      actor,
       subjectKind,
       subjectId,
       subjectKind === 'plan' ? '{"value":1}' : '{"effect":"revoke"}',
@@ -55,6 +61,26 @@ async function edit(url: string, method: 'PUT' | 'POST', body: object, actor?: s
 }
 
 describe('history', () => {
+  it.each(['', '?subjectKind=plan&subjectId=pro'])(
+    'refuses an unsafe newest history ID %s',
+    async (query) => {
+      insert(1);
+      h.db.pragma('ignore_check_constraints = ON');
+      insert(9_007_199_254_740_992n);
+      expect(await h.get(`/v1/history${query}`)).toMatchObject({
+        status: 500,
+        body: { error: { code: 'internal_error' } },
+      });
+    },
+  );
+
+  it('refuses a stored actor outside the configured list', async () => {
+    insert(1, 'plan', 'pro', 'unknown-operator');
+    const reply = await h.get('/v1/history');
+    expect(reply).toMatchObject({ status: 500, body: { error: { code: 'internal_error' } } });
+    expect(reply.text).not.toContain('unknown-operator');
+  });
+
   it('is empty before any edit', async () => {
     expect((await h.get('/v1/history')).text).toBe('{"items":[],"nextBefore":null}');
   });
