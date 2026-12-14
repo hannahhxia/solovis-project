@@ -1,0 +1,159 @@
+// M4-T02: what counts as saved, refused or unknown (O16).
+import { PlanListResponse } from '@solovis/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { read, REQUEST_TIMEOUT_MS, send, type Edit } from '../src/api/client';
+import { fakeServer, refusal } from './server';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const PUT: Edit = {
+  subject: 'plan',
+  capabilityKey: 'portfolios.max',
+  method: 'PUT',
+  url: '/v1/plans/pro/grants/portfolios.max',
+  body: { value: 5, expectedRevision: 1 },
+  actor: 'demo-admin-1',
+};
+const REMOVE: Edit = { ...PUT, method: 'POST', url: `${PUT.url}/remove` };
+const entry = { capabilityKey: 'portfolios.max', value: 5, revision: 2 };
+const saved = { changed: true, entry, policyRevision: 7 };
+const notCommitted = { outcome: 'not_committed' };
+
+async function outcome(status: number, body: unknown, edit = PUT) {
+  const server = fakeServer();
+  const result = send(edit);
+  server.last().answer(status, body);
+  return result;
+}
+
+describe('an edit', () => {
+  it('is sent once, with the body and the simulated actor', async () => {
+    const server = fakeServer();
+    const result = send(PUT);
+    expect(server.last()).toMatchObject({
+      method: 'PUT',
+      url: PUT.url,
+      headers: { 'content-type': 'application/json', 'x-acting-as': 'demo-admin-1' },
+      body: PUT.body,
+    });
+    server.last().drop();
+    await result;
+    expect(server.sent).toHaveLength(1);
+  });
+
+  it('sends no actor header for none', async () => {
+    const server = fakeServer();
+    const result = send({ ...PUT, actor: null });
+    expect(server.last().headers).not.toHaveProperty('x-acting-as');
+    server.last().drop();
+    await result;
+  });
+
+  it('is saved only by a complete success that matches it', async () => {
+    expect(await outcome(200, saved)).toEqual({ kind: 'saved', ...saved });
+    const removed = { changed: true, entry: null, policyRevision: 8 };
+    expect(await outcome(200, removed, REMOVE)).toEqual({ kind: 'saved', ...removed });
+  });
+
+  it.each([
+    ['a missing revision', 200, { changed: true, entry }],
+    ['an extra field', 200, { ...saved, extra: 1 }],
+    ['another capability', 200, { ...saved, entry: { ...entry, capabilityKey: 'other' } }],
+    ['a removal answered to a change', 200, { ...saved, entry: null }],
+    ['a success under another status', 201, saved],
+    ['an unrecognized error', 500, { error: 'boom' }],
+    ['a status that does not fit the code', 400, refusal('forbidden', notCommitted)],
+    ['an unknown outcome', 503, refusal('storage_unavailable', { outcome: 'unknown' })],
+    ['a failure with no outcome', 503, refusal('storage_unavailable')],
+    ['a timeout that did not cancel', 408, refusal('request_timeout', { outcome: 'unknown' })],
+  ])('is unknown after %s', async (_name, status, body) => {
+    expect(await outcome(status, body)).toEqual({ kind: 'unknown' });
+  });
+
+  it('is unknown after a dropped connection, an unreadable body or the time limit', async () => {
+    const server = fakeServer();
+    const dropped = send(PUT);
+    server.last().drop();
+    expect(await dropped).toEqual({ kind: 'unknown' });
+    const garbled = send(PUT);
+    server.last().garble(200);
+    expect(await garbled).toEqual({ kind: 'unknown' });
+
+    vi.useFakeTimers();
+    const slow = send(PUT);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+    expect(server.last().aborted()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await slow).toEqual({ kind: 'unknown' });
+    expect(server.sent).toHaveLength(3);
+  });
+
+  it('reports a conflict with the current entry, or its absence', async () => {
+    const details = { ...notCommitted, currentEntry: entry };
+    expect(await outcome(409, refusal('revision_conflict', details))).toEqual({
+      kind: 'conflict',
+      current: entry,
+    });
+    expect(await outcome(409, refusal('already_exists', details))).toMatchObject({
+      kind: 'conflict',
+    });
+    const gone = { ...notCommitted, currentEntry: null };
+    expect(await outcome(409, refusal('revision_conflict', gone))).toEqual({
+      kind: 'conflict',
+      current: null,
+    });
+  });
+
+  it('reports a confirmed rejection with its issues', async () => {
+    const issues = [{ path: '/body/value', message: 'does not fit' }];
+    const body = refusal('validation_failed', { ...notCommitted, issues });
+    expect(await outcome(400, body)).toEqual({
+      kind: 'rejected',
+      code: 'validation_failed',
+      issues,
+    });
+    expect(await outcome(503, refusal('storage_unavailable', notCommitted))).toMatchObject({
+      kind: 'rejected',
+      code: 'storage_unavailable',
+    });
+  });
+});
+
+describe('a read', () => {
+  const plans = { items: [{ id: 'pro', name: 'Pro' }] };
+
+  async function answered(status: number, body: unknown) {
+    const server = fakeServer();
+    const result = read('/v1/plans', PlanListResponse);
+    server.last().answer(status, body);
+    return result;
+  }
+
+  it('returns only data that matches the contract', async () => {
+    expect(await answered(200, plans)).toEqual({ ok: true, data: plans });
+    for (const body of [{ items: [{ id: 'pro' }] }, {}, null]) {
+      expect(await answered(200, body)).toEqual({ ok: false, failure: { kind: 'unavailable' } });
+    }
+  });
+
+  it('names a known error, and nothing else', async () => {
+    expect(await answered(404, refusal('plan_not_found'))).toEqual({
+      ok: false,
+      failure: { kind: 'error', code: 'plan_not_found' },
+    });
+    expect(await answered(500, refusal('plan_not_found'))).toMatchObject({
+      failure: { kind: 'unavailable' },
+    });
+  });
+
+  it('says when the caller gave up', async () => {
+    fakeServer();
+    const controller = new AbortController();
+    const result = read('/v1/plans', PlanListResponse, controller.signal);
+    controller.abort();
+    expect(await result).toEqual({ ok: false, failure: { kind: 'aborted' } });
+  });
+});

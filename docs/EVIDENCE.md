@@ -248,6 +248,16 @@ Added with the owner's approval: `@fastify/static` 11.0.0, `@playwright/test` 1.
 
 Not covered: browsers other than Chromium; browser tests are not part of `npm run verify` or CI, and have not run on Linux.
 
+### M4-T02 typed fetch and edit recovery
+
+Ready for verification.
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| Only a complete matching success is saved; anything unconfirmed is unknown; edits are never resent; drafts and their revision token survive failure; late and failed reads do not replace wanted data | `npm run verify` | E1 | 1659 tests passed, with a faked server and a simulated page | `apps/web/test/{client,entry-editor,use-read}.test.{ts,tsx}` | the commit adding this | Not yet reviewed |
+
+Frozen for the page tasks: `EntryEditor` (capability, target, entry, `refresh`), `useRead`, `usePolicyChanges`, the save phases in `use-entry-editor.ts` and `HistoryPanelProps`. No page mounts the editor yet, so its behaviour in a real browser against the real API is M4-T07.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.

@@ -111,3 +111,6 @@ Routine choices within D15 and D17, not owner decisions.
 - **One page route serves the built UI:** files under `assets/`, otherwise `index.html`. Addresses under `/v1` and `/health` are never answered with a page.
 - **`npm start` runs the API, which serves the UI** from `apps/web/dist`. If it is not built, the server warns and serves the API only.
 - **Browser tests are a separate command,** `npm run test:browser`, against a throwaway database. Adding them to CI is left to M5-T07.
+- **The browser checks every response against the shared schema** with TypeBox's interpreting `Value.Check`, which needs no `eval` under the security policy.
+- **An edit is unknown unless the server confirms it either way.** A refusal counts only with a matching status and `details.outcome: "not_committed"`. A conflict or unknown outcome marks results elsewhere on screen as possibly stale.
+- **Unsaved drafts are kept through failures but not through navigation.**

@@ -2,10 +2,9 @@
  * The simulated identity sent with edits (O13). A label, not a sign-in: it is
  * kept in memory only and proves nothing about who is using the page.
  */
-import { ROUTES } from '@solovis/shared';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-
-const TIMEOUT_MS = 5_000;
+import { ActorListResponse, paths } from '@solovis/shared';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+import { useRead } from './api/use-read';
 
 interface Identity {
   /** `null` sends no actor. */
@@ -18,36 +17,11 @@ interface Identity {
 
 const IdentityContext = createContext<Identity | null>(null);
 
-function actorsIn(body: unknown): readonly string[] | null {
-  if (typeof body !== 'object' || body === null || !('items' in body)) return null;
-  const { items } = body;
-  return Array.isArray(items) && items.every((item) => typeof item === 'string') ? items : null;
-}
-
 export function IdentityProvider({ children }: { readonly children: ReactNode }) {
   const [actor, choose] = useState<string | null>(null);
-  const [actors, setActors] = useState<readonly string[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const load = async () => {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(TIMEOUT_MS)]);
-      const response = await fetch(ROUTES.actors, { signal });
-      const found = response.ok ? actorsIn(await response.json()) : null;
-      if (controller.signal.aborted) return;
-      if (found === null) setFailed(true);
-      else setActors(found);
-    };
-    load().catch(() => {
-      if (!controller.signal.aborted) setFailed(true);
-    });
-    return () => {
-      controller.abort();
-    };
-  }, []);
-
-  return <IdentityContext value={{ actor, choose, actors, failed }}>{children}</IdentityContext>;
+  const { data, failure } = useRead(paths.actors(), ActorListResponse);
+  const value = { actor, choose, actors: data?.items ?? null, failed: failure !== null };
+  return <IdentityContext value={value}>{children}</IdentityContext>;
 }
 
 export function useIdentity(): Identity {

@@ -61,7 +61,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M3-T05 | Enforce local transport and browser safeguards | M3-T04 | Medium | Core | [x] Verified |
 | M3-T06 | Generate OpenAPI if straightforward | M3-T01, M3-T02, M3-T03, M3-T05 | Small | Conditional | [ ] Cut (owner approved; shared schemas and response tests retained) |
 | M4-T01 | Build UI shell and same-origin delivery | M2-T06, M0-T05 | Medium | Core | [ ] Ready for verification |
-| M4-T02 | Implement typed fetch and edit recovery primitives | M4-T01 | Large | Core | [ ] Not started |
+| M4-T02 | Implement typed fetch and edit recovery primitives | M4-T01 | Large | Core | [ ] Ready for verification |
 | M4-T03 | Implement plan list and grant editors | M4-T02, M3-T01 | Medium | Core | [ ] Not started |
 | M4-T04 | Implement account search and override editors | M4-T02, M3-T01 | Medium | Core | [ ] Not started |
 | M4-T05 | Implement check entitlement and explanation view | M4-T02, M2-T01, M3-T01 | Medium | Core | [ ] Not started |
