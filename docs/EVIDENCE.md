@@ -215,7 +215,7 @@ Awaiting the owner. M3-T01 to T04 are Verified; T05 is ready for verification.
 | Diagnostics and recovery classification | M3-T04 above; edit errors say `not_committed` or `unknown` |
 | Settings | WAL, `synchronous=FULL`, foreign keys and recursive triggers on, busy timeout 25 ms, autocheckpoint 1000, `fullfsync` off (unchanged); body 16 KiB, receive 10 s, keep-alive 5 s, shutdown 10 s |
 | Error cases | 400 `validation_failed`; 403 `forbidden`; 404 unknown plan, account, capability or route; 408; 409 `already_exists`, `revision_conflict`; 413; 415; 431; 500 `internal_error`; 503 `storage_unavailable` |
-| OpenAPI disposition (M3-T06) | Not generated. Proposed: cut, keeping the shared schemas and response tests (cut list item 4) |
+| OpenAPI disposition (M3-T06) | Cut with owner approval. Shared schemas and response tests retained (cut list item 4) |
 
 Open: M3 has not been pushed, so it has no Linux x64 run.
 

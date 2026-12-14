@@ -78,7 +78,7 @@ Routine choices within D16 and D17, not owner decisions.
 
 - **`SQLITE_CORRUPT` and `SQLITE_NOTADB` retire the connection,** from any read or edit; the process then reports not ready until restart. Busy, locked and I/O errors on reads do not.
 - **Health routes** answer `{"status":"ok"}` (live) and `{"status":"ready"}` (ready), or the 503 envelope. Probes are left out of the load-run counters and are logged only when they fail.
-- **Log lines** carry route template, method, status, duration, error code and edit outcome; successful evaluations and reads are not logged.
+- **Log lines** carry route template, method, status, duration, error code and edit outcome; successful management reads are logged by route template. Successful evaluations and health probes are omitted.
 
 ## M3 local access choices (14 December 2026)
 
@@ -95,3 +95,7 @@ Routine choices within D17, not owner decisions.
 - Serve the single-page fallback from a route, not the not-found handler, or cross-site links to it get 403.
 - The policy is `default-src 'self'`: the build must not rely on inline scripts, inline styles or `data:` URLs, or the policy needs an agreed change.
 
+
+## M3 OpenAPI disposition
+
+The owner approved cutting optional M3-T06. The shared schemas and HTTP response tests remain the API contract.
