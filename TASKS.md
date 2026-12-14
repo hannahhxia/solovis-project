@@ -54,9 +54,9 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M2-T04 | Prototype independent trace checker | M1-T02, M2-T03 | Medium | Supporting | [x] Verified |
 | M2-T05 | Measure real HTTP feasibility and SQLite risks | M2-T03, M1-T05 | Large | Supporting | [x] Verified |
 | M2-T06 | Decide architecture and performance gate | M2-T04, M2-T05, M1-T03 | Small | Supporting | [x] Verified |
-| M3-T01 | Complete management catalog/detail reads | M2-T06 | Medium | Core | [ ] Ready for verification |
-| M3-T02 | Complete history query and pagination | M2-T06 | Medium | Core | [ ] Ready for verification |
-| M3-T03 | Finish conditional remove and mutation error contracts | M2-T06 | Medium | Core | [ ] Ready for verification |
+| M3-T01 | Complete management catalog/detail reads | M2-T06 | Medium | Core | [x] Verified |
+| M3-T02 | Complete history query and pagination | M2-T06 | Medium | Core | [x] Verified |
+| M3-T03 | Finish conditional remove and mutation error contracts | M2-T06 | Medium | Core | [x] Verified |
 | M3-T04 | Operational lifecycle, failure classification and diagnostics | M3-T03 | Medium | Core | [ ] Not started |
 | M3-T05 | Enforce local transport and browser safeguards | M3-T04 | Medium | Core | [ ] Not started |
 | M3-T06 | Generate OpenAPI if straightforward | M3-T01, M3-T02, M3-T03, M3-T05 | Small | Conditional | [ ] Not started |

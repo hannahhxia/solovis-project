@@ -151,7 +151,7 @@ Built under the M2 verification-order exception; Verified at the M2 gate below.
 
 ## M3 — Management API (T01 to T03)
 
-Ready for verification. Branch `m3-complete-api`, local only, so no Linux x64 run.
+Verified below. Branch `m3-complete-api`, local only, so no Linux x64 run.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
@@ -165,6 +165,10 @@ Ready for verification. Branch `m3-complete-api`, local only, so no Linux x64 ru
 - A request body with a repeated key keeps the last value, as standard JSON parsing does.
 - Account reads run synchronously on the server's one thread, about 7 ms at worst in the timings above. Not measured under concurrent load.
 - Not checked: the built server process, logging output, Linux.
+
+### M3-T01 to T03 decision
+
+**Approved by the owner on 2026-12-14:** M3-T01, T02 and T03 are Verified, on the condition that the checks passed when run again. At `d21418b`, `npm run verify` passed (1472 tests in 30 files) and `npm run verify:negative` passed 7 of 7. The known limitations above are accepted. No push or merge was authorized.
 
 ## Actual time
 
