@@ -1,6 +1,7 @@
 // M1-T03: the production resolver against the independent reference model
 // (tests/reference) over generated policy. Replay a failure with the seed and
-// path fast-check prints: FC_SEED=… FC_PATH=… npx vitest run tests/domain
+// path fast-check prints. A path belongs to one property, so name it:
+// FC_SEED=… FC_PATH=… npx vitest run tests/domain/resolver -t "<test name>"
 import type { BenefitValue, Capability, OverrideSnapshot } from '@solovis/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -86,16 +87,28 @@ function manifestOf({ accountPlans, grants, overrides }: World): SeedManifest {
   };
 }
 
+function frozen<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    Object.values(value).forEach(frozen);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 /** The production decision, looking policy up in the world itself. */
 function decide(state: World, accountId: string, capability: Capability) {
   const planId = state.accountPlans.get(accountId) ?? '';
   const value = state.grants.get(key(planId, capability.key));
-  return resolve({
-    capability,
-    planId,
-    planGrant: value === undefined ? null : { value },
-    override: state.overrides.get(key(accountId, capability.key)) ?? null,
-  });
+  const override = state.overrides.get(key(accountId, capability.key));
+  // Frozen copies: a resolver that writes to its input throws.
+  return resolve(
+    frozen({
+      capability: structuredClone(capability),
+      planId,
+      planGrant: value === undefined ? null : { value },
+      override: override === undefined ? null : { ...override },
+    }),
+  );
 }
 
 function everyDecision(state: World) {
