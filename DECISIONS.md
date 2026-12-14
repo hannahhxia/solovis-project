@@ -57,3 +57,8 @@ The accounts that tests, the demo and the benchmark aim at (hot grant, its share
 ## M2 verification order (owner decision, 13 December 2026)
 
 - **For M2 only, M2-T03 to T06 may build on a predecessor that has passed its checks and an independent review,** before the owner marks it Verified. The owner verifies them together at the M2 gate. This is an exception to `AGENTS.md` §2 and ends with M2. Risk accepted: a problem found at the gate may mean reworking later tasks.
+
+## M2 gate (proposed 13 December 2026, not yet approved)
+
+- **Go on the selected stack and architecture.** Real HTTP met the D7 targets with room to spare on the reference machine, so no tuning, stack or durability change. Targets are proposed as final and unchanged. Record and proposed D7 amendment: [docs/evidence/m2-gate.md](docs/evidence/m2-gate.md).
+- **Coverage is a validity condition, not a result.** The checker accepts a trace with no overlap and the workload produces little, so the M5 runner must reject a run below the stated minima.

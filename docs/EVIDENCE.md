@@ -131,6 +131,16 @@ Protocol rejections of a PUT that never reach the handler (unreadable URL, stall
 
 **Limitations (batch 2A as first recorded):** no edit route existed yet, so no HTTP evidence for edits; no load or throughput measurement; process-kill recovery, cross-process contention and a real I/O error at commit are untested (M5-T01); Host/Origin checks are M3-T05.
 
+### M2-T03 to T06 follow-on
+
+Ready for verification, not Verified. Built under the M2 verification-order exception.
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| M2-T04 trace checker prototype | `npx vitest run tests/checker`; `node tests/checker/live-capture.ts`; faults injected into a copy | E1 | Overlapping live traces pass; stale, future, regression and mixed-explanation counterexamples rejected; 9 of 9 deliberate faults caught | `benchmarks/checker/`, `tests/checker/` | `596cac3` | Written by a separate agent; lead review |
+| M2-T05 HTTP feasibility and SQLite probes | `node benchmarks/load/run.ts --edits on`/`off`; `benchmarks/feasibility/sqlite.ts` | E1, battery | 12 of 12 runs met the predeclared criteria | [m2-feasibility.md](evidence/m2-feasibility.md) | `365e35a`, `a9cee15` | Independent review: figures accepted, corrections required to reporting and evidence; corrected |
+| M2-T06 gate decision | none | — | Go proposed; D7 amendment awaits the owner | [m2-gate.md](evidence/m2-gate.md) | this commit | Pending |
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.

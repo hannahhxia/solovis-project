@@ -50,10 +50,10 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M1-T07 | Implement coherent evaluation query and mapping | M1-T04, M1-T05 | Medium | Core | [x] Verified               |
 | M2-T01 | Compose minimal Fastify app and evaluation route | M0-T04, M0-T05, M1-T01, M1-T06, M1-T07 | Medium | Core | [x] Verified |
 | M2-T02 | Implement atomic single-entry mutation transaction | M1-T01, M1-T04, M1-T06 | Large | Core | [x] Verified |
-| M2-T03 | Expose representative plan and override edit routes | M2-T01, M2-T02, M0-T05 | Medium | Core | [ ] Not started |
-| M2-T04 | Prototype independent trace checker | M1-T02, M2-T03 | Medium | Supporting | [ ] Not started |
-| M2-T05 | Measure real HTTP feasibility and SQLite risks | M2-T03, M1-T05 | Large | Supporting | [ ] Not started |
-| M2-T06 | Decide architecture and performance gate | M2-T04, M2-T05, M1-T03 | Small | Supporting | [ ] Not started |
+| M2-T03 | Expose representative plan and override edit routes | M2-T01, M2-T02, M0-T05 | Medium | Core | [ ] Ready for verification |
+| M2-T04 | Prototype independent trace checker | M1-T02, M2-T03 | Medium | Supporting | [ ] Ready for verification |
+| M2-T05 | Measure real HTTP feasibility and SQLite risks | M2-T03, M1-T05 | Large | Supporting | [ ] Ready for verification |
+| M2-T06 | Decide architecture and performance gate | M2-T04, M2-T05, M1-T03 | Small | Supporting | [ ] Ready for verification |
 | M3-T01 | Complete management catalog/detail reads | M2-T06 | Medium | Core | [ ] Not started |
 | M3-T02 | Complete history query and pagination | M2-T06 | Medium | Core | [ ] Not started |
 | M3-T03 | Finish conditional remove and mutation error contracts | M2-T06 | Medium | Core | [ ] Not started |

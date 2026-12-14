@@ -13,18 +13,45 @@ Raw traces, reports and logs are under the ignored `var/` directory. A first att
 
 ## Load runs (100,000 accounts, 2,050 offered reads/s, 15 s window)
 
-Every run: 30,750 of 30,750 reads successful, 2,049.9/s in the window, no drop, missed deadline or unexpected status, warm-up 20,500 reads without failure. Latency in ms as p50 / p95 / p99 / max.
+Two sets of six runs, all reported, on unchanged criteria. An independent review of set 1 found the harness reported overlap too generously, dropped due times from traces, counted queue wait as scheduling lateness, and did not gate warm-up failures or the checker on reads-only runs. Set 2 repeats all six with those fixed (`a9cee15`).
 
-| Run | From dispatch | From due time | Edits (p50 / max ms) | Reads overlapping plan / override edits | Generator p99 lateness / loop delay | Server loop delay p99 / max | Verdict |
-|---|---|---|---|---|---|---|---|
-| 1, edits | 0.57 / 1.36 / 3.06 / 16.31 | 1.42 / 2.57 / 6.95 / 17.71 | 15 of 15 (2.75 / 14.50) | 78 / 95 | 3.90 / 2.75 | 1.08 / 21.52 | meets |
-| 2, edits | 0.63 / 1.65 / 3.46 / 12.98 | 1.57 / 2.90 / 7.51 / 15.97 | 15 of 15 (3.49 / 14.84) | 103 / 88 | 4.26 / 3.99 | 1.42 / 20.65 | meets |
-| 3, edits | 0.63 / 1.72 / 3.82 / 14.24 | 1.57 / 2.97 / 7.58 / 16.03 | 15 of 15 (3.22 / 13.34) | 98 / 99 | 4.38 / 3.28 | 1.99 / 24.93 | meets |
-| 1, reads only | 0.60 / 1.60 / 3.15 / 19.08 | 1.47 / 2.85 / 7.71 / 23.40 | — | — | 4.92 / 4.09 | 1.06 / 27.88 | meets |
-| 2, reads only | 0.66 / 1.74 / 3.28 / 13.31 | 1.57 / 3.12 / 7.73 / 14.66 | — | — | 4.84 / 3.67 | 1.79 / 26.57 | meets |
-| 3, reads only | 0.66 / 1.85 / 3.82 / 14.69 | 1.58 / 3.26 / 8.03 / 16.72 | — | — | 4.94 / **5.07** | 2.03 / 22.23 | meets |
+Every run in both sets: 30,750 of 30,750 reads successful, 2,049.8–2,049.9/s in the window, no drop, missed deadline or unexpected status, 20,500 warm-up reads without failure, 15 of 15 edits saved where scheduled, checker pass, verdict "meets the criteria". Latency in ms as p50 / p95 / p99 / max.
 
-The checker passed all six traces. The generator's own scheduling runs close to the 5 ms bound set for it, and exceeded it once; that can only inflate the latencies above, which are within target. Server CPU was about 9.7 s per run (warm-up and window together), resident memory 226–278 MB. Target comparison: p99 from the due time is 6.95–8.03 ms against 20 ms.
+| Run | From dispatch | From due time | Edits p50 / max | Generator p99 lateness / loop delay | Server loop delay p99 / max |
+|---|---|---|---|---|---|
+| 1, edits | 0.57 / 1.36 / 3.06 / 16.31 | 1.42 / 2.57 / 6.95 / 17.71 | 2.75 / 14.50 | 3.90 / 2.75 | 1.08 / 21.52 |
+| 2, edits | 0.63 / 1.65 / 3.46 / 12.98 | 1.57 / 2.90 / 7.51 / 15.97 | 3.49 / 14.84 | 4.26 / 3.99 | 1.42 / 20.65 |
+| 3, edits | 0.63 / 1.72 / 3.82 / 14.24 | 1.57 / 2.97 / 7.58 / 16.03 | 3.22 / 13.34 | 4.38 / 3.28 | 1.99 / 24.93 |
+| 1, reads only | 0.60 / 1.60 / 3.15 / 19.08 | 1.47 / 2.85 / 7.71 / 23.40 | — | 4.92 / 4.09 | 1.06 / 27.88 |
+| 2, reads only | 0.66 / 1.74 / 3.28 / 13.31 | 1.57 / 3.12 / 7.73 / 14.66 | — | 4.84 / 3.67 | 1.79 / 26.57 |
+| 3, reads only | 0.66 / 1.85 / 3.82 / 14.69 | 1.58 / 3.26 / 8.03 / 16.72 | — | 4.94 / **5.07** | 2.03 / 22.23 |
+| 4, edits | 0.65 / 1.76 / 4.27 / 15.31 | 1.59 / 3.03 / 7.91 / 17.00 | 3.13 / 16.07 | 4.18 / 3.98 | 2.04 / 22.44 |
+| 5, edits | 0.63 / 1.68 / 3.93 / 14.43 | 1.57 / 2.94 / 7.94 / 15.59 | 3.02 / 15.16 | 4.36 / 4.57 | 1.89 / 21.85 |
+| 6, edits | 0.63 / 1.71 / 4.80 / 15.14 | 1.57 / 3.05 / 8.02 / 18.44 | 2.92 / 15.95 | 4.27 / 5.00 | 1.76 / 21.34 |
+| 4, reads only | 0.65 / 1.80 / 3.91 / 14.32 | 1.56 / 3.22 / 8.44 / 17.74 | — | 4.89 / 4.76 | 2.03 / 19.21 |
+| 5, reads only | 0.67 / 1.77 / 3.68 / 15.38 | 1.58 / 3.12 / 7.90 / 18.04 | — | 4.67 / **5.11** | 1.76 / 19.36 |
+| 6, reads only | 0.66 / 1.72 / 3.28 / 12.55 | 1.57 / 3.02 / 7.72 / 13.57 | — | 4.62 / 4.18 | 1.84 / 19.64 |
+
+Two reads-only runs exceeded the generator's 5 ms loop-delay bound. The plan makes that "inconclusive rather than fail", which applies when a criterion is missed; here the excess can only have raised latencies that were within target. Server CPU was 9.2–10.0 s per run (startup, warm-up and window), resident memory 221–279 MB; server loop delay covers the server's whole life.
+
+### Coverage of the entries being edited
+
+Counted only over reads an edit could change (set 2; set 1 traces, recounted the same way, give 7–12 overlapping reads per kind):
+
+| Run | Plan: overlapping reads / edits with none | Override: overlapping reads / edits with none |
+|---|---|---|
+| 4 | 9 / 4 of 8 | 10 / 1 of 7 |
+| 5 | 7 / 4 of 8 | 8 / 2 of 7 |
+| 6 | 10 / 2 of 8 | 9 / 2 of 7 |
+
+Every edit had at least 89 affected reads in the second before it and in the second after it. All 12 combinations of value type, determining source and outcome were read, the rarest 7 times. **Overlap is thin:** during a plan edit no run had reads on both sides of the new revision, and override edits had that once per run. This load test is weak evidence for visibility *during* an edit; the process tests in M5 have to carry that.
+
+## Where the time goes
+
+- **Generator, about half of due-time latency at the median.** From due time is 0.9 ms above from dispatch at p50, and scheduling lateness p50 is 0.76–0.78 ms. Queue wait is small (p99 under 0.5 ms).
+- **Server headroom.** A separate probe, not acceptance evidence, offered 4,000 and 8,000 reads/s with edits for 15 s: all reads succeeded, from-due p99 6.19 and 6.89 ms, checker pass. No saturation was found, so the first limit under higher load is unidentified.
+- **Server CPU.** 11.6 s at 4,000/s and 14.1 s at 8,000/s against about 10 s at 2,050/s, so roughly 30 µs for each extra request: the same order as the 35 µs query measured below. All requests run on one thread.
+- **Unexplained:** every run has one server loop stall of 19–28 ms. It did not move p99 and its cause was not traced.
 
 ## SQLite probes
 
@@ -47,6 +74,7 @@ Settings read back: WAL, `synchronous=FULL` (2), `fullfsync=0`, `checkpoint_full
 
 - Sustained load: 15 s windows only; the 60 s run and its full report are M5.
 - Mains power, Linux, or any other machine.
+- Connection reuse: the client is Node's `fetch` with its default pool, at most 128 requests in flight. Keep-alive timing was neither set nor verified, against M2-T05's scope.
 - Removal edits (no route until M3) and competing writers under load.
 - A checkpoint's effect on tail latency under HTTP load; only its duration was timed.
 - Capture and serialization overhead were not isolated; they are inside the measured figures. Serialization alone was about 0.55 µs per response (M2-T01 micro-measure).
