@@ -302,7 +302,7 @@ Not covered: history on these pages (M4-T06); recovery from a lost response in a
 
 ### M4-T06 history panel
 
-Ready for verification.
+Verified by the owner, decision below.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
@@ -314,6 +314,10 @@ Ready for verification.
 |---|---|---|---|---|---|---|
 | Review of `7a883bd` | real API in Chromium with 20, 21 and 45 changes; injected faults | E1 | Accept after fixes: no wrong history; a refresh that could give no sign, a reason able to imitate entries, a late answer able to throw, two weak tests, no browser paging | none saved | `7a883bd` | Independent agent |
 | Fixes | `npm run verify`, `test:browser`; 7 faults in the fixes | E1 | 1750 tests, 10 browser tests including paging 23 changes, 7 of 7 caught | history tests, `tests/browser/pages.spec.ts` | `d86ec75` | Lead; not independently re-checked |
+
+### M4-T06 decision
+
+**Approved by the owner on 2026-12-14, at `def8f70`:** M4-T06 is Verified, including that the review fixes were not independently re-checked. No push or merge was authorized.
 
 ## Actual time
 
