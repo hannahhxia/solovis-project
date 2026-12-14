@@ -232,6 +232,17 @@ M3-T02 and M3-T04 changed after they were marked Verified; passing the gate acce
 
 Open: M3 has not been pushed, so it has no Linux x64 run.
 
+## M4 — Admin UI
+
+### M4-T01 shell and development proxy (in progress)
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| Routes, navigation, simulated identity picker; dev proxy passes the API's local safeguards and Vite refuses a foreign Host | `npm run verify` | E1 | 1581 tests passed | `apps/web/test/shell.test.tsx`, `tests/web/dev-proxy.test.ts` | the commit adding this | Not yet reviewed |
+| Shell in the desktop app's browser over the dev proxy | manual | E1 | Default redirect, navigation with focus on content, back, direct link and identity list behaved | none saved | same | Lead |
+
+Not done: the API does not serve the built UI, so the security policy is untested against it; no browser test runner.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
