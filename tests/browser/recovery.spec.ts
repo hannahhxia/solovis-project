@@ -2,6 +2,7 @@
 // real API. Failures are made by holding or breaking requests in the browser.
 // The tests share one database, so each uses its own plan or capability.
 import { current, editsFrom, expect, history, row, setValue, stored, test } from './support.ts';
+import type { Locator, Page } from '@playwright/test';
 
 /** Holds matching requests until released, so that order is chosen by the test. */
 function gate() {
@@ -18,6 +19,8 @@ test('a saved edit whose answer is lost is unknown, and is not sent again', asyn
   const key = 'region.hosting';
   const url = `**/v1/plans/enterprise/grants/${key}`;
   const sent = editsFrom(page);
+  // A clock the test can run forward, to catch a resend that waits.
+  await page.clock.install();
   await page.goto('/plans/enterprise');
   // The server commits; the browser never hears.
   await page.route(url, async (route) => {
@@ -40,6 +43,7 @@ test('a saved edit whose answer is lost is unknown, and is not sent again', asyn
   await page.screenshot({ path: info.outputPath('unknown.png'), fullPage: true });
 
   // Nothing more is sent until the person asks, and then only what they submit.
+  await page.clock.runFor(60_000);
   await row(page, key).getByRole('button', { name: 'Review my draft against this' }).click();
   await expect(row(page, key).getByRole('button', { name: 'Save' })).toBeVisible();
   expect(sent).toEqual([`PUT /v1/plans/enterprise/grants/${key}`]);
@@ -68,6 +72,7 @@ test('an edit that never arrives is unknown until the person sends it again', as
 test('no answer within five seconds is unknown', async ({ page }) => {
   const key = 'sso.enabled';
   const release = gate();
+  const sent = editsFrom(page);
   await page.goto('/plans/enterprise');
   await page.route(`**/v1/plans/enterprise/grants/${key}`, async (route) => {
     await release.opened;
@@ -77,8 +82,13 @@ test('no answer within five seconds is unknown', async ({ page }) => {
     .getByRole('button', { name: /^Add grant/ })
     .click();
   await row(page, key).getByRole('button', { name: 'Create grant' }).click();
-  await expect(row(page, key).getByRole('button', { name: 'Saving…' })).toBeDisabled();
-  await expect(row(page, key).getByRole('alert')).toContainText('not known', { timeout: 8_000 });
+  const saving = row(page, key).getByRole('button', { name: 'Saving…' });
+  await expect(saving).toBeDisabled();
+  // Still waiting shortly before the deadline, and given up shortly after it.
+  await page.waitForTimeout(4_000);
+  await expect(saving).toBeDisabled();
+  await expect(row(page, key).getByRole('alert')).toContainText('not known', { timeout: 2_500 });
+  expect(sent).toHaveLength(1);
   release.open();
 });
 
@@ -108,11 +118,13 @@ test('a confirmed save stays confirmed when the page cannot be read again', asyn
 });
 
 test('a late check answer for an earlier choice is not shown', async ({ page }) => {
+  // The page normally abandons the earlier request. Stop it from doing so, so
+  // that the old answer really does arrive after the newer one.
+  await page.addInitScript('AbortController.prototype.abort = () => {};');
   const release = gate();
   await page.route('**/entitlements/api.access', async (route) => {
     await release.opened;
-    // The page has given up on this request by now.
-    await route.continue().catch(() => undefined);
+    await route.continue();
   });
   await page.goto('/check');
   await page.getByLabel('Search by name or account ID').fill('acct_000003');
@@ -125,15 +137,20 @@ test('a late check answer for an earlier choice is not shown', async ({ page }) 
   await page.getByRole('button', { name: 'Check' }).click();
   await expect(page.getByText('Checking…').last()).toBeAttached();
   await page.getByLabel('Capability').selectOption('portfolios.max');
-  const abandoned = page.waitForEvent('requestfailed', (request) =>
-    request.url().endsWith('/entitlements/api.access'),
-  );
   await page.getByRole('button', { name: 'Check' }).click();
   await expect(result).toContainText('acct_000003, portfolios.max');
-  await abandoned;
+
+  const late = page.waitForResponse('**/entitlements/api.access');
   release.open();
+  await (await late).finished();
+  // Let the page act on it before looking.
+  await page.evaluate('new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100)))');
   await expect(result).toContainText('acct_000003, portfolios.max');
   await expect(page.getByRole('alert')).toHaveCount(0);
+
+  // A result belongs to its choice and goes when the choice changes.
+  await page.getByLabel('Capability').selectOption('api.access');
+  await expect(result).toHaveCount(0);
 });
 
 test('a result is marked out of date when a save lands afterwards', async ({ page }, info) => {
@@ -171,15 +188,25 @@ test('a result is marked out of date when a save lands afterwards', async ({ pag
   await expect(result).not.toContainText('Out of date');
 });
 
+/** Moves there with Tab, as a person would: fails if it cannot be reached. */
+async function tabTo(page: Page, target: Locator) {
+  for (let presses = 0; presses < 80; presses += 1) {
+    await page.keyboard.press('Tab');
+    if ((await target.and(page.locator(':focus')).count()) === 1) return;
+  }
+  throw new Error('not reachable with Tab');
+}
+
 test('a feature grant can be added and removed from the keyboard alone', async ({ page }) => {
   const key = 'reports.export';
   await page.goto('/plans/enterprise');
-  const add = row(page, key).getByRole('button', { name: /^Add grant/ });
-  await add.focus();
+  await expect(row(page, key)).toBeVisible();
+  await tabTo(page, row(page, key).getByRole('button', { name: /^Add grant/ }));
   await page.keyboard.press('Enter');
   // Focus is in the form that opened: the reason, a boolean having no value.
   await expect(row(page, key).getByLabel('Reason (optional)')).toBeFocused();
   await page.keyboard.type('pilot');
+  await tabTo(page, row(page, key).getByRole('button', { name: 'Create grant' }));
   await page.keyboard.press('Enter');
 
   await expect(current(page, key)).toHaveText('Current: Granted');
@@ -187,10 +214,9 @@ test('a feature grant can be added and removed from the keyboard alone', async (
   await expect(row(page, key).getByRole('button', { name: 'Edit' })).toBeFocused();
   expect(await stored(page, 'plans', 'enterprise', key)).toMatchObject({ value: true });
 
-  await page.keyboard.press('Tab');
+  await tabTo(page, row(page, key).getByRole('button', { name: 'Remove grant' }));
   await page.keyboard.press('Enter');
-  const confirm = row(page, key).getByRole('button', { name: 'Confirm removal' });
-  await confirm.focus();
+  await tabTo(page, row(page, key).getByRole('button', { name: 'Confirm removal' }));
   await page.keyboard.press('Enter');
   await expect(current(page, key)).toHaveText('Current: Not granted');
   expect(await stored(page, 'plans', 'enterprise', key)).toBeNull();

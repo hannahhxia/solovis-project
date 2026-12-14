@@ -76,9 +76,14 @@ test('overrides an account, and the check explains each result', async ({ page }
   await expect(current(page, key)).toHaveText('Current: Override: 0');
   let result = await check();
   await expect(result).toContainText('Allowed');
-  await expect(result).toContainText('Value0');
-  await expect(result).toContainText('Decided byThe account’s override');
   await expect(result).toContainText('acct_000002, portfolios.max');
+  // Every field, against what the server says for itself.
+  const answer = (await (
+    await page.request.get(`/v1/accounts/acct_000002/entitlements/${key}`)
+  ).json()) as {
+    explanation: { plan: { id: string; grant: { value: number } } };
+    policyRevision: number;
+  };
   await expect(result.locator('dt')).toHaveText([
     'Value',
     'Decided by',
@@ -86,6 +91,14 @@ test('overrides an account, and the check explains each result', async ({ page }
     'Plan grant',
     'Account override',
     'Policy revision',
+  ]);
+  await expect(result.locator('dd')).toHaveText([
+    '0',
+    'The account’s override',
+    answer.explanation.plan.id,
+    String(answer.explanation.plan.grant.value),
+    'Grant 0',
+    String(answer.policyRevision),
   ]);
 
   await page.goto('/accounts/acct_000002');
@@ -101,6 +114,14 @@ test('overrides an account, and the check explains each result', async ({ page }
   await row(page, key).getByRole('button', { name: 'Remove override' }).click();
   await row(page, key).getByRole('button', { name: 'Confirm removal' }).click();
   await expect(current(page, key)).toHaveText('Current: No override (plan applies)');
+  await expect(history(page)).toHaveCount(3);
+  await expect(history(page).nth(0)).toContainText(
+    `Removed ${key}: Revoked → No override (plan applies)`,
+  );
+  await expect(history(page).nth(1)).toContainText(`Changed ${key}: Override: 0 → Revoked`);
+  await expect(history(page).nth(2)).toContainText(
+    `Created ${key}: No override (plan applies) → Override: 0`,
+  );
   result = await check();
   await expect(result).toContainText('Decided byThe plan’s grant');
 });

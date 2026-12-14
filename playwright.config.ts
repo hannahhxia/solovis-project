@@ -1,6 +1,6 @@
 /**
  * Browser tests (O28): the built UI and API together, in Chromium, against a
- * throwaway database. Run with `npm run test:browser`, which builds first.
+ * throwaway database. Run with `npm run test:e2e`, which builds first.
  */
 import { defineConfig, devices } from '@playwright/test';
 

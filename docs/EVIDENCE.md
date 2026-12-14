@@ -325,10 +325,17 @@ Ready for verification.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
-| Built app and real API: the three R7 flows, two-client conflict, lost and missing answers with nothing re-sent, saved but not refreshed, late and out-of-date checks, keyboard use, no policy or script errors | `npm run test:e2e` | E1 | 18 passed, and again in five separate runs before the last two test-only tightenings | `tests/browser/`; traces and screenshots under ignored `test-results/` | the commit adding this | Not yet verified independently |
+| Built app and real API: the three R7 flows, two-client conflict, lost and missing answers with nothing re-sent, saved but not refreshed, late and out-of-date checks, keyboard use, no policy or script errors | `npm run test:e2e` | E1 | 18 passed; later found flaky, see below | `tests/browser/`; traces and screenshots under ignored `test-results/` | `59b78df` | Next section |
 
 Limits: Chromium on the owner's Mac only; not in CI (M5-T07). The tests share one
 database per run, so `--repeat-each` is not supported.
+
+### M4-T07 independent verification
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| Verification of `59b78df` | 40 repeats of one test, injected faults, screenshots, teardown | E1 | Accept after fixes: the late-check test failed 5 of 40; several tests passed with the behaviour they name broken; teardown safe; no app defect seen | none saved | `59b78df` | Independent agent |
+| Fixes | `npm run test:e2e` five runs; late-check test 40 repeats; 9 faults | E1 | 18 passed each run, 40 of 40, 9 of 9 faults caught | `tests/browser/` | the commit adding this | Lead |
 
 ## Actual time
 
