@@ -10,9 +10,11 @@ try {
   initializeDatabase({
     target,
     manifest: generateSeed('demo').manifest,
-    beforePublish: () => {
-      writeFileSync(ready, '');
-      while (!existsSync(go)) Atomics.wait(pause, 0, 0, 10);
+    hooks: {
+      beforePublish: () => {
+        writeFileSync(ready, '');
+        while (!existsSync(go)) Atomics.wait(pause, 0, 0, 10);
+      },
     },
   });
   process.stdout.write('published');

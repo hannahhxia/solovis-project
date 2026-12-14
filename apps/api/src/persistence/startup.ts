@@ -4,7 +4,8 @@
  * refused without being created, migrated, seeded or switched to WAL.
  */
 import BetterSqlite3, { type Database } from 'better-sqlite3';
-import { openDatabase } from './connection.js';
+import { BUSY_TIMEOUT_MS, openDatabase } from './connection.js';
+import { isUsablePath } from './location.js';
 import { applyMigrations, loadMigrations } from './migrate.js';
 import { GENERATOR_VERSION, PROFILES } from './seed/generate.js';
 
@@ -62,8 +63,15 @@ export function assertReady(db: Database): void {
 }
 
 export function openExistingDatabase(path: string): Database {
+  if (!isUsablePath(path)) {
+    throw new DatabaseNotReadyError('the database path is empty or has surrounding spaces');
+  }
   try {
-    const probe = new BetterSqlite3(path, { readonly: true, fileMustExist: true });
+    const probe = new BetterSqlite3(path, {
+      readonly: true,
+      fileMustExist: true,
+      timeout: BUSY_TIMEOUT_MS,
+    });
     try {
       assertReady(probe);
     } finally {

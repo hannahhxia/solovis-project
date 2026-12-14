@@ -1,8 +1,9 @@
 // M1-T06: offline initialization and the startup check, on real files.
 import { spawn } from 'node:child_process';
 import {
+  copyFileSync,
   existsSync,
-  linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -96,7 +97,9 @@ describe('initialization', () => {
   it('does not replace a manifest, and then publishes no database', () => {
     const manifestPath = path.join(directory, 'manifest.json');
     writeFileSync(manifestPath, 'mine');
-    expect(() => initializeDatabase({ target, manifest, manifestPath })).toThrow(/EEXIST/);
+    expect(() => initializeDatabase({ target, manifest, manifestPath })).toThrow(
+      InitializationError,
+    );
     expect(entries()).toStrictEqual(['manifest.json']);
     expect(readFileSync(manifestPath, 'utf8')).toBe('mine');
   });
@@ -109,48 +112,85 @@ describe('initialization', () => {
 
   it('publishes nothing when the checkpoint is blocked by a reader', () => {
     let reader: BetterSqlite3.Database | undefined;
-    expect(() =>
-      initializeDatabase({
-        target,
-        manifest,
-        beforeCheckpoint: (temporary) => {
-          reader = new BetterSqlite3(temporary);
-          reader.exec('BEGIN');
-          reader.prepare('SELECT count(*) FROM plans').get();
-        },
-      }),
-    ).toThrow(/checkpoint/);
+    const beforeCheckpoint = (temporary: string) => {
+      reader = new BetterSqlite3(temporary);
+      reader.exec('BEGIN');
+      reader.prepare('SELECT count(*) FROM plans').get();
+    };
+    expect(() => initializeDatabase({ target, manifest, hooks: { beforeCheckpoint } })).toThrow(
+      /checkpoint/,
+    );
     reader?.close();
     expect(entries()).toStrictEqual([]);
   });
 
-  it('does not overwrite a database that appears just before publication', () => {
+  it('publishes nothing when a write-ahead log remains after closing', () => {
+    let writer: BetterSqlite3.Database | undefined;
+    const afterCheckpoint = (temporary: string) => {
+      writer = new BetterSqlite3(temporary);
+      writer.exec("UPDATE plans SET name = name || '!'");
+    };
+    expect(() => initializeDatabase({ target, manifest, hooks: { afterCheckpoint } })).toThrow(
+      /write-ahead log remained/,
+    );
+    writer?.close();
+    expect(entries()).toStrictEqual([]);
+  });
+
+  it('publishes nothing that would not pass the startup check', () => {
+    const custom = { ...manifest, identity: { ...manifest.identity, profile: 'custom' } };
+    expect(() => initializeDatabase({ target, manifest: custom })).toThrow(DatabaseNotReadyError);
+    expect(entries()).toStrictEqual([]);
+  });
+
+  it('publishes by hard link, so the built file gains a name and is not moved', () => {
+    let seen: [boolean, number] | undefined;
+    const afterPublish = (temporary: string) => {
+      const published = lstatSync(target);
+      seen = [published.ino === lstatSync(temporary).ino, published.nlink];
+    };
+    initializeDatabase({ target, manifest, hooks: { afterPublish } });
+    expect(seen).toStrictEqual([true, 2]);
+  });
+
+  it('does not overwrite a database that appears after the last check', () => {
+    const manifestPath = path.join(directory, 'manifest.json');
+    const beforeLink = () => {
+      writeFileSync(target, 'winner');
+    };
     expect(() =>
-      initializeDatabase({
-        target,
-        manifest,
-        manifestPath: path.join(directory, 'manifest.json'),
-        // Another initializer publishes first; then the real link call runs.
-        link: (existing, created) => {
-          writeFileSync(created, 'winner');
-          linkSync(existing, created);
-        },
-      }),
+      initializeDatabase({ target, manifest, manifestPath, hooks: { beforeLink } }),
     ).toThrow(/already exists/);
     expect(readFileSync(target, 'utf8')).toBe('winner');
     expect(entries()).toStrictEqual(['db.sqlite3']);
   });
 
+  it('checks again for sidecars that appear while building', () => {
+    const beforePublish = () => {
+      writeFileSync(`${target}-wal`, 'theirs');
+    };
+    expect(() => initializeDatabase({ target, manifest, hooks: { beforePublish } })).toThrow(
+      /already exists/,
+    );
+    expect(entries()).toStrictEqual(['db.sqlite3-wal']);
+  });
+
+  it.each(['', '-wal', '-shm', '-journal'])(
+    'refuses a manifest path that is the database file "%s"',
+    (suffix) => {
+      const manifestPath = path.join(directory, `DB.sqlite3${suffix}`);
+      expect(() => initializeDatabase({ target, manifest, manifestPath })).toThrow(/manifest path/);
+      expect(entries()).toStrictEqual([]);
+    },
+  );
+
   it.each(['ENOTSUP', 'EPERM'])('fails safely when hard links give %s', (name) => {
-    expect(() =>
-      initializeDatabase({
-        target,
-        manifest,
-        link: () => {
-          throw code(name);
-        },
-      }),
-    ).toThrow(/cannot publish/);
+    const beforeLink = () => {
+      throw code(name);
+    };
+    expect(() => initializeDatabase({ target, manifest, hooks: { beforeLink } })).toThrow(
+      /cannot publish/,
+    );
     expect(entries()).toStrictEqual([]);
   });
 });
@@ -228,6 +268,25 @@ describe('startup check', () => {
     writeFileSync(target, content);
     refuses();
     expect(readFileSync(target, 'utf8')).toBe(content);
+  });
+
+  it('does not checkpoint a WAL database that it refuses', () => {
+    const source = path.join(directory, 'source.sqlite3');
+    const other = new BetterSqlite3(source);
+    other.pragma('journal_mode = WAL');
+    other.exec('CREATE TABLE t (a); INSERT INTO t VALUES (1)');
+    copyFileSync(source, target);
+    copyFileSync(`${source}-wal`, `${target}-wal`);
+    other.close();
+    const before = [readFileSync(target), readFileSync(`${target}-wal`)];
+    refuses();
+    expect(readFileSync(target)).toStrictEqual(before[0]);
+    expect(readFileSync(`${target}-wal`)).toStrictEqual(before[1]);
+  });
+
+  it('refuses a path with surrounding spaces rather than trimming it', () => {
+    initializeDatabase({ target, manifest });
+    expect(() => openExistingDatabase(`${target} `)).toThrow(DatabaseNotReadyError);
   });
 
   it('refuses a foreign database without switching it to WAL or migrating it', () => {

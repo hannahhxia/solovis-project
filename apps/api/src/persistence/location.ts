@@ -4,3 +4,8 @@ import path from 'node:path';
 export function databasePath(env: NodeJS.ProcessEnv = process.env): string {
   return env['ENTITLEMENTS_DB_PATH'] ?? path.resolve('var', 'entitlements.sqlite3');
 }
+
+/** The driver trims file names, so surrounding spaces would open a different file. */
+export function isUsablePath(file: string): boolean {
+  return file !== '' && file === file.trim();
+}
