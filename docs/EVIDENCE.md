@@ -108,7 +108,7 @@ Same branch. Approved: see the M1 gate decision below. A separate agent reviewed
 
 **Approved by the owner on 2026-12-13:** M1-T06 and T07 are Verified and the M1 gate is passed, at `e883859`. The owner also authorized pushing `m1-data-resolver`, and merging it into `main` and pushing `main` once the owner confirms its Linux CI run is green.
 
-- **Not yet run:** Linux x64 for the commits after `75106af`. The merge waits for it.
+- **Linux x64:** the owner confirmed a green CI run for `cc6915e` on 2026-12-13 (not opened by the lead session). `main` was then fast-forwarded to `cc6915e` and pushed.
 - **Accepted limitations:** I4 is checked on seed state only; no HTTP or throughput evidence; a failed or killed `db:init` can leave the manifest or a `.init-*` directory; a refused WAL database can gain `-wal`/`-shm` files.
 
 ## Actual time
