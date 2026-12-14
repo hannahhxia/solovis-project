@@ -379,6 +379,42 @@ row's refresh by up to 5 s; after an unknown outcome, the server value in that
 notice is from its own read and is not updated by later page reads (saving
 against it is refused as a conflict).
 
+## M5-T01 to T05 controlled tests, workload, checkers and report
+
+Commits `90ec296` to `e240e53` on `m4-admin-ui`, not pushed. The two checkers
+(T03, T04) were built by an agent separate from the lead; the workload, tests and
+report by the lead, who also added the checker's commit-time and planned-identity
+comparisons.
+
+| Task | What it delivers | Evidence |
+|---|---|---|
+| T01 | Competing writers and faults across separate server processes | `npm run test:concurrency` (`tests/concurrency`, `tests/failure`), 18 passed |
+| T02 | Open-loop reads with one serial writer, full capture | `benchmarks/load`, `tests/load` |
+| T03, T04 | Every edit, history record, row and read checked against the reference model | `benchmarks/checker`, `tests/checker` |
+| T05 | `npm run benchmark`, report and exit codes; live tampering tests | `benchmarks/report`, `benchmarks/run.ts`, `tests/load` |
+
+Checks at `e240e53` (E1, macOS arm64): `npm run verify` 2027 tests,
+`verify:negative` 7 of 7, a `--correctness-only` run (exit 0). `test:e2e` was not
+re-run: no application code changed. A 15 s probe at 2,050 a second met the
+targets with send lateness p99 2.1 ms; it is **not** the acceptance run.
+
+## M5-T01 to T05 independent review
+
+One reviewer, over `90ec296..de61f86` and again over the fixes to `c2ed19a`. It
+found no way for a wrong run to exit 0. It did find that the report could say
+there was no wrong answer beside hundreds of checker findings, that the
+documented correctness-only command exited 3, untested coverage rules, a
+concurrency test that passed with its guarantee broken, and smaller gaps. All
+were fixed. Its verdicts on `c2ed19a`: T01, T03, T04 accept; T02 accept after the
+idle-timeout fix; T05 accept after the slow-run overlap rule and build directory
+were settled. Those fixes (`a164a48`), the `--correctness-only` option
+(`e240e53`) and a test race fixed in `b1a1142` (M3-T04) were **not re-reviewed**.
+
+Limits: no Linux x64 run; the checker assumes one serialized writer and treats an
+unknown edit outcome as invalid evidence; it does not judge the 2 s deadline,
+coverage minima or catalog tables (the report judges the first two); the load
+client is `node:http`, not the `fetch` that O23 names (see DECISIONS).
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
@@ -388,3 +424,4 @@ M1 batch 1C (T06, T07), including review, corrections and gate record: about 21:
 M2 batch 2A (T01, T02), including three review rounds and corrections: about 21:50 to 22:25 EST on 13 December 2026, elapsed session time.
 M3 (T01 to T05), including reviews and corrections: commits from 00:06 to about 10:00 EST on 14 December 2026, including waits for the owner; working time was not measured separately.
 M4 (T01 to T07), including reviews and corrections: commits from about 10:15 to 12:35 EST on 14 December 2026, including waits for the owner; working time was not measured separately.
+M5-T01 to T05, including review and fixes: commits from 13:19 to 14:31 on 14 December 2026, elapsed session time.

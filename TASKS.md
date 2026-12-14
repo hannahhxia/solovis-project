@@ -67,11 +67,11 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M4-T05 | Implement check entitlement and explanation view | M4-T02, M2-T01, M3-T01 | Medium | Core | [x] Verified |
 | M4-T06 | Implement reusable subject history panel | M4-T02, M3-T02 | Medium | Core | [x] Verified |
 | M4-T07 | Verify integrated admin workflows and recovery | M4-T03, M4-T04, M4-T05, M4-T06, M3-T05 | Medium | Core | [x] Verified |
-| M5-T01 | Build controlled competing-writer and failure suite | M3-T05, M2-T02 | Large | Core | [ ] Not started |
-| M5-T02 | Implement sustained HTTP workload and capture | M2-T05, M3-T03, M3-T02 | Large | Core | [ ] Not started |
-| M5-T03 | Complete independent mutation/history/state checker | M2-T04, M3-T02 | Large | Core | [ ] Not started |
-| M5-T04 | Complete every-read semantic and real-time checker | M2-T04, M1-T02 | Large | Core | [ ] Not started |
-| M5-T05 | Implement benchmark reporting and acceptance controls | M5-T02, M5-T03, M5-T04 | Medium | Core | [ ] Not started |
+| M5-T01 | Build controlled competing-writer and failure suite | M3-T05, M2-T02 | Large | Core | [ ] Ready for verification |
+| M5-T02 | Implement sustained HTTP workload and capture | M2-T05, M3-T03, M3-T02 | Large | Core | [ ] Ready for verification |
+| M5-T03 | Complete independent mutation/history/state checker | M2-T04, M3-T02 | Large | Core | [ ] Ready for verification |
+| M5-T04 | Complete every-read semantic and real-time checker | M2-T04, M1-T02 | Large | Core | [ ] Ready for verification |
+| M5-T05 | Implement benchmark reporting and acceptance controls | M5-T02, M5-T03, M5-T04 | Medium | Core | [ ] Ready for verification |
 | M5-T06 | Measure checkpoint cost and run final sustained benchmark | M5-T05, M5-T01, M4-T07 | Large | Core | [ ] Not started |
 | M5-T07 | Integrate final enforced verification and evidence index | M5-T01, M5-T04, M4-T07, M0-T04 | Medium | Supporting | [ ] Not started |
 | M5-T08 | Audit core acceptance and integrated build | M5-T06, M5-T07 | Medium | Supporting | [ ] Not started |
