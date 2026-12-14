@@ -15,7 +15,8 @@ export default defineConfig({
   // One server and one database: tests that edit must not overlap.
   workers: 1,
   reporter: 'list',
-  use: { baseURL },
+  // Kept only for a failure, under the ignored `test-results/`.
+  use: { baseURL, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: 'node tests/browser/serve.ts',

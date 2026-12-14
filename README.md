@@ -36,7 +36,7 @@ Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci
 | `npm run dev` | Serve the web UI at `http://127.0.0.1:5173`, proxying the API on port 3000 | Implemented (M4) |
 | `npm run dev:api` | The API for `npm run dev`, accepting the UI's origin; needs `npm run db:init` and `npm run build` first | Implemented (M4-T01) |
 | `npm start` | Serve the UI and API together at `http://127.0.0.1:3000` (`ENTITLEMENTS_PORT`) after `npm run db:init` and `npm run build`. Local demo only: no authentication | Implemented (M4-T01) |
-| `npm run test:browser` | Build, then run the browser tests in Chromium against a throwaway database; needs `npx playwright install chromium` once | Shell and main workflows; recovery cases are M4-T07 |
+| `npm run test:e2e` | Build, then run the browser tests in Chromium against a throwaway database; needs `npx playwright install chromium` once | Implemented (M4-T07) |
 | `npm run db:init` | Create and seed a new database (below) | Implemented (M1-T06) |
 | `npm run test:e2e`, `npm run test:concurrency`, `npm run benchmark` | Browser workflows, controlled process tests, sustained benchmark | Planned (M4-T07, M5-T01, M5-T05) |
 

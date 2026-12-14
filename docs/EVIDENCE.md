@@ -319,6 +319,17 @@ Verified by the owner, decision below.
 
 **Approved by the owner on 2026-12-14, at `def8f70`:** M4-T06 is Verified, including that the review fixes were not independently re-checked. No push or merge was authorized.
 
+### M4-T07 integrated workflows and recovery
+
+Ready for verification.
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| Built app and real API: the three R7 flows, two-client conflict, lost and missing answers with nothing re-sent, saved but not refreshed, late and out-of-date checks, keyboard use, no policy or script errors | `npm run test:e2e` | E1 | 18 passed, and again in five separate runs before the last two test-only tightenings | `tests/browser/`; traces and screenshots under ignored `test-results/` | the commit adding this | Not yet verified independently |
+
+Limits: Chromium on the owner's Mac only; not in CI (M5-T07). The tests share one
+database per run, so `--repeat-each` is not supported.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.

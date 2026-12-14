@@ -1,17 +1,6 @@
 // M4-T03 to T05: the three workflows in the built app against the real API.
 // The tests share one database, so each uses its own plan or account.
-import { expect, test, type Page } from '@playwright/test';
-
-const row = (page: Page, key: string) => page.getByRole('region', { name: key });
-const current = (page: Page, key: string) => row(page, key).getByText(/^Current:/);
-
-async function setValue(page: Page, key: string, value: string, start: 'Edit' | RegExp = 'Edit') {
-  await row(page, key).getByRole('button', { name: start }).click();
-  await row(page, key).getByLabel('Value').fill(value);
-  await row(page, key)
-    .getByRole('button', { name: /^(Save|Create)/ })
-    .click();
-}
+import { current, expect, history, row, setValue, test } from './support.ts';
 
 test('adds, changes and removes a plan grant, and it stays after a reload', async ({ page }) => {
   await page.goto('/plans');
@@ -35,9 +24,8 @@ test('adds, changes and removes a plan grant, and it stays after a reload', asyn
   await row(page, 'users.max').getByLabel('Reason (optional)').fill(reason);
   await row(page, 'users.max').getByRole('button', { name: 'Save' }).click();
   await expect(current(page, 'users.max')).toHaveText('Current: 0');
-  const history = page.getByRole('region', { name: 'History' }).getByRole('listitem');
-  await expect(history.first()).toContainText('Changed users.max: 25 → 0');
-  await expect(history.first()).toContainText(`Reason: ${reason}`);
+  await expect(history(page).first()).toContainText('Changed users.max: 25 → 0');
+  await expect(history(page).first()).toContainText(`Reason: ${reason}`);
   await expect(page.locator('img')).toHaveCount(0);
   expect(dialogs).toEqual([]);
   await page.reload();
@@ -46,8 +34,8 @@ test('adds, changes and removes a plan grant, and it stays after a reload', asyn
   await row(page, 'users.max').getByRole('button', { name: 'Remove grant' }).click();
   await row(page, 'users.max').getByRole('button', { name: 'Confirm removal' }).click();
   await expect(current(page, 'users.max')).toHaveText('Current: Not granted');
-  await expect(history).toHaveCount(3);
-  await expect(history.first()).toContainText('Removed users.max: 0 → Not granted');
+  await expect(history(page)).toHaveCount(3);
+  await expect(history(page).first()).toContainText('Removed users.max: 0 → Not granted');
 });
 
 test('searches and pages through accounts', async ({ page }) => {
@@ -90,6 +78,15 @@ test('overrides an account, and the check explains each result', async ({ page }
   await expect(result).toContainText('Allowed');
   await expect(result).toContainText('Value0');
   await expect(result).toContainText('Decided byThe account’s override');
+  await expect(result).toContainText('acct_000002, portfolios.max');
+  await expect(result.locator('dt')).toHaveText([
+    'Value',
+    'Decided by',
+    'Plan',
+    'Plan grant',
+    'Account override',
+    'Policy revision',
+  ]);
 
   await page.goto('/accounts/acct_000002');
   await row(page, key).getByRole('button', { name: 'Edit' }).click();

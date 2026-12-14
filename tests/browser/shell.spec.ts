@@ -1,5 +1,6 @@
 // M4-T01: the built UI served by the API, under its security policy.
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from './support.ts';
 
 /** Script errors and anything the browser refused, such as a policy violation. */
 function problems(page: Page): string[] {
