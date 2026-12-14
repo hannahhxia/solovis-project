@@ -49,6 +49,7 @@ The accounts that tests, the demo and the benchmark aim at (hot grant, its share
 
 ## M2 API and edit choices (13 December 2026)
 
-- **A connection that cannot roll back is closed** by the edit transaction, so uncommitted policy is never read through it. Later requests then fail closed. Readiness reporting and recovery remain M3-T04.
+- **A connection whose transaction outcome cannot be established is retired** (D16): it is closed, and later reads and edits fail with `storage_unavailable` even if closing fails. A lost acknowledgement after a successful commit is `unknown` but keeps the connection. Readiness reporting and recovery remain M3-T04.
 - **Simulated actors** are `demo-admin-1` and `demo-admin-2`. The API port defaults to 3000; the host is fixed to `127.0.0.1`.
 - **A broken connection is answered only when the answer cannot be mistaken for another request’s.** Otherwise it is closed and the client sees an unknown outcome. It is always destroyed, so nothing further on it runs and it cannot delay shutdown. A request that arrives while the server is closing is served rather than refused.
+- **An unsupported `Expect` ends the connection:** the 417 is sent in response order and nothing later on that connection runs.
