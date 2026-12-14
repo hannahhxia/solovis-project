@@ -509,6 +509,11 @@ checkpoint, a power-safe `fullfsync` checkpoint, or more than 423 pages (the
 largest checkpoint trial). Spread trials vary widely: 168 to 289 pages for 240
 edits and 232 to 423 for 1,200.
 
+## M5-T06 decision
+
+**Approved by the owner on 2026-12-14, at `c31c319`:** M5-T06 is Verified, with
+the limits above accepted. No push or merge was authorized.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
