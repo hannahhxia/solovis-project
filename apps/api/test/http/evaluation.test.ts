@@ -256,6 +256,31 @@ describe('rejections before routing', () => {
   });
 });
 
+describe('closing', () => {
+  it('closes the connection after answering a request whose body was still arriving', async () => {
+    app.post('/test-body', () => ({}));
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const address = app.server.address();
+    const socket = connect(typeof address === 'object' ? (address?.port ?? 0) : 0, '127.0.0.1');
+    let answer = '';
+    socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
+    const closed = new Promise((settle) => socket.on('close', settle));
+    await new Promise((settle) => socket.on('connect', settle));
+    socket.write(
+      'POST /test-body HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n',
+    );
+    await new Promise((settle) => setTimeout(settle, 100));
+    const stopped = app.close();
+    await new Promise((settle) => setTimeout(settle, 100));
+    const sent = Date.now();
+    socket.write('{}');
+    await Promise.all([closed, stopped]);
+    expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+    expect(answer.toLowerCase()).toContain('connection: close');
+    expect(Date.now() - sent).toBeLessThan(2_000);
+  }, 20_000);
+});
+
 describe('logging', () => {
   it('logs no successful evaluation, and failures by route template', async () => {
     await get(url(ACCOUNT, 'portfolios.max'));

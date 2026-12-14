@@ -73,6 +73,17 @@ export function createApp({
     }
     done();
   });
+  // A request already being received when closing began would otherwise keep
+  // its connection alive, and delay shutdown, after it is answered.
+  let closing = false;
+  app.addHook('preClose', (done) => {
+    closing = true;
+    done();
+  });
+  app.addHook('onSend', (_request, reply, payload, done) => {
+    if (closing) reply.header('connection', 'close');
+    done(null, payload);
+  });
   app.setErrorHandler(handleError);
   app.setNotFoundHandler((_request, reply) => sendError(reply, 'route_not_found'));
   app.register(evaluationRoutes, { service: evaluation });
