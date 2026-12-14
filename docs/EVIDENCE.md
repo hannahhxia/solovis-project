@@ -188,6 +188,37 @@ Verified below.
 
 **Approved by the owner on 2026-12-14, at `e662cbe`:** M3-T04 is Verified and its limitations above are accepted. No push or merge was authorized.
 
+### M3-T05 local transport and browser safeguards
+
+Ready for verification.
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| M3-T05 exact Host and Origin, cross-site refusal, security headers | `npm run verify`; `npm run verify:negative`; `node tests/checker/live-capture.ts`; faults injected into a copy | E1 | 1558 tests passed, 7 of 7 negative checks, live trace passed; 18 of 18 faults caught before review | `apps/api/test/http/security.test.ts`, `tests/init/server.test.ts` | `0e3ee25`, `82bf260` | Independent agent: no way found for a web page to read or change policy; corrections required (no test noticed a wider bind). Corrected with two smaller test gaps and shown caught, not re-reviewed |
+
+**Limitations:**
+
+- An unreadable URL (400) or an unsupported `Expect` (417) is answered before the Host and Origin check. Neither reads or changes anything.
+- Not checked: a real browser, the real Vite proxy, the built UI under the content security policy (all M4).
+- These checks do not identify anyone: any program on the same machine can call the API.
+
+## M3 gate
+
+Awaiting the owner. M3-T01 to T04 are Verified; T05 is ready for verification.
+
+| Criterion (TASKS.md) | Evidence |
+|---|---|
+| Complete D14 routes | All are registered and tested; a run of the built server answered every read, a grant edit, a stale edit (409), a removal and a foreign origin (403) |
+| Contract, validation, `no-store` | Shared-schema checks on success and error bodies; strict bodies and queries |
+| Concurrency and failure | Stale and repeated edits, injected rollback, lost acknowledgement, held write lock, damaged pages. Independent processes under load are M5-T01 |
+| Security | M3-T05 above |
+| Diagnostics and recovery classification | M3-T04 above; edit errors say `not_committed` or `unknown` |
+| Settings | WAL, `synchronous=FULL`, foreign keys and recursive triggers on, busy timeout 25 ms, autocheckpoint 1000, `fullfsync` off (unchanged); body 16 KiB, receive 10 s, keep-alive 5 s, shutdown 10 s |
+| Error cases | 400 `validation_failed`; 403 `forbidden`; 404 unknown plan, account, capability or route; 408; 409 `already_exists`, `revision_conflict`; 413; 415; 431; 500 `internal_error`; 503 `storage_unavailable` |
+| OpenAPI disposition (M3-T06) | Not generated. Proposed: cut, keeping the shared schemas and response tests (cut list item 4) |
+
+Open: M3 has not been pushed, so it has no Linux x64 run.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
@@ -195,3 +226,4 @@ M1 batch 1A: under half an hour of elapsed session time on 13 December 2026, end
 M1 batch 1B (T03, T05), including independent review and corrections: under 20 minutes of elapsed session time on 13 December 2026, ending about 20:40 EST.
 M1 batch 1C (T06, T07), including review, corrections and gate record: about 21:18 to 21:30 EST on 13 December 2026, elapsed session time.
 M2 batch 2A (T01, T02), including three review rounds and corrections: about 21:50 to 22:25 EST on 13 December 2026, elapsed session time.
+M3 (T01 to T05), including reviews and corrections: commits from 00:06 to about 09:00 EST on 14 December 2026, including waits for the owner; working time was not measured separately.

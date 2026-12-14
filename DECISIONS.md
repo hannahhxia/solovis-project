@@ -80,3 +80,18 @@ Routine choices within D16 and D17, not owner decisions.
 - **Health routes** answer `{"status":"ok"}` (live) and `{"status":"ready"}` (ready), or the 503 envelope. Probes are left out of the load-run counters and are logged only when they fail.
 - **Log lines** carry route template, method, status, duration, error code and edit outcome; successful evaluations and reads are not logged.
 
+## M3 local access choices (14 December 2026)
+
+Routine choices within D17, not owner decisions.
+
+- **The allowed authority is the port actually listened on,** under `127.0.0.1` or `localhost`. An `Origin` must match the request's own `Host`; a development UI is accepted only when `ENTITLEMENTS_DEV_UI_PORT` is set.
+- **Cross-site refusal covers everything except page routes** (matched routes outside `/v1` and `/health`), so that the UI stays linkable.
+- **One content security policy and `nosniff` go on every response.**
+
+**For M4-T01:**
+
+- Proxy to `http://127.0.0.1:3000` with `changeOrigin: true`, and start the API with `ENTITLEMENTS_DEV_UI_PORT=5173`.
+- Keep Vite's own allowed-host check: behind the proxy it is what stops DNS rebinding.
+- Serve the single-page fallback from a route, not the not-found handler, or cross-site links to it get 403.
+- The policy is `default-src 'self'`: the build must not rely on inline scripts, inline styles or `data:` URLs, or the policy needs an agreed change.
+

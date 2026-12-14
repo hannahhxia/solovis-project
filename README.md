@@ -2,7 +2,7 @@ reqs not read
 
 # Solovis Entitlements Service
 
-> **Status: foundation (M0) in progress.** No application behavior is implemented yet. This README is a stub; the reviewer guide (prerequisites, `npm ci`, `npm run db:init`, `npm run build`, `npm start`, `npm run verify`, `npm run benchmark`) is written in task M6-T01.
+> **Status: in development.** The API is implemented; the web UI is still a scaffold. This README is a stub; the reviewer guide (prerequisites, `npm ci`, `npm run db:init`, `npm run build`, `npm start`, `npm run verify`, `npm run benchmark`) is written in task M6-T01.
 
 The very first line of this file must stay exactly `reqs not read` (REQUIREMENTS.md R3, AC4). An automated check enforces this.
 
