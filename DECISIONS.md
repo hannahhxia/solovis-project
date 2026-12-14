@@ -21,7 +21,15 @@ Human owner retains material decisions, scope cuts, verification/gate approval a
 ## M0 foundation choices (13 December 2026)
 
 - **TypeScript 6.0.3**, the newest version inside the typescript-eslint peer range.
-- **Dependency install scripts are denied.** better-sqlite3 ships prebuilds, including linux-x64 (not yet run on Linux).
+- **Dependency install scripts stay blocked** (owner approved). `allowScripts` denies better-sqlite3 and fsevents, and `strict-allow-scripts=true` fails an install that meets an unreviewed script. better-sqlite3 ships prebuilt binaries. Linux x64 counts as compatible only after a clean `npm ci` and the SQLite probe run there.
 - **Batch branch:** M0 is on `m0-foundation`; `main` stays unborn until the owner approves the gate.
-- **Contract additions beyond D14, proposed for owner acceptance:** evaluation as a four-branch union; named protocol error codes, including 403 `forbidden`; separate read and per-route mutation errors, with `outcome` required on mutations; route-specific mutation responses; actors use the identifier grammar; text must be well-formed Unicode.
 
+## Contract refinements to D14 (owner approved, 13 December 2026)
+
+- Evaluation is a four-shape union keeping every D14 field, including the plan grant under an override, zero grants and `policyRevision`. Schemas do not replace semantic tests (M1).
+- Added protocol codes: `route_not_found`, `forbidden`, `request_timeout`, `payload_too_large`, `unsupported_media_type`. A rejected request (403 `forbidden`) is not an entitlement denial (200, `allowed: false`); M3 implements its security behavior.
+- Mutation errors carry `details.outcome`. `not_committed` only when rejection or rollback is confirmed; a timeout may be `unknown`, since it does not cancel a transaction. Clients treat missing, malformed, transport-level or unrecognized acknowledgements as ambiguous and never retry automatically (M4).
+- Plan and override routes return their own entry types.
+- Actors are fixed simulated identifiers, not names or authenticated identities. Besides identifier syntax, M2/M3 enforce the configured allowlist and reject empty, invalid or ambiguous values; an omitted header maps to null.
+- Text rejects unpaired surrogates, keeps all other Unicode, applies code-point limits and is never silently normalized. M2 must also reject invalid UTF-8 request bytes rather than let decoding replace them.
+- **Open for M2-T01:** Fastify's serializer checks which union shape applies on each response (about 0.8 µs against 0.2 µs in a rough probe). No separate validation pass is to be added on the evaluation path; M2-T01 measures this and maps serializer failures to the safe error envelope.

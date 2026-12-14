@@ -44,6 +44,8 @@ This is the single index of verification evidence (AGENTS.md §5; TASKS.md §1 a
 | M0-T05 source resolution without `dist` | `rm -rf packages/shared/dist`; shared tests; `npm run typecheck` | E1 | 669/669 pass; typecheck exit 0 | [m0-t05-shared-contracts.md](evidence/m0-t05-shared-contracts.md) | `5d784e4`, `74b7df5` | Owner approval pending |
 | M0-T05 full gate | `npm run verify` | E1 | exit 0; Vitest 8 files / 730 tests; ESLint 0 problems | [m0-t05-shared-contracts.md](evidence/m0-t05-shared-contracts.md) | `5d784e4`, `74b7df5` | Owner approval pending |
 | M0 independent review | Fresh-context review agent over the M0 batch | E1 | Recommended **corrections required**: F1–F2 Medium, F3–F7 Low, F8–F9 Info. F1–F7 corrected (F6 startup constant deferred to M1-T04); F8 contract additions and F9 commit email await the owner. The corrections have not had a second independent review | Evidence reports for T01, T03, T04, T05 | `c112e8b`–`74b7df5` | Owner decision pending |
+| M0-T02 strict install-script policy | `npm ci` in a throwaway copy, with and without the recorded denials | E1 | exit 0 with denials (SQLite 3.54.1 loads); exit 1 `ESTRICTALLOWSCRIPTS` without them | [m0-t02 report](evidence/m0-t02-runtime-and-dependencies.md) | `676b033` | Owner approved policy |
+| M0-T05 owner clarifications (Unicode, timeout outcome) | `npx vitest run packages/shared` | E1 | 707/707; unpaired surrogates rejected; mutation timeout may be `unknown` | [m0-t05-shared-contracts.md](evidence/m0-t05-shared-contracts.md) | `8b0ef96` | Owner approved contract |
 | M0 gate audit (AGENT_PROMPTS §4) | — | — | **Not run.** | — | — | Owner |
 
 ## Actual time
