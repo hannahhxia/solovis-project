@@ -193,6 +193,16 @@ describe('history', () => {
     expect((await h.get('/v1/history')).status).toBe(500);
   });
 
+  it('fails closed on a bad value in the earlier snapshot too', async () => {
+    h.db
+      .prepare(
+        `INSERT INTO policy_history (at, subject_kind, subject_id, capability_key, operation, "before")
+         VALUES ('2026-12-14T00:00:00.000Z', 'plan', 'pro', 'exports.monthly', 'delete', ?)`,
+      )
+      .run('{"value":true}');
+    expect((await h.get('/v1/history')).status).toBe(500);
+  });
+
   it.each([
     ['the whole history', HISTORY_QUERY, [10, 21], 'INTEGER PRIMARY KEY'],
     ['one subject', SUBJECT_HISTORY_QUERY, ['plan', 'pro', 10, 21], 'policy_history_by_subject'],
