@@ -494,7 +494,7 @@ trials of each, with controls; all 40 completed with no failed read or partial
 checkpoint. Server and official benchmark code are unchanged since `69bbbea`.
 Copies: `docs/evidence/m5-t06/checkpoint-report.{md,json}`.
 
-| Edits accumulated | Distinct pages | Checkpoint p50 / max (ms) | Reads near it p99 (control) |
+| Edits accumulated | Distinct pages (median) | Checkpoint p50 / max (ms) | Reads near it p99 (control) |
 |---|---|---|---|
 | 240 to one row | 16 | 1.25 / 1.52 | 2.54 (3.62) |
 | 1,200 to one row | 42 | 2.03 / 2.83 | 3.77 (2.68) |
@@ -505,7 +505,9 @@ The pause grows with the pages written, to 5.6 ms in the largest case, and reads
 due around that case were slower than its controls (p99 7.12 against 2.83 ms),
 within the 20 ms target. Smaller differences are within the spread of single
 trials. Not measured: the extra wait of the edit that triggers an automatic
-checkpoint, a power-safe `fullfsync` checkpoint, or more than 325 pages.
+checkpoint, a power-safe `fullfsync` checkpoint, or more than 423 pages (the
+largest checkpoint trial). Spread trials vary widely: 168 to 289 pages for 240
+edits and 232 to 423 for 1,200.
 
 ## Actual time
 
