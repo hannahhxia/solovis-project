@@ -413,7 +413,7 @@ were settled. Those fixes (`a164a48`), the `--correctness-only` option
 Limits: no Linux x64 run; the checker assumes one serialized writer and treats an
 unknown edit outcome as invalid evidence; it does not judge the 2 s deadline,
 coverage minima or catalog tables (the report judges the first two); the load
-client is `node:http`, not the `fetch` that O23 names (see DECISIONS).
+client is `node:http`, not the `fetch` that O23 names (see the decision log).
 
 ## M5-T01 to T05 decision
 
