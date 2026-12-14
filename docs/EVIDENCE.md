@@ -514,6 +514,39 @@ edits and 232 to 423 for 1,200.
 **Approved by the owner on 2026-12-14, at `c31c319`:** M5-T06 is Verified, with
 the limits above accepted. No push or merge was authorized.
 
+## M5-T07 final gates and requirement index
+
+At `e6b9004` (E1, macOS arm64): `npm run verify` now runs README line,
+formatting, types, lint (including the oracle import rules), 2,049 tests, probes,
+build and 18 Chromium tests; `verify:negative` shows each gate failing on its own
+violation, 8 of 8. CI is set to run both, but **has not run for M3 to M5**: the
+branch is not pushed.
+
+Coverage (`npm run test:coverage`): 95.0% of statements, 91.9% of branches, with
+no percentage gate. `main.ts`, `metrics.ts` and `cli/db-init.ts` show 0% because
+they are exercised only as separate processes (`tests/init`, launcher, browser
+and load tests), which the tool does not instrument. Uncovered branches on the
+write path are defensive ones a request cannot reach: a wrong edit shape the
+schema rejects first, a removal with no entry, and a connection closed during a
+transaction.
+
+| Requirement | Runnable evidence or artifact |
+|---|---|
+| R1 plan grants and overrides, isolation | `apps/api/test/domain/resolver.test.ts`, `tests/domain/resolver.property.test.ts`, `apps/api/test/http/evaluation.test.ts`, `mutation.test.ts` ("without touching anyone else") |
+| R2 performance while editing | `npm run benchmark`; `docs/evidence/m5-t06/` (M5-T06) |
+| R2 every decision and explanation checked | `benchmarks/checker/`, `tests/checker/`; the M5-T06 run and its audit |
+| R4 typed values | resolver and evaluation tests for boolean, integer and enum; `tests/browser/pages.spec.ts` |
+| R5 explainable evaluation | `apps/api/test/http/evaluation.test.ts`, `packages/shared/test/` |
+| R6 safe edits, visibility, no partial writes | `apps/api/test/http/mutation.test.ts`, `remove.test.ts`, `edit-refusals.test.ts`, `history.test.ts`, `tests/concurrency/`, `tests/failure/` |
+| R7 admin interface | `npm run test:e2e` (`tests/browser/`), `apps/web/test/`, `tests/web/` |
+| Q1 tests and runnable claims | this table; `npm run test:coverage`, `test:concurrency`, `benchmark` |
+| Q2 enforced quality | `npm run verify`, `verify:negative`, `.github/workflows/ci.yml` |
+| R3 submission documents | **Open:** reviewer README, two-page `DECISIONS.md`, time spent and the repository link are M6 and M8 |
+| S1 to S3, B1 | Not selected; no claim |
+
+Open gaps: no Linux x64 run of M3 to M5; browser tests in Chromium only; no
+screen-reader trial; branch protection not checked (it needs repository access).
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
