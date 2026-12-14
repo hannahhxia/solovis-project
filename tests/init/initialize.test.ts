@@ -273,7 +273,7 @@ describe('initialization from separate processes', () => {
       [
         '--conditions=source',
         '--import',
-        path.join(here, 'ts-resolve.mjs'),
+        path.join(here, '..', 'support', 'ts-resolve.mjs'),
         path.join(here, 'initialize-child.ts'),
         target,
         ready,
