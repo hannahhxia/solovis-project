@@ -116,7 +116,7 @@ function everyDecision(state: World) {
     ACCOUNTS.flatMap((accountId) =>
       CAPABILITIES.map((capability) => [
         key(accountId, capability.key),
-        decide(state, accountId, capability),
+        structuredClone(decide(state, accountId, capability)),
       ]),
     ),
   );
@@ -226,6 +226,51 @@ describe('resolver against the reference model', () => {
         expect(everyDecision(state)).toStrictEqual(everyDecision(state));
         expect(state).toStrictEqual(copy);
       }),
+      PARAMETERS,
+    );
+  });
+
+  it('keeps a returned decision intact across a different resolution', () => {
+    fc.assert(
+      fc.property(world, (state) => {
+        const first = decide(state, 'acct_000001', CAPABILITIES[0] as Capability);
+        const saved = structuredClone(first);
+        decide(state, 'acct_000002', CAPABILITIES[1] as Capability);
+        expect(first).toStrictEqual(saved);
+      }),
+      PARAMETERS,
+    );
+  });
+
+  it('treats enum options as unordered for the complete decision and explanation', () => {
+    const options = OPTIONS.slice(0, 3);
+    const capability: Capability = {
+      key: 'tier',
+      type: 'enum',
+      enumOptions: options,
+      description: null,
+    };
+    const reordered = fc.shuffledSubarray(options, {
+      minLength: options.length,
+      maxLength: options.length,
+    });
+    fc.assert(
+      fc.property(
+        reordered,
+        fc.option(valueFor(capability)),
+        overrideFor(capability),
+        (enumOptions, value, override) => {
+          const input = {
+            capability,
+            planId: 'pro',
+            planGrant: value === null ? null : { value },
+            override,
+          };
+          const expected = structuredClone(resolve(frozen(structuredClone(input))));
+          const permuted = { ...input, capability: { ...capability, enumOptions } };
+          expect(resolve(frozen(structuredClone(permuted)))).toStrictEqual(expected);
+        },
+      ),
       PARAMETERS,
     );
   });
