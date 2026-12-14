@@ -59,19 +59,22 @@ function handleMutationError(
 function logEdit(outcome: string, request: FastifyRequest, reply: FastifyReply): void {
   const route = request.routeOptions.url;
   const ms = Math.round(reply.elapsedTime);
-  request.log.info({ route, method: request.method, outcome, ms }, 'edit');
+  const status = reply.statusCode;
+  request.log.info({ route, method: request.method, status, outcome, ms }, 'edit');
 }
 
 function answer(outcome: EditOutcome, request: FastifyRequest, reply: FastifyReply): FastifyReply {
   if (outcome.status === 'committed') {
     const { created, entry, policyRevision } = outcome;
+    reply.code(created ? 201 : 200);
     logEdit('committed', request, reply);
-    return reply.code(created ? 201 : 200).send({ changed: true, entry, policyRevision });
+    return reply.send({ changed: true, entry, policyRevision });
   }
   if (outcome.status === 'no_op') {
     const { entry, policyRevision } = outcome;
+    reply.code(200);
     logEdit('no_op', request, reply);
-    return reply.code(200).send({ changed: false, entry, policyRevision });
+    return reply.send({ changed: false, entry, policyRevision });
   }
   if ('error' in outcome) {
     const route = request.routeOptions.url;

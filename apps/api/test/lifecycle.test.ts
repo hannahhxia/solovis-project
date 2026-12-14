@@ -10,9 +10,11 @@ afterEach(() => {
 });
 
 function shutdown(close: () => Promise<void>) {
-  const failed = vi.fn<(reason: string) => void>();
+  const report = vi.fn<(reason: string) => void>();
+  const exit = vi.fn<(code: number) => void>();
   const closing = vi.fn(close);
-  return { failed, closing, stop: createShutdown({ close: closing, timeoutMs: 10_000, failed }) };
+  const stop = createShutdown({ close: closing, timeoutMs: 10_000, report, exit });
+  return { report, exit, closing, stop };
 }
 
 describe('shutdown', () => {
@@ -22,22 +24,22 @@ describe('shutdown', () => {
     s.stop();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(s.closing).toHaveBeenCalledTimes(1);
-    expect(s.failed).not.toHaveBeenCalled();
+    expect(s.exit).not.toHaveBeenCalled();
   });
 
   it('fails at the deadline when work never drains', async () => {
     const s = shutdown(() => new Promise<void>(() => undefined));
     s.stop();
     await vi.advanceTimersByTimeAsync(9_999);
-    expect(s.failed).not.toHaveBeenCalled();
+    expect(s.exit).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(s.failed.mock.calls).toEqual([['timed_out']]);
+    expect([s.report.mock.calls, s.exit.mock.calls]).toEqual([[['timed_out']], [[1]]]);
   });
 
   it('reports a close that fails', async () => {
     const s = shutdown(() => Promise.reject(new Error('boom')));
     s.stop();
     await vi.advanceTimersByTimeAsync(0);
-    expect(s.failed.mock.calls[0]).toEqual(['close_failed']);
+    expect([s.report.mock.calls[0], s.exit.mock.calls[0]]).toEqual([['close_failed'], [1]]);
   });
 });

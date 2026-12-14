@@ -54,10 +54,10 @@ async function start(): Promise<void> {
   const stop = createShutdown({
     close: () => app.close(),
     timeoutMs: SHUTDOWN_TIMEOUT_MS,
-    failed: (reason) => {
+    report: (reason) => {
       app.log.error({ reason }, 'shutdown failed');
-      process.exit(1);
     },
+    exit: (code) => process.exit(code),
   });
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);

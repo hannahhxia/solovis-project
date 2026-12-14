@@ -1,10 +1,9 @@
 // M3-T04: liveness and readiness (O21), and what shutdown and damage do to them.
 import { once } from 'node:events';
-import { closeSync, openSync, writeSync } from 'node:fs';
 import { connect } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../../src/persistence/connection.js';
-import { operationsHarness, type HarnessOptions } from './operations-support.js';
+import { damage, operationsHarness, type HarnessOptions } from './operations-support.js';
 
 let h: ReturnType<typeof operationsHarness>;
 const start = (options?: HarnessOptions) => (h = operationsHarness(options));
@@ -19,19 +18,6 @@ const unavailable = {
     error: { code: 'storage_unavailable', message: 'Policy storage is unavailable', details: {} },
   },
 };
-
-/** Overwrites the first page of a table, as a failing disk might. */
-const damage =
-  (table: string): NonNullable<HarnessOptions['damage']> =>
-  ({ db, file }) => {
-    const root = db.prepare('SELECT rootpage FROM sqlite_schema WHERE name = ?').pluck().get(table);
-    const size = Number(db.pragma('page_size', { simple: true }));
-    db.pragma('wal_checkpoint(TRUNCATE)');
-    db.close();
-    const handle = openSync(file, 'r+');
-    writeSync(handle, Buffer.alloc(size, 0xff), 0, size, (Number(root) - 1) * size);
-    closeSync(handle);
-  };
 
 describe('health', () => {
   it('answers live and ready, and logs neither', async () => {

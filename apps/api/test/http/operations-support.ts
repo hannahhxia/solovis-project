@@ -1,5 +1,6 @@
 /** A full application over a demo database, listening, with its log captured. */
 import { once } from 'node:events';
+import { closeSync, openSync, writeSync } from 'node:fs';
 import { connect } from 'node:net';
 import { Writable } from 'node:stream';
 import { demoDatabase } from '../../../../tests/support/policy-db.js';
@@ -21,6 +22,22 @@ export interface HarnessOptions {
   /** Damages the closed database file before the application opens it. */
   readonly damage?: (demo: ReturnType<typeof demoDatabase>) => void;
 }
+
+/** Overwrites the first page of a table or index, as a failing disk might. */
+export const damage =
+  (object: string) =>
+  ({ db, file }: ReturnType<typeof demoDatabase>): void => {
+    const root = db
+      .prepare('SELECT rootpage FROM sqlite_schema WHERE name = ?')
+      .pluck()
+      .get(object);
+    const size = Number(db.pragma('page_size', { simple: true }));
+    db.pragma('wal_checkpoint(TRUNCATE)');
+    db.close();
+    const handle = openSync(file, 'r+');
+    writeSync(handle, Buffer.alloc(size, 0xff), 0, size, (Number(root) - 1) * size);
+    closeSync(handle);
+  };
 
 export function operationsHarness({ hooks = {}, damage }: HarnessOptions = {}) {
   const demo = demoDatabase();

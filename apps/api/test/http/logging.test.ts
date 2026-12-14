@@ -49,8 +49,8 @@ describe('the log', () => {
     const route = '/v1/plans/:planId/grants/:capabilityKey';
     const lines = h.lines();
     expect(lines).toMatchObject([
-      { msg: 'edit', route, method: 'PUT', outcome: 'committed' },
-      { msg: 'edit', route, method: 'PUT', outcome: 'no_op' },
+      { msg: 'edit', route, method: 'PUT', status: 200, outcome: 'committed' },
+      { msg: 'edit', route, method: 'PUT', status: 200, outcome: 'no_op' },
       {
         msg: 'request failed',
         route,
@@ -87,7 +87,20 @@ describe('the log', () => {
     await h.raw(port, 'SECRET GARBAGE\r\n\r\n');
     await h.raw(port, 'GET / HTTP/1.1\r\nhost: x\r\nexpect: SECRET\r\n\r\n');
     await h.raw(port, `GET / HTTP/1.1\r\nhost: x\r\nx: ${'SECRET'.repeat(4_000)}\r\n\r\n`);
-    expect(h.lines().filter((line) => line['msg'] === 'request rejected')).toMatchObject([
+    const rejections = h.lines().filter((line) => line['msg'] === 'request rejected');
+    // No other field: an error object would carry the raw bytes.
+    for (const line of rejections) {
+      expect(Object.keys(line).sort()).toEqual([
+        'category',
+        'hostname',
+        'level',
+        'msg',
+        'pid',
+        'status',
+        'time',
+      ]);
+    }
+    expect(rejections).toMatchObject([
       { status: 400, category: 'HPE_INVALID_METHOD' },
       { status: 417, category: 'unsupported_expectation' },
       { status: 431, category: 'HPE_HEADER_OVERFLOW' },

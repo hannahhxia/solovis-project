@@ -7,17 +7,23 @@ export interface ShutdownOptions {
   readonly close: () => PromiseLike<unknown>;
   readonly timeoutMs: number;
   /** The deadline passed or closing failed. */
-  readonly failed: (reason: 'timed_out' | 'close_failed') => void;
+  readonly report: (reason: 'timed_out' | 'close_failed') => void;
+  /** Ends the process; called only on failure, always with a nonzero code. */
+  readonly exit: (code: number) => void;
 }
 
 /** Returns the signal handler. Further signals are ignored. */
-export function createShutdown({ close, timeoutMs, failed }: ShutdownOptions): () => void {
+export function createShutdown({ close, timeoutMs, report, exit }: ShutdownOptions): () => void {
   let closing = false;
+  const fail = (reason: 'timed_out' | 'close_failed') => {
+    report(reason);
+    exit(1);
+  };
   return () => {
     if (closing) return;
     closing = true;
     const deadline = setTimeout(() => {
-      failed('timed_out');
+      fail('timed_out');
     }, timeoutMs);
     deadline.unref();
     close().then(
@@ -25,7 +31,7 @@ export function createShutdown({ close, timeoutMs, failed }: ShutdownOptions): (
         clearTimeout(deadline);
       },
       () => {
-        failed('close_failed');
+        fail('close_failed');
       },
     );
   };
