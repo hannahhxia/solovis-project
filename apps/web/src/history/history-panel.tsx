@@ -51,9 +51,30 @@ export function HistoryPanel({ subject, refreshKey }: HistoryPanelProps) {
         Refresh history
       </button>
       <Loaded read={newest} what="history">
-        {(page) => <Entries subject={subject} page={page} version={newest.version} />}
+        {(page) => (
+          <>
+            {/* A new time for every answer, so a refresh that finds nothing still shows. */}
+            <ReadAt key={newest.version} />
+            <Entries
+              subject={subject}
+              page={page}
+              version={newest.version}
+              refreshing={newest.loading}
+            />
+          </>
+        )}
       </Loaded>
     </section>
+  );
+}
+
+/** The time this appeared, which is when the newest entries were read. */
+function ReadAt() {
+  const [at] = useState(() => new Date().toISOString());
+  return (
+    <p className="text-sm text-slate-600">
+      Read at <time dateTime={at}>{at.slice(11, 19)} UTC</time>
+    </p>
   );
 }
 
@@ -91,7 +112,7 @@ function useOlder(subject: Subject, page: HistoryListResponse, version: number) 
     setHeld({ ...older, loading: true, failure: null });
     const answer = await read(address(subject, before), HistoryListResponse, controller.signal);
     // Overtaken by a newer read of the newest page.
-    if (pending.current.controller !== controller) return;
+    if (pending.current?.controller !== controller) return;
     pending.current = null;
     if (controller.signal.aborted) return;
     setHeld(
@@ -114,10 +135,13 @@ function Entries({
   subject,
   page,
   version,
+  refreshing,
 }: {
   readonly subject: Subject;
   readonly page: HistoryListResponse;
   readonly version: number;
+  /** The newest page is being read again because the person asked. */
+  readonly refreshing: boolean;
 }) {
   const { older, more } = useOlder(subject, page, version);
   const items = [...page.items, ...older.items];
@@ -125,7 +149,7 @@ function Entries({
   return (
     <>
       <p role="status" className="sr-only">
-        {older.loading ? 'Loading older changes' : count}
+        {older.loading ? 'Loading older changes' : refreshing ? 'Refreshing history' : count}
       </p>
       {items.length === 0 ? <Empty>No changes have been made here.</Empty> : null}
       <ol className="space-y-2">
@@ -169,8 +193,11 @@ function Change({ subject, entry }: { readonly subject: Subject; readonly entry:
         , {entry.actor === null ? 'no identity given' : `${entry.actor} (simulated)`}
       </p>
       {entry.reason === null ? null : (
-        <p className="text-sm whitespace-pre-wrap">
-          Reason: <bdi>{entry.reason}</bdi>
+        <p className="text-sm">
+          Reason: {/* Set apart, so that its own lines cannot pass for the entry's. */}
+          <bdi className="mt-1 ml-2 block border-l-4 border-slate-400 pl-2 break-words whitespace-pre-wrap">
+            {entry.reason}
+          </bdi>
         </p>
       )}
     </li>

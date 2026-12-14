@@ -127,3 +127,30 @@ test('does not overwrite an edit made elsewhere', async ({ page, context }) => {
   await row(page, key).getByRole('button', { name: 'Save' }).click();
   await expect(current(page, key)).toHaveText('Current: 11');
 });
+
+test('pages through a long history without gaps or repeats', async ({ page }) => {
+  // Twenty-three changes to one grant, made through the API.
+  const url = '/v1/plans/pro/grants/exports.monthly';
+  const detail = (await (await page.request.get('/v1/plans/pro')).json()) as {
+    grants: { capabilityKey: string; revision: number }[];
+  };
+  let revision = detail.grants.find((g) => g.capabilityKey === 'exports.monthly')?.revision;
+  for (let value = 1; value <= 23; value += 1) {
+    const reply = await page.request.put(url, { data: { value, expectedRevision: revision } });
+    expect(reply.status()).toBe(200);
+    revision = ((await reply.json()) as { entry: { revision: number } }).entry.revision;
+  }
+
+  await page.goto('/plans/pro');
+  const entries = page.getByRole('region', { name: 'History' }).getByRole('listitem');
+  await expect(entries).toHaveCount(20);
+  const older = page.getByRole('button', { name: /older changes/ });
+  await older.focus();
+  await page.keyboard.press('Enter');
+  await expect(entries).toHaveCount(23);
+  await expect(older).toHaveText('No older changes');
+  await expect(older).toBeFocused();
+  const headlines = await entries.locator('p:first-child').allTextContents();
+  const newValues = headlines.map((line) => Number(/→ ([0-9]+)/.exec(line)?.[1]));
+  expect(newValues).toEqual(Array.from({ length: 23 }, (_, index) => 23 - index));
+});

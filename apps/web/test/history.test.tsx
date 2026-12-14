@@ -3,7 +3,7 @@
 import './dom';
 import type { HistoryEntry } from '@solovis/shared';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HistoryPanel } from '../src/history/history-panel';
 import type { HistoryPanelProps } from '../src/history-contract';
 import { fakeServer, refusal } from './server';
@@ -113,6 +113,9 @@ describe('the history panel', () => {
     expect(items()[0]).toContain(reason);
     expect(document.querySelector('img, script')).toBeNull();
     expect(document.querySelector('bdi')?.textContent).toBe(reason);
+    // Its own block: line breaks in it stay inside the marked quotation.
+    expect(document.querySelector('bdi')?.className).toContain('border-l-4');
+    expect(document.querySelector('bdi')?.className).toContain('block');
   });
 
   it('adds older pages below, by cursor, one request at a time', async () => {
@@ -125,6 +128,8 @@ describe('the history panel', () => {
     });
     fireEvent.click(button);
     expect(server.sent).toHaveLength(2);
+    // Never `disabled`: a browser would move the keyboard away.
+    expect(button).toHaveProperty('disabled', false);
     expect(server.last().url).toBe(`${URL}&before=4`);
     expect(screen.getByRole('status').textContent).toBe('Loading older changes');
     await answer(page([3, 2], 2));
@@ -136,6 +141,7 @@ describe('the history panel', () => {
     // Nothing older: the same button stays, says so and asks for nothing.
     expect(document.activeElement).toBe(button);
     expect(button.textContent).toBe('No older changes');
+    expect(button).toHaveProperty('disabled', false);
     fireEvent.click(button);
     expect(server.sent).toHaveLength(3);
   });
@@ -151,6 +157,43 @@ describe('the history panel', () => {
     await answer(page([4]));
     expect(ids()).toEqual([5, 4]);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the older pages already loaded when a later one fails', async () => {
+    const { answer } = await shown(page([5], 5));
+    press('Load older changes');
+    await answer(page([4], 4));
+    press('Load older changes');
+    await answer(refusal('storage_unavailable'), 503);
+    expect(ids()).toEqual([5, 4]);
+  });
+
+  it('says that it is refreshing, and when it last read, even if nothing is new', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime('2026-12-14T16:00:00.000Z');
+    const { answer } = await shown(page([5]));
+    expect(screen.getByText('Read at', { exact: false }).textContent).toBe('Read at 16:00:00 UTC');
+    press('Refresh history');
+    expect(screen.getByRole('status').textContent).toBe('Refreshing history');
+    vi.setSystemTime('2026-12-14T16:05:00.000Z');
+    await answer(page([5]));
+    expect(screen.getByRole('status').textContent).toBe('1 change shown');
+    expect(screen.getByText('Read at', { exact: false }).textContent).toBe('Read at 16:05:00 UTC');
+  });
+
+  it('drops an overtaken older page quietly when abort did nothing', async () => {
+    const { server, again, answer } = await shown(page([5], 5));
+    press('Load older changes');
+    const late = server.last();
+    again(1);
+    await answer(page([9], 9));
+    press('Load older changes');
+    await answer(page([8]));
+    // Node reports an unhandled rejection as a failure of the run.
+    await flush(() => {
+      late.answer(200, page([4]));
+    });
+    expect(ids()).toEqual([9, 8]);
   });
 
   it('reads from the newest again after a change, dropping older pages', async () => {
