@@ -650,20 +650,26 @@ nothing is merged.
 ## M6-T01 and M6-T02 — reviewer README and decisions
 
 [`README.md`](../README.md) is the reviewer guide; [`DECISIONS.md`](../DECISIONS.md)
-is about two pages (1,031 words), with the former log moved to
+is about two pages (under 800 words), with the former log moved to
 [`DECISION_LOG.md`](DECISION_LOG.md).
 
 At `e435340`, from a fresh clone on the reference Mac (E1), the README's steps
 were followed: `npm ci`, `db:init`, `build`, `npm start`, the `curl` example, the
 five example checks and the plan edit, account override and conflict walkthroughs
-in Chromium (by script), a stopped-server copy and restore, and a refused second
-`db:init`. The integrity-check command, added after review, was run once.
+in Chromium (by script), a stopped-server copy and restore (no `-wal` file was
+left, so restoring one is untested), and a refused second `db:init`. The integrity-check command, added after review, was run once.
 
 An independent agent reviewed both: accept after fixes. Fixed, **not
 re-reviewed**: a false statement that a failed write is always `not_committed` (a
 failure at commit is `unknown` and can take the server out of service until
 restart); the missing power-loss limit; release, backup and restore advice;
 omitted value types, cuts and limits; smaller wording.
+
+A second review, by another assistant at `7c8ee34`: accept after fixes. Applied,
+**not re-reviewed**: restore steps that account for reused revision tokens,
+verification stated by commit, narrower guarantee, timeout and performance
+wording, a shorter `DECISIONS.md` with a trigger for leaving SQLite and one
+concrete example of directing the agents.
 
 ## Actual time
 

@@ -5,16 +5,25 @@ reqs not read
 Answers "may this account use this capability, and at what value?" from plans and
 per-account overrides, explains the answer, keeps a history of every change and
 has an admin UI. It is a **local demonstration on synthetic data with no
-authentication**. Core behaviour is implemented and verified; the optional stretch
-goals are not built. See [`DECISIONS.md`](DECISIONS.md) for why, and
+authentication**. The optional stretch goals are not built. See [`DECISIONS.md`](DECISIONS.md) for why, and
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md) for what was actually run.
+
+## What has been verified, and at which commit
+
+- **Core behaviour:** implemented and verified through milestone M5, on the
+  reference Mac, by independent review and in CI.
+- **Performance:** the official benchmark ran at `69bbbea`
+  ([report](docs/evidence/m5-t06/acceptance-report.md)).
+- **Linux CI:** the passing runs were on earlier revisions (the latest at
+  `8b85267`), as reported by the owner.
+- **The final release candidate:** verification is **still pending**.
 
 ## Run it
 
 You need Node.js 26.15.0 (in [`.nvmrc`](.nvmrc), bundled with npm 11.21.3); other
 major versions are refused. No Docker, database server or account is needed.
-Tested on macOS 14.4.1 (Apple M1 Pro) and, in CI, Ubuntu 24.04 x64. Windows is
-untested.
+Tested on macOS 14.4.1 (Apple M1 Pro) and, for earlier revisions, in CI on
+Ubuntu 24.04 x64. Windows is untested.
 
 ```bash
 npm ci
@@ -70,8 +79,8 @@ described in D14 of [`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md).
 
 ## What is guaranteed
 
-An evaluation that starts after an edit is acknowledged sees that edit or a newer
-state. One that overlaps an edit may see the old or the new state. Decision, value
+A successful evaluation started after an edit is acknowledged sees that edit or
+a newer state. One that overlaps an edit may see the old or the new state. Decision, value
 and explanation always come from one committed state ([D6](TECHNICAL_DESIGN.md)). A rejected or rolled
 back edit is never visible; if the outcome of a write cannot be established the API says `unknown`, and you should read the current value before trying again. There is **no power-loss guarantee**: SQLite runs with `synchronous=FULL` but `fullfsync` off, so on macOS a power cut can lose an acknowledged edit.
 
@@ -140,22 +149,33 @@ local filesystem that supports hard links, and keep other tools away while it
 runs. A killed run can leave a `.init-*` directory or a manifest without a
 database; inspect them before removing them.
 
-**Back up** with every process that uses the database stopped. Copy the database
-file, and its `-wal` file if one is still there, into a new directory, **keeping
-their names**: a `-wal` file that no longer matches the database name is ignored
-and its edits are lost.
+**Back up** with the server and every other process using the database stopped.
+Copy the database file and, if one is still there, its matching `-wal` file into a
+new directory. Keep the two together and **keep their names**: a `-wal` file that
+no longer matches the database name is ignored and its edits are lost.
 
-**Restore** by copying that directory to a new place, never over a database in
-use, and checking it before use (run from the repository; it should print `ok`):
+**Restore:**
 
-```bash
-node -e "const db=require('better-sqlite3')(process.argv[1],{fileMustExist:true}); console.log(db.pragma('integrity_check',{simple:true})); db.close()" path/to/entitlements.sqlite3
-```
+1. **Close every admin tab and stop every API client**, then stop the server. A
+   draft or client opened before the restore holds a revision token that can match
+   the restored database, so it could apply an edit you meant to discard.
+2. Copy the backup directory to a new place, never over a database in use.
+3. Check it (run from the repository; it should print `ok`):
 
-Then start with `ENTITLEMENTS_DB_PATH` set to that file. Do not run `db:init` on
-it. Startup refuses a database whose schema or seed identity does not match this
-build. An older backup loses every later edit, **including revocations**, and
-revision numbers are used again, so reload any open admin page.
+   ```bash
+   node -e "const db=require('better-sqlite3')(process.argv[1],{fileMustExist:true}); console.log(db.pragma('integrity_check',{simple:true})); db.close()" path/to/entitlements.sqlite3
+   ```
+
+4. Start with `ENTITLEMENTS_DB_PATH` set to that file, then reopen the UI and
+   make any edits again from what it now shows.
+
+Do not run `db:init` on a restored copy. Startup refuses a database whose schema or
+seed identity does not match this build. An older backup loses every later edit,
+**including revocations**, and revision numbers are used again.
+
+What has been tried: a stopped server that left no `-wal` file, its database
+copied to a new path and served. A restore that includes a leftover `-wal` file
+has **not** been tested.
 
 **Growth and failures.** Every accepted change adds a history row that is never
 deleted or archived, so watch disk space; retention is future work. A write that
