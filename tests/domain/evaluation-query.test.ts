@@ -26,12 +26,15 @@ const [sharer = ''] = sharingAccountIds;
 let directory: string;
 let file: string;
 let db: Database;
+// One repository per test, reused across changes, so a cache would be seen.
+let repository: ReturnType<typeof createEvaluationRepository>;
 beforeEach(() => {
   directory = mkdtempSync(path.join(tmpdir(), 'entitlements-query-'));
   file = path.join(directory, 'db.sqlite3');
   db = openDatabase(file, { create: true });
   applyMigrations(db);
   insertSeed(db, manifest);
+  repository = createEvaluationRepository(db);
 });
 afterEach(() => {
   db.close();
@@ -39,7 +42,7 @@ afterEach(() => {
 });
 
 function evaluate(accountId: string, capability: string) {
-  const found = createEvaluationRepository(db).read(accountId, capability);
+  const found = repository.read(accountId, capability);
   if (found.status !== 'found') return found.status;
   return {
     accountId,
@@ -131,6 +134,20 @@ describe('evaluation query', () => {
     }
   });
 
+  it('takes every input, revision included, from one statement', () => {
+    const prepared: string[] = [];
+    const watched = {
+      prepare: (sql: string) => {
+        prepared.push(sql);
+        return db.prepare(sql);
+      },
+    } as unknown as Database;
+    const reader = createEvaluationRepository(watched);
+    reader.read(sharer, hotCapabilityKey);
+    reader.read(sharer, hotCapabilityKey);
+    expect(prepared).toStrictEqual([EVALUATION_QUERY]);
+  });
+
   it('writes nothing', () => {
     const changes = () => db.prepare('SELECT total_changes()').pluck().get();
     const version = () => db.pragma('data_version', { simple: true });
@@ -162,8 +179,10 @@ describe('evaluation query', () => {
       .all({ account: sharer, capability: hotCapabilityKey })
       .map((row) => row.detail);
     expect(plan.filter((line) => line.startsWith('SCAN'))).toStrictEqual([]);
-    for (const table of ['c', 'a', 'g', 'o']) {
-      expect(plan.join('\n')).toMatch(new RegExp(`SEARCH ${table} USING (PRIMARY KEY|INDEX)`));
+    for (const table of ['c', 'a', 'p', 'g', 'o']) {
+      expect(plan.join('\n')).toMatch(
+        new RegExp(`SEARCH ${table} USING (PRIMARY KEY|(COVERING )?INDEX)`),
+      );
     }
     expect(plan.join('\n')).toMatch(/SEARCH policy_history$/m);
   });
@@ -237,6 +256,12 @@ describe('corrupt stored data', () => {
   it('rejects an account whose plan ID is malformed', () => {
     corrupt("UPDATE accounts SET plan_id = 'Bad Plan' WHERE id = ?", sharer);
     fails(sharer, hotCapabilityKey);
+  });
+
+  it('rejects an account whose plan does not exist, rather than denying', () => {
+    corrupt("UPDATE accounts SET plan_id = 'ghost' WHERE id = ?", sharer);
+    fails(sharer, hotCapabilityKey);
+    fails(sharer, fixtures.byType.boolean.absent.capabilityKey);
   });
 
   it('never reports corrupt data as a denial or a resolver success', () => {

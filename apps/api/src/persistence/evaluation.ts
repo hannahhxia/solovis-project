@@ -22,12 +22,13 @@ export class InvalidStoredDataError extends Error {
 
 export const EVALUATION_QUERY = `
   SELECT c.key, c.type, c.enum_options, c.description,
-         a.id AS account_id, a.plan_id,
+         a.id AS account_id, a.plan_id, p.id AS known_plan_id,
          g.value AS plan_value,
          o.effect, o.value AS override_value,
          (SELECT COALESCE(MAX(id), 0) FROM policy_history) AS policy_revision
   FROM capabilities c
   LEFT JOIN accounts a ON a.id = :account
+  LEFT JOIN plans p ON p.id = a.plan_id
   LEFT JOIN plan_grants g ON g.plan_id = a.plan_id AND g.capability_key = c.key
   LEFT JOIN account_overrides o ON o.account_id = a.id AND o.capability_key = c.key
   WHERE c.key = :capability`;
@@ -39,6 +40,7 @@ interface Row {
   description: unknown;
   account_id: string | null;
   plan_id: unknown;
+  known_plan_id: unknown;
   plan_value: string | null;
   effect: unknown;
   override_value: string | null;
@@ -103,6 +105,7 @@ export function createEvaluationRepository(db: Database) {
 
       const planId = row.plan_id;
       if (!planIdCheck.Check(planId)) throw new InvalidStoredDataError('plan ID');
+      if (row.known_plan_id === null) throw new InvalidStoredDataError('plan reference');
       const policyRevision = row.policy_revision;
       if (
         typeof policyRevision !== 'number' ||
