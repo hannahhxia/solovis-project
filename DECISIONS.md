@@ -143,3 +143,12 @@ Routine choices within D15 and D17, not owner decisions.
 - **Unsaved drafts are kept through failures but not through navigation.**
 - **The account page shows each plan grant beside the override,** as stored data, so a revocation can be told from a plan that does not grant. The page never works out what the account gets; only the check does.
 - **The check page forgets its result on leaving,** and marks one out of date if a policy change is learned of while it is shown.
+
+## M5 gate (owner approved, 14 December 2026)
+
+M5 is passed: the core is verified against a 60 s acceptance run on the reference
+Mac, independent checking and audit, a clean checkout and CI. Accepted limits: one
+machine; edits touched two entries; no automatic checkpoint during the run; no
+override edit was observed from both sides by overlapping reads; Chromium only; no
+screen-reader trial. The written test strategy, reviewer README and release steps
+are M6. The CI result is as reported by the owner. Nothing is merged.
