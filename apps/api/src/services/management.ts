@@ -91,6 +91,22 @@ function canonical(snapshot: Snapshot): Snapshot {
     : { effect: 'revoke' };
 }
 
+/** Types do not reach run time: a wrong shape must not be read as another intent. */
+function isWellShaped(edit: Edit): boolean {
+  const kind: string = edit.subjectKind;
+  const after: unknown = edit.after;
+  if (kind !== 'plan' && kind !== 'account') return false;
+  if (after === null) return true;
+  if (typeof after !== 'object') return false;
+  const properties = Object.keys(after).sort().join();
+  if (kind === 'plan') return properties === 'value';
+  const effect: unknown = 'effect' in after ? after.effect : undefined;
+  return (
+    (effect === 'grant' && properties === 'effect,value') ||
+    (effect === 'revoke' && properties === 'effect')
+  );
+}
+
 const entryOf = (capabilityKey: string, snapshot: Snapshot, revision: number): PolicyEntry => ({
   capabilityKey,
   ...snapshot,
@@ -167,6 +183,7 @@ export function createManagementService(options: ManagementOptions) {
   return {
     edit(edit: Edit): EditOutcome {
       // Request-level rules come before any database access.
+      if (!isWellShaped(edit)) return invalid('/body', 'is not a supported change');
       const { expectedRevision, actor } = edit;
       if (
         expectedRevision !== null &&

@@ -319,3 +319,49 @@ describe('failure at each point of the transaction', () => {
     expect(demo.db.prepare("SELECT name FROM plans WHERE id = 'pro'").pluck().get()).toBe('Pro');
   });
 });
+
+describe('guards on the write itself', () => {
+  const moveToken = (table: 'plan_grants' | 'account_overrides') => () => {
+    demo.db.exec(`UPDATE ${table} SET revision = 99 WHERE capability_key = '${hot()}'`);
+  };
+  const overrideOf = (after: Extract<Edit, { subjectKind: 'account' }>['after']): Edit => ({
+    ...overrideEdit(after, 0),
+    subjectId: demo.fixtures.overriddenAccountId,
+  });
+
+  it.each<[string, () => Edit, 'plan_grants' | 'account_overrides']>([
+    ['plan update', () => planEdit(26, 0), 'plan_grants'],
+    ['plan removal', () => planEdit(null, 0), 'plan_grants'],
+    ['override update', () => overrideOf({ effect: 'revoke' }), 'account_overrides'],
+    ['override removal', () => overrideOf(null), 'account_overrides'],
+  ])('rolls back a %s that no longer matches its token', (_, edit, table) => {
+    const before = policyState(demo.db);
+    const outcome = service({ afterHistory: moveToken(table) }).edit(edit());
+    expect(outcome).toMatchObject({ status: 'rejected', code: 'internal_error' });
+    expect(policyState(demo.db)).toStrictEqual(before);
+  });
+
+  it('takes the write lock before reading, so even a stale edit finds it held', () => {
+    const other = openDatabase(demo.file);
+    other.exec('BEGIN IMMEDIATE');
+    expect(service().edit(planEdit(26, 7))).toMatchObject({ code: 'storage_unavailable' });
+    other.exec('ROLLBACK');
+    other.close();
+  });
+
+  it.each<[string, unknown, 'plan' | 'account']>([
+    ['an unknown effect', { effect: 'deny' }, 'account'],
+    ['a revoke with a value', { effect: 'revoke', value: 1 }, 'account'],
+    ['a grant without one', { effect: 'grant' }, 'account'],
+    ['an effect on a plan grant', { effect: 'grant', value: 3 }, 'plan'],
+    ['an extra property', { value: 3, note: 'x' }, 'plan'],
+    ['not an object', 3, 'plan'],
+  ])('refuses %s instead of reading it as something else', (_, after, subjectKind) => {
+    const base = subjectKind === 'plan' ? planEdit(1, null, absent()) : overrideEdit(null, null);
+    const before = policyState(demo.db);
+    expect(service().edit({ ...base, after } as unknown as Edit)).toMatchObject({
+      code: 'validation_failed',
+    });
+    expect(policyState(demo.db)).toStrictEqual(before);
+  });
+});
