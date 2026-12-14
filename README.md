@@ -33,7 +33,9 @@ Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci
 | `npm run probes` | SQLite compatibility, source-aware JSON parsing and stack smoke probes | Implemented (M0-T02/T03) |
 | `npm run build` | Builds shared, API and web | Implemented (no application behavior yet) |
 | `npm run verify:negative` | Shows that verify fails on deliberate violations, using a temporary copy of the tree | Implemented |
-| `npm run db:init`, `npm start`, `npm run dev` | Initialize the database; start the built app; loopback development servers | Planned (M1-T06, M2-T01, M4-T01) |
+| `npm run dev` | Serve the web scaffold at `http://127.0.0.1:5173` | Implemented (M0 scaffold) |
+| `npm start` | Preview the built web scaffold at `http://127.0.0.1:4173` after `npm run build` | Implemented (M0 scaffold) |
+| `npm run db:init` | Initialize the database | Planned (M1-T06) |
 | `npm run test:e2e`, `npm run test:concurrency`, `npm run benchmark` | Browser workflows, controlled process tests, sustained benchmark | Planned (M4-T07, M5-T01, M5-T05) |
 
 ## Local runtime data
