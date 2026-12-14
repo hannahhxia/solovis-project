@@ -61,7 +61,18 @@ The correction rerun used a clean clone of `87b7096` with the same patch as the 
 - **Carried forward:** `npm start` only previews the web scaffold and must later serve the built application.
 
 
+## M1 — Domain and persistence (batch 1A)
+
+Branch `m1-data-resolver`, from `main`. Only M1-T01, T02 and T04 are started: later M1 tasks need these Verified first (AGENTS.md §2).
+
+| Task / claim | Commands and method | Environment | Actual result | Artifact | Commit | Reviewer / decision |
+|---|---|---|---|---|---|---|
+| M1-T01 resolver and value rules | `npx vitest run apps/api/test/domain`, `tsc -p apps/api` | E1 | 50 tests pass: every type × plan grant × override path, boundaries, invalid stored values fail closed; responses match the wire schema | `apps/api/src/domain/`, `apps/api/test/domain/` | `7fd241a` | Owner approval pending; no independent review |
+| M1-T02 independent reference model | Separate agent, told not to open `apps/`; `npx vitest run tests/reference`; transitive oracle import check | E1 | 62 tests pass; shared imports are type-only; 100k-account manifest loads in about 0.1 s (agent's measurement) | [tests/reference/README.md](../tests/reference/README.md) | `d64e882` | Independence reviewed by the lead (imports and logic); owner approval pending |
+| M1-T04 STRICT schema and connections | `npx vitest run apps/api/test/persistence` on real temporary files; built output opened and migrated a database | E1 | 64 tests pass: constraints, append-only triggers including REPLACE, ID bound with rollback, PRAGMA readback; five weakened safeguards each caught. Old engines are refused by version string; no old engine was actually run | `apps/api/src/persistence/`, `apps/api/test/persistence/` | `cd2b06c` | Owner approval pending; no independent review |
+| M1 batch 1A integrated | `npm run verify`; `npm run verify:negative` | E1 | exit 0, 12 files / 957 tests; negative checks 7/7. Linux x64 not run for these commits | — | `d64e882` | — |
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
-
+M1 batch 1A: under half an hour of elapsed session time on 13 December 2026, ending about 20:20 EST.
