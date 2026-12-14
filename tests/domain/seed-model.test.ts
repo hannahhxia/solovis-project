@@ -11,7 +11,8 @@ import { openDatabase } from '../../apps/api/src/persistence/connection.js';
 import { applyMigrations } from '../../apps/api/src/persistence/migrate.js';
 import { generateSeed } from '../../apps/api/src/persistence/seed/generate.js';
 import { insertSeed } from '../../apps/api/src/persistence/seed/insert.js';
-import { parseSeedManifest } from '../reference/manifest.ts';
+import { InvalidSeedError, validateSeed } from '../../apps/api/src/persistence/seed/manifest.js';
+import { ManifestError, parseSeedManifest } from '../reference/manifest.ts';
 import { ReferenceModel } from '../reference/model.ts';
 
 type Row = Record<string, string | null>;
@@ -123,5 +124,29 @@ describe.each(['demo', 'acceptance'] as const)('%s seed', (profile) => {
       db.close();
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+});
+
+describe.each(['generatorVersion', 'profile'] as const)('manifest identity %s', (field) => {
+  const { manifest } = generateSeed('demo');
+
+  it.each([
+    ['blank text', ' \t'],
+    ['embedded NUL', 'seed\0name'],
+    ['an unpaired surrogate', 'seed\uD800'],
+    ['201 code points', '😀'.repeat(201)],
+  ])('rejects %s in both readers', (_, value) => {
+    const candidate = { ...manifest, identity: { ...manifest.identity, [field]: value } };
+    expect(() => validateSeed(candidate)).toThrow(InvalidSeedError);
+    expect(() => parseSeedManifest(candidate)).toThrow(ManifestError);
+  });
+
+  it('accepts 200 astral code points in both readers', () => {
+    const candidate = {
+      ...manifest,
+      identity: { ...manifest.identity, [field]: '😀'.repeat(200) },
+    };
+    expect(() => validateSeed(candidate)).not.toThrow();
+    expect(parseSeedManifest(candidate).identity).toStrictEqual(candidate.identity);
   });
 });

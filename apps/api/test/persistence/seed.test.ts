@@ -239,19 +239,40 @@ describe('seed validation', () => {
     db.close();
   });
 
-  it('leaves an empty database when the seed is invalid or an insert fails', () => {
+  function expectEmptyDomainTables(db: ReturnType<typeof fresh>): void {
+    for (const table of [
+      'plans',
+      'capabilities',
+      'accounts',
+      'plan_grants',
+      'account_overrides',
+      'policy_history',
+    ]) {
+      expect(db.prepare(`SELECT count(*) FROM ${table}`).pluck().get(), table).toBe(0);
+    }
+  }
+
+  it('leaves all domain tables empty when validation fails', () => {
+    const db = fresh('invalid-seed.sqlite3');
+    try {
+      const bad = change({ planGrants: [['pro', 'users.max', -1]] });
+      expect(() => insertSeed(db, bad)).toThrow(InvalidSeedError);
+      expectEmptyDomainTables(db);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('rolls back all domain tables when an override insert fails', () => {
     const db = fresh('partial.sqlite3');
-    const bad = change({ planGrants: [['pro', 'users.max', -1]] });
-    expect(() => {
-      insertSeed(db, bad);
-    }).toThrow(InvalidSeedError);
-    db.exec(
-      "CREATE TRIGGER fail BEFORE INSERT ON account_overrides BEGIN SELECT RAISE(ABORT, 'stop'); END",
-    );
-    expect(() => {
-      insertSeed(db, manifest);
-    }).toThrow(/stop/);
-    expect(db.prepare('SELECT count(*) FROM accounts').pluck().get()).toBe(0);
-    db.close();
+    try {
+      db.exec(
+        "CREATE TRIGGER fail BEFORE INSERT ON account_overrides BEGIN SELECT RAISE(ABORT, 'stop'); END",
+      );
+      expect(() => insertSeed(db, manifest)).toThrow(/stop/);
+      expectEmptyDomainTables(db);
+    } finally {
+      db.close();
+    }
   });
 });

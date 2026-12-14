@@ -7,7 +7,7 @@
  * capability definitions, references and capability-specific values.
  */
 import { createHash } from 'node:crypto';
-import { AccountSummary, Capability, PlanSummary, type BenefitValue } from '@solovis/shared';
+import { AccountSummary, Capability, Name, PlanSummary, type BenefitValue } from '@solovis/shared';
 import { Value } from 'typebox/value';
 import { isValidBenefit } from '../../domain/values.js';
 
@@ -67,7 +67,8 @@ function validateHeader(manifest: SeedManifest): void {
   require(manifest.formatVersion === MANIFEST_FORMAT_VERSION, 'format version');
   const { generatorVersion, seed, profile, ...rest } = manifest.identity;
   require(Object.keys(rest).length === 0, 'identity properties');
-  require(generatorVersion.trim() !== '' && profile.trim() !== '', 'identity text');
+  require(Value.Check(Name, generatorVersion), 'identity generator version');
+  require(Value.Check(Name, profile), 'identity profile');
   require(Number.isSafeInteger(seed) && seed >= 0, 'identity seed');
 }
 
