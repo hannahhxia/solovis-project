@@ -172,7 +172,7 @@ Verified below. Branch `m3-complete-api`, local only, so no Linux x64 run.
 
 ### M3-T04 lifecycle, health and diagnostics
 
-Ready for verification.
+Verified below.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
@@ -183,6 +183,10 @@ Ready for verification.
 - A disk-full or I/O failure at COMMIT retires the connection until restart and reports `unknown`.
 - A shutdown signal with a partly received request ends with exit 1 after 10 s, without an explicit database close.
 - Damage was injected into the file before it was opened. Not checked: real disk-full or I/O faults, damage appearing under a running process, a replaced database file, load, Linux.
+
+### M3-T04 decision
+
+**Approved by the owner on 2026-12-14, at `e662cbe`:** M3-T04 is Verified and its limitations above are accepted. No push or merge was authorized.
 
 ## Actual time
 
