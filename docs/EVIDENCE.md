@@ -275,7 +275,7 @@ Frozen for the page tasks: `EntryEditor` (capability, target, entry, `version` f
 
 ### M4-T03 to T05 plan, account and check pages
 
-Ready for verification.
+Verified by the owner, decision below.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
@@ -295,6 +295,10 @@ Not covered: history on these pages (M4-T06); recovery from a lost response in a
 | Those two gaps closed | `npm run verify`, `test:browser`; 3 faults | E1 | 1733 tests, 9 browser tests, 3 of 3 caught | same | `18ed409` | Lead |
 
 **Limitation:** a conflict or unknown result from a save whose page was left is still never shown; the page reads the server again, and history has any committed change. Announcements were checked by the test tools, not with a screen reader.
+
+### M4-T03 to T05 decision
+
+**Approved by the owner on 2026-12-14, at `60502a0`:** M4-T03, T04 and T05 are Verified, with the limitations above accepted. No push or merge was authorized.
 
 ## Actual time
 
