@@ -56,6 +56,11 @@ describe('server process', () => {
     });
     try {
       const base = await running.listening();
+      // Before listening: what was verified.
+      expect(running.output()).toMatch(
+        /"sqlite":"3\.54\.1","profile":"demo",.*"journalMode":"wal","synchronous":2,.*"busyTimeoutMs":25,.*"msg":"database verified"/,
+      );
+      expect((await fetch(`${base}/health/ready`)).status).toBe(200);
       const response = await fetch(`${base}/v1/accounts/acct_000001/entitlements/portfolios.max`);
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('no-store');

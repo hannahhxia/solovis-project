@@ -23,6 +23,13 @@ function envelope(code: ErrorCode, unacted?: string): string {
   return JSON.stringify(errorBody(code, { ...details, ...outcome }));
 }
 
+/** What may be logged about a rejected request: never its bytes. */
+export interface Rejection {
+  readonly category: string;
+  /** Absent when the connection was closed without an answer. */
+  readonly status?: number;
+}
+
 interface Connection {
   latest: { readonly request: IncomingMessage; readonly response: ServerResponse };
   unanswered: number;
@@ -38,7 +45,7 @@ function canAnswer(connection: Connection | undefined): boolean {
   return unanswered === 1 && !latest.response.headersSent;
 }
 
-export function createConnectionGuard() {
+export function createConnectionGuard(rejected: (rejection: Rejection) => void) {
   const connections = new WeakMap<Socket, Connection>();
   const terminal = new WeakSet<Socket>();
   const blocked = new WeakSet<IncomingMessage>();
@@ -74,16 +81,16 @@ export function createConnectionGuard() {
         connection: 'close',
       });
       response.end(envelope('validation_failed', request.method));
+      rejected({ category: 'unsupported_expectation', status: 417 });
     },
 
     reject(error: NodeJS.ErrnoException, socket: Socket): void {
       const connection = connections.get(socket);
-      if (
-        !terminal.has(socket) &&
-        error.code !== 'ECONNRESET' &&
-        socket.writable &&
-        canAnswer(connection)
-      ) {
+      // A client going away is not a rejection.
+      const failed = !terminal.has(socket) && error.code !== 'ECONNRESET';
+      const category = error.code ?? 'unknown';
+      let answered: number | undefined;
+      if (failed && socket.writable && canAnswer(connection)) {
         // An incomplete body never reached a handler. A failure after a complete
         // request is in bytes whose method is not known.
         const latest = connection?.latest.request;
@@ -95,6 +102,7 @@ export function createConnectionGuard() {
               ? ['431 Request Header Fields Too Large', 'payload_too_large']
               : ['400 Bad Request', 'validation_failed'];
         const body = envelope(code, unacted);
+        answered = Number.parseInt(status, 10);
         socket.write(
           `HTTP/1.1 ${status}\r\n` +
             'content-type: application/json; charset=utf-8\r\n' +
@@ -103,6 +111,7 @@ export function createConnectionGuard() {
             `connection: close\r\n\r\n${body}`,
         );
       }
+      if (failed) rejected({ category, ...(answered === undefined ? {} : { status: answered }) });
       // Not `end()`: that keeps reading, so a rejected request could still run,
       // and a client that never closed would hold up shutdown.
       terminal.add(socket);

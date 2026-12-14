@@ -1,0 +1,79 @@
+/** A full application over a demo database, listening, with its log captured. */
+import { once } from 'node:events';
+import { connect } from 'node:net';
+import { Writable } from 'node:stream';
+import { demoDatabase } from '../../../../tests/support/policy-db.js';
+import { createApp } from '../../src/app.js';
+import { openDatabase } from '../../src/persistence/connection.js';
+import { createEvaluationRepository } from '../../src/persistence/evaluation.js';
+import { createHealthRepository } from '../../src/persistence/health.js';
+import { createReadRepository } from '../../src/persistence/reads.js';
+import { createEvaluationService } from '../../src/services/evaluation.js';
+import { createHealthService } from '../../src/services/health.js';
+import { createManagementService, type ManagementHooks } from '../../src/services/management.js';
+import { createReadService } from '../../src/services/reads.js';
+import { ACTORS } from './read-support.js';
+
+export type LogLine = Record<string, unknown>;
+
+export interface HarnessOptions {
+  readonly hooks?: ManagementHooks;
+  /** Damages the closed database file before the application opens it. */
+  readonly damage?: (demo: ReturnType<typeof demoDatabase>) => void;
+}
+
+export function operationsHarness({ hooks = {}, damage }: HarnessOptions = {}) {
+  const demo = demoDatabase();
+  damage?.(demo);
+  const db = openDatabase(demo.file);
+  let log = '';
+  const app = createApp({
+    evaluation: createEvaluationService(createEvaluationRepository(db)),
+    management: createManagementService({ db, actors: ACTORS, hooks }),
+    reads: createReadService({ catalog: createReadRepository(db), actors: ACTORS }),
+    health: createHealthService(createHealthRepository(db)),
+    logger: {
+      level: 'info',
+      stream: new Writable({
+        write(chunk: Buffer, _encoding, done) {
+          log += chunk.toString();
+          done();
+        },
+      }),
+    },
+  });
+  return {
+    app,
+    db,
+    file: demo.file,
+    log: () => log,
+    lines: (): LogLine[] =>
+      log
+        .split('\n')
+        .filter((line) => line !== '')
+        .map((line) => JSON.parse(line) as LogLine),
+    async get(url: string) {
+      const response = await app.inject({ method: 'GET', url });
+      return { status: response.statusCode, body: response.json<unknown>() };
+    },
+    async listen(): Promise<number> {
+      await app.listen({ host: '127.0.0.1', port: 0 });
+      const address = app.server.address();
+      return typeof address === 'object' && address !== null ? address.port : 0;
+    },
+    /** Sends raw bytes and returns everything answered until the server closes. */
+    async raw(port: number, bytes: string): Promise<string> {
+      const socket = connect(port, '127.0.0.1', () => socket.write(bytes));
+      let answer = '';
+      socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
+      socket.on('error', () => undefined);
+      await once(socket, 'close');
+      return answer;
+    },
+    async shutdown(): Promise<void> {
+      await app.close();
+      db.close();
+      demo.close();
+    },
+  };
+}

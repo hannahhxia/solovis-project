@@ -3,7 +3,7 @@
  * Nothing is retried.
  */
 import type { Database } from 'better-sqlite3';
-import { assertConnectionUsable, retireConnection } from './failures.js';
+import { assertConnectionUsable, retireConnection, retireIfUntrustworthy } from './failures.js';
 
 export type WriteResult<T> =
   /** Committed, or rolled back on purpose because nothing was to be written. */
@@ -17,11 +17,19 @@ export type WriteResult<T> =
 export interface TransactionHooks {
   readonly beforeCommit?: () => void;
   readonly afterCommit?: () => void;
+  /** A fault here stands for a rollback that cannot be done. */
+  readonly beforeRollback?: () => void;
 }
 
-function settle(db: Database, error: unknown, commitAttempted: boolean): WriteResult<never> {
+function settle(
+  db: Database,
+  error: unknown,
+  commitAttempted: boolean,
+  hooks: TransactionHooks,
+): WriteResult<never> {
   try {
     if (db.open && db.inTransaction) {
+      hooks.beforeRollback?.();
       db.exec('ROLLBACK');
       if (!db.inTransaction) return { status: 'rolled_back', error };
     } else if (db.open && !commitAttempted) {
@@ -43,6 +51,7 @@ export function writeTransaction<T>(
     assertConnectionUsable(db);
     db.exec('BEGIN IMMEDIATE');
   } catch (error) {
+    retireIfUntrustworthy(db, error);
     return { status: 'rolled_back', error };
   }
   let committing = false;
@@ -63,6 +72,8 @@ export function writeTransaction<T>(
     }
     return { status: 'finished', value };
   } catch (error) {
-    return settle(db, error, committing);
+    const result = settle(db, error, committing, hooks);
+    retireIfUntrustworthy(db, error);
+    return result;
   }
 }

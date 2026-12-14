@@ -12,7 +12,7 @@ import {
 } from '@solovis/shared';
 import type { Database } from 'better-sqlite3';
 import { Compile } from 'typebox/compile';
-import { assertConnectionUsable } from './failures.js';
+import { readFrom } from './failures.js';
 import {
   CAPABILITY_COLUMNS,
   InvalidStoredDataError,
@@ -126,18 +126,15 @@ export function createReadRepository(db: Database) {
 
   return {
     capabilities(): Capability[] {
-      assertConnectionUsable(db);
-      return capabilities.all().map(mapCapability);
+      return readFrom(db, () => capabilities.all()).map(mapCapability);
     },
 
     plans(): PlanSummary[] {
-      assertConnectionUsable(db);
-      return plans.all().map(mapPlan);
+      return readFrom(db, () => plans.all()).map(mapPlan);
     },
 
     plan(planId: string): PlanDetail | null {
-      assertConnectionUsable(db);
-      const rows = plan.all(planId);
+      const rows = readFrom(db, () => plan.all(planId));
       const [first] = rows;
       if (first === undefined) return null;
       const grants: GrantEntry[] = [];
@@ -154,18 +151,17 @@ export function createReadRepository(db: Database) {
 
     /** `limit + 1` rows at most, so the caller can tell whether more exist. */
     accounts(search: string, limit: number, offset: number): AccountSummary[] {
-      assertConnectionUsable(db);
       const bounds = { limit: limit + 1, offset };
-      const rows =
+      const rows = readFrom(db, () =>
         search === ''
           ? browse.all(bounds)
-          : matching.all({ ...bounds, search, prefix: `${literal(search)}%` });
+          : matching.all({ ...bounds, search, prefix: `${literal(search)}%` }),
+      );
       return rows.map(mapAccount);
     },
 
     account(accountId: string): AccountDetail | null {
-      assertConnectionUsable(db);
-      const rows = account.all(accountId);
+      const rows = readFrom(db, () => account.all(accountId));
       const [first] = rows;
       if (first === undefined) return null;
       if (first.known_plan_id === null) throw new InvalidStoredDataError('plan reference');

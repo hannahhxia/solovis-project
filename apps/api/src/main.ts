@@ -4,11 +4,14 @@
  */
 import { createApp } from './app.js';
 import { ACTORS, HOST, SHUTDOWN_TIMEOUT_MS, readConfig } from './config.js';
+import { createShutdown } from './lifecycle.js';
 import { collectMetrics } from './metrics.js';
+import { createHealthRepository } from './persistence/health.js';
 import { createEvaluationRepository } from './persistence/evaluation.js';
 import { createHistoryRepository } from './persistence/history.js';
 import { createReadRepository } from './persistence/reads.js';
-import { openExistingDatabase } from './persistence/startup.js';
+import { describeDatabase, openExistingDatabase } from './persistence/startup.js';
+import { createHealthService } from './services/health.js';
 import { createEvaluationService } from './services/evaluation.js';
 import { createHistoryService } from './services/history.js';
 import { createManagementService } from './services/management.js';
@@ -25,12 +28,17 @@ async function start(): Promise<void> {
       actors: ACTORS,
     }),
     history: createHistoryService(createHistoryRepository(db)),
+    health: createHealthService(createHealthRepository(db)),
     logger: true,
   });
+  app.log.info(describeDatabase(db), 'database verified');
   const metrics = config.metrics ? collectMetrics() : undefined;
   if (metrics !== undefined) {
-    app.addHook('onResponse', (_request, reply, done) => {
-      metrics.count(reply.statusCode);
+    app.addHook('onResponse', (request, reply, done) => {
+      // Probes are not workload.
+      if (request.routeOptions.url?.startsWith('/health/') !== true) {
+        metrics.count(reply.statusCode);
+      }
       done();
     });
   }
@@ -43,15 +51,14 @@ async function start(): Promise<void> {
     done();
   });
 
-  let closing = false;
-  const stop = () => {
-    if (closing) return;
-    closing = true;
-    setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
-    app.close().catch(() => {
-      process.exitCode = 1;
-    });
-  };
+  const stop = createShutdown({
+    close: () => app.close(),
+    timeoutMs: SHUTDOWN_TIMEOUT_MS,
+    failed: (reason) => {
+      app.log.error({ reason }, 'shutdown failed');
+      process.exit(1);
+    },
+  });
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
 

@@ -47,7 +47,17 @@ export const ROUTES = {
   overrideRemove: '/v1/accounts/:accountId/overrides/:capabilityKey/remove',
   history: '/v1/history',
   actors: '/v1/actors',
+  healthLive: '/health/live',
+  healthReady: '/health/ready',
 } as const;
+
+/** The process is answering (O21). */
+export const LiveResponse = strictObject({ status: Type.Literal('ok') });
+export type LiveResponse = Static<typeof LiveResponse>;
+
+/** An authoritative read succeeded. Otherwise the route answers 503. */
+export const ReadyResponse = strictObject({ status: Type.Literal('ready') });
+export type ReadyResponse = Static<typeof ReadyResponse>;
 
 const IDENTIFIER_RE = new RegExp(IDENTIFIER_PATTERN);
 

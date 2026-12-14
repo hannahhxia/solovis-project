@@ -4,14 +4,16 @@
  */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { CACHE_CONTROL_NO_STORE, IDENTIFIER_MAX_LENGTH } from '@solovis/shared';
-import Fastify, { type FastifyServerOptions } from 'fastify';
-import { handleError, isEdit, sendError, unrouted } from './http/errors.js';
+import Fastify, { LogController, type FastifyServerOptions } from 'fastify';
+import { errorSent, handleError, isEdit, sendError, unrouted } from './http/errors.js';
 import { createConnectionGuard } from './http/protocol.js';
 import { evaluationRoutes } from './http/evaluation.js';
+import { healthRoutes } from './http/health.js';
 import { historyRoutes } from './http/history.js';
 import { mutationRoutes, type ManagementService } from './http/mutation.js';
 import { readRoutes } from './http/read.js';
 import type { EvaluationService } from './services/evaluation.js';
+import type { HealthService } from './services/health.js';
 import type { HistoryService } from './services/history.js';
 import type { ReadService } from './services/reads.js';
 
@@ -28,6 +30,7 @@ export interface AppOptions {
   /** Catalog, detail and search reads. */
   readonly reads?: ReadService;
   readonly history?: HistoryService;
+  readonly health?: HealthService;
   /** Off by default. Request bodies, actors and reasons are never logged. */
   readonly logger?: FastifyServerOptions['logger'];
   /** Shortened only by tests. */
@@ -39,13 +42,18 @@ export function createApp({
   management,
   reads,
   history,
+  health,
   logger = false,
   receiveTimeoutMs = RECEIVE_TIMEOUT_MS,
 }: AppOptions) {
-  const connections = createConnectionGuard();
+  // Only codes and statuses: a rejected request's bytes may hold anything.
+  const connections = createConnectionGuard((rejection) => {
+    app.log.info(rejection, 'request rejected');
+  });
   const app = Fastify({
     logger,
-    disableRequestLogging: true,
+    // Fastify's own lines quote the raw URL.
+    logController: new LogController({ disableRequestLogging: true }),
     bodyLimit: BODY_LIMIT_BYTES,
     requestTimeout: receiveTimeoutMs,
     http: { connectionsCheckingInterval: TIMEOUT_CHECK_INTERVAL_MS },
@@ -69,6 +77,7 @@ export function createApp({
       reply.header('cache-control', CACHE_CONTROL_NO_STORE);
       const issues = [{ path: '/params', message: 'could not be read' }];
       const outcome = isEdit(request.method) ? ({ outcome: 'not_committed' } as const) : {};
+      request.log.info({ method: request.method, status: 400, ...outcome }, 'request rejected');
       void sendError(reply, 'validation_failed', { issues, ...outcome });
     },
   }).withTypeProvider<TypeBoxTypeProvider>();
@@ -95,6 +104,7 @@ export function createApp({
           method: request.method,
           status: reply.statusCode,
           ms: Math.round(reply.elapsedTime),
+          ...errorSent(reply),
         },
         'request failed',
       );
@@ -117,6 +127,9 @@ export function createApp({
     sendError(reply, 'route_not_found', unrouted(request)),
   );
   app.register(evaluationRoutes, { service: evaluation });
+  if (health !== undefined) {
+    app.register(healthRoutes, { service: health, draining: () => closing });
+  }
   if (reads !== undefined) app.register(readRoutes, { service: reads });
   if (history !== undefined) app.register(historyRoutes, { service: history });
   if (management !== undefined) app.register(mutationRoutes, { service: management });

@@ -1,5 +1,6 @@
 /**
- * Starts the real server on a new, disposable database, as a separate process.
+ * Starts the real server on a new, disposable database, as a separate process,
+ * and waits until it reports ready.
  * Used by the trace checker's live run, the load harness and process tests.
  * By default it runs the built output (`npm run build` first).
  */
@@ -96,7 +97,13 @@ export async function launch(options: LaunchOptions = {}): Promise<RunningServer
   const deadline = performance.now() + START_TIMEOUT_MS;
   for (;;) {
     const baseUrl = /http:\/\/127\.0\.0\.1:\d+/.exec(server.output())?.[0];
-    if (baseUrl !== undefined && server.child.pid !== undefined) {
+    const ready =
+      baseUrl !== undefined &&
+      (await fetch(`${baseUrl}/health/ready`).then(
+        (response) => response.ok,
+        () => false,
+      ));
+    if (ready && baseUrl !== undefined && server.child.pid !== undefined) {
       return {
         baseUrl,
         pid: server.child.pid,

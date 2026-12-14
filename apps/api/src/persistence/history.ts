@@ -6,7 +6,7 @@ import { HistoryEntry, type SubjectKind } from '@solovis/shared';
 import type { Database } from 'better-sqlite3';
 import { Compile } from 'typebox/compile';
 import { isValidBenefit } from '../domain/values.js';
-import { assertConnectionUsable } from './failures.js';
+import { readFrom } from './failures.js';
 import {
   CAPABILITY_COLUMNS,
   InvalidStoredDataError,
@@ -86,17 +86,18 @@ export function createHistoryRepository(db: Database) {
 
   return {
     subjectExists({ kind, id }: Subject): boolean {
-      assertConnectionUsable(db);
-      return (kind === 'plan' ? planExists : accountExists).get(id) !== undefined;
+      return (
+        readFrom(db, () => (kind === 'plan' ? planExists : accountExists).get(id)) !== undefined
+      );
     },
 
     /** Entries with an ID up to `upper`, at most `count` of them. */
     entries(subject: Subject | null, upper: number, count: number): HistoryEntry[] {
-      assertConnectionUsable(db);
-      const rows =
+      const rows = readFrom(db, () =>
         subject === null
           ? all.all(upper, count)
-          : bySubject.all(subject.kind, subject.id, upper, count);
+          : bySubject.all(subject.kind, subject.id, upper, count),
+      );
       return rows.map(mapEntry);
     },
   };

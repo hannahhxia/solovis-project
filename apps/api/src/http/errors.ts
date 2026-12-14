@@ -41,11 +41,18 @@ export function errorBody(code: ErrorCode, details: ErrorDetails = {}) {
   return { error: { code, message: MESSAGES[code], details } };
 }
 
+const sent = new WeakMap<FastifyReply, { code: ErrorCode; outcome?: unknown }>();
+
+/** The safe parts of an error already sent: its code and any edit outcome. */
+export const errorSent = (reply: FastifyReply) => sent.get(reply);
+
 export function sendError(
   reply: FastifyReply,
   code: ErrorCode,
   details: ErrorDetails = {},
 ): FastifyReply {
+  const outcome = 'outcome' in details ? details.outcome : undefined;
+  sent.set(reply, { code, ...(outcome === undefined ? {} : { outcome }) });
   return reply.code(ERROR_STATUS[code]).send(errorBody(code, details));
 }
 

@@ -8,7 +8,7 @@ import { PlanId } from '@solovis/shared';
 import type { Database } from 'better-sqlite3';
 import { Compile } from 'typebox/compile';
 import type { ResolutionInput } from '../domain/resolver.js';
-import { assertConnectionUsable } from './failures.js';
+import { readFrom } from './failures.js';
 import {
   CAPABILITY_COLUMNS,
   InvalidStoredDataError,
@@ -55,8 +55,9 @@ export function createEvaluationRepository(db: Database) {
   const statement = db.prepare<[{ account: string; capability: string }], Row>(EVALUATION_QUERY);
   return {
     read(accountId: string, capabilityKey: string): EvaluationLookup {
-      assertConnectionUsable(db);
-      const row = statement.get({ account: accountId, capability: capabilityKey });
+      const row = readFrom(db, () =>
+        statement.get({ account: accountId, capability: capabilityKey }),
+      );
       if (row === undefined) return { status: 'unknown_capability' };
       const capability = mapCapability(row);
       if (row.account_id === null) return { status: 'unknown_account' };

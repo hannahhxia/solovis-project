@@ -55,21 +55,30 @@ function handleMutationError(
   return sendError(reply, code, { outcome: 'unknown' });
 }
 
+/** Logged when it happens, so that a lost response does not lose the record. */
+function logEdit(outcome: string, request: FastifyRequest, reply: FastifyReply): void {
+  const route = request.routeOptions.url;
+  const ms = Math.round(reply.elapsedTime);
+  request.log.info({ route, method: request.method, outcome, ms }, 'edit');
+}
+
 function answer(outcome: EditOutcome, request: FastifyRequest, reply: FastifyReply): FastifyReply {
   if (outcome.status === 'committed') {
     const { created, entry, policyRevision } = outcome;
+    logEdit('committed', request, reply);
     return reply.code(created ? 201 : 200).send({ changed: true, entry, policyRevision });
   }
   if (outcome.status === 'no_op') {
     const { entry, policyRevision } = outcome;
+    logEdit('no_op', request, reply);
     return reply.code(200).send({ changed: false, entry, policyRevision });
   }
   if ('error' in outcome) {
     const route = request.routeOptions.url;
-    request.log.error({ category: failureCategory(outcome.error), route }, outcome.code);
-    return sendError(reply, outcome.code, {
-      outcome: outcome.status === 'unknown' ? 'unknown' : 'not_committed',
-    });
+    const committed = outcome.status === 'unknown' ? 'unknown' : 'not_committed';
+    const category = failureCategory(outcome.error);
+    request.log.error({ category, route, outcome: committed }, outcome.code);
+    return sendError(reply, outcome.code, { outcome: committed });
   }
   if (outcome.code === 'validation_failed') {
     return sendError(reply, outcome.code, { issues: outcome.issues, ...NOT_COMMITTED });

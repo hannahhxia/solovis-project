@@ -4,7 +4,7 @@
  * refused without being created, migrated, seeded or switched to WAL.
  */
 import BetterSqlite3, { type Database } from 'better-sqlite3';
-import { BUSY_TIMEOUT_MS, openDatabase } from './connection.js';
+import { BUSY_TIMEOUT_MS, openDatabase, readSettings } from './connection.js';
 import { isUsablePath } from './location.js';
 import { applyMigrations, loadMigrations } from './migrate.js';
 import { GENERATOR_VERSION, SEED, type Profile } from './seed/generate.js';
@@ -79,6 +79,22 @@ export function assertReady(db: Database): void {
   ) {
     throw new DatabaseNotReadyError('the seed is missing or unsupported');
   }
+}
+
+/** What was verified, for the startup log. Call on a database that passed. */
+export function describeDatabase(db: Database) {
+  const sqlite = String(db.prepare('SELECT sqlite_version()').pluck().get());
+  const seed = db
+    .prepare<[], { profile: string; generator_version: string }>(
+      'SELECT profile, generator_version FROM seed_metadata WHERE id = 1',
+    )
+    .get();
+  return {
+    sqlite,
+    profile: seed?.profile,
+    generatorVersion: seed?.generator_version,
+    settings: readSettings(db),
+  };
 }
 
 export function openExistingDatabase(path: string): Database {
