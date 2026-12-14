@@ -1,0 +1,1438 @@
+{
+  "complete": true,
+  "environment": {
+    "commit": "b42236f22aed1ff8cfbd4591ebc08db8ddee90dc",
+    "uncommittedChanges": false,
+    "node": "v26.15.0",
+    "driver": "better-sqlite3 13.2.0",
+    "os": "Darwin 23.4.0 arm64",
+    "cpu": "Apple M1 Pro",
+    "cpus": 10,
+    "memoryBytes": 17179869184,
+    "power": "AC Power"
+  },
+  "options": {
+    "profile": "acceptance",
+    "rate": 2050,
+    "seconds": 4,
+    "trials": 5,
+    "edits": [240, 1200],
+    "nearTriggerMs": {
+      "before": 5,
+      "after": 50
+    }
+  },
+  "settings": {
+    "journal_mode": "wal",
+    "synchronous": 2,
+    "fullfsync": 0,
+    "checkpoint_fullfsync": 0,
+    "busy_timeout": 25,
+    "wal_autocheckpoint": 0,
+    "page_size": 4096
+  },
+  "groups": [
+    {
+      "group": "240 one row edits, checkpoint",
+      "trials": 5,
+      "walBytes": {
+        "count": 5,
+        "p50": 4111792,
+        "p95": 4169472,
+        "p99": 4169472,
+        "max": 4169472
+      },
+      "distinctPages": {
+        "count": 5,
+        "p50": 16,
+        "p95": 17,
+        "p99": 17,
+        "max": 17
+      },
+      "checkpointMs": {
+        "count": 5,
+        "p50": 1.246083,
+        "p95": 1.5205,
+        "p99": 1.5205,
+        "max": 1.5205
+      },
+      "nearTrigger": {
+        "count": 565,
+        "p50": 1.449312,
+        "p95": 2.31296,
+        "p99": 2.53908,
+        "max": 2.73372
+      },
+      "wholeTrial": {
+        "count": 41000,
+        "p50": 1.485763,
+        "p95": 2.421345,
+        "p99": 3.544868,
+        "max": 12.651598
+      },
+      "failedReads": 0
+    },
+    {
+      "group": "240 one row edits, no checkpoint",
+      "trials": 5,
+      "walBytes": {
+        "count": 5,
+        "p50": 4099432,
+        "p95": 4157112,
+        "p99": 4157112,
+        "max": 4157112
+      },
+      "distinctPages": {
+        "count": 5,
+        "p50": 15,
+        "p95": 17,
+        "p99": 17,
+        "max": 17
+      },
+      "checkpointMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "nearTrigger": {
+        "count": 564,
+        "p50": 1.46721,
+        "p95": 2.403128,
+        "p99": 3.618911,
+        "max": 4.378747
+      },
+      "wholeTrial": {
+        "count": 41000,
+        "p50": 1.487155,
+        "p95": 2.443417,
+        "p99": 3.746201,
+        "max": 8.617682
+      },
+      "failedReads": 0
+    },
+    {
+      "group": "1200 one row edits, checkpoint",
+      "trials": 5,
+      "walBytes": {
+        "count": 5,
+        "p50": 20579432,
+        "p95": 20628872,
+        "p99": 20628872,
+        "max": 20628872
+      },
+      "distinctPages": {
+        "count": 5,
+        "p50": 42,
+        "p95": 43,
+        "p99": 43,
+        "max": 43
+      },
+      "checkpointMs": {
+        "count": 5,
+        "p50": 2.031584,
+        "p95": 2.8305,
+        "p99": 2.8305,
+        "max": 2.8305
+      },
+      "nearTrigger": {
+        "count": 564,
+        "p50": 1.590784,
+        "p95": 2.660847,
+        "p99": 3.771315,
+        "max": 4.134915
+      },
+      "wholeTrial": {
+        "count": 41000,
+        "p50": 1.528957,
+        "p95": 2.514101,
+        "p99": 3.954436,
+        "max": 9.737248
+      },
+      "failedReads": 0
+    },
+    {
+      "group": "1200 one row edits, no checkpoint",
+      "trials": 5,
+      "walBytes": {
+        "count": 5,
+        "p50": 20595912,
+        "p95": 20637112,
+        "p99": 20637112,
+        "max": 20637112
+      },
+      "distinctPages": {
+        "count": 5,
+        "p50": 43,
+        "p95": 44,
+        "p99": 44,
+        "max": 44
+      },
+      "checkpointMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "nearTrigger": {
+        "count": 563,
+        "p50": 1.474872,
+        "p95": 2.3277,
+        "p99": 2.679562,
+        "max": 4.204618
+      },
+      "wholeTrial": {
+        "count": 41000,
+        "p50": 1.526966,
+        "p95": 2.493515,
+        "p99": 3.773665,
+        "max": 7.339046
+      },
+      "failedReads": 0
+    },
+    {
+      "group": "240 spread edits, checkpoint",
+      "trials": 5,
+      "walBytes": {
+        "count": 5,
+        "p50": 5512592,
+        "p95": 5763912,
+        "p99": 5763912,
+        "max": 5763912
+      },
+      "distinctPages": {
+        "count": 5,
+        "p50": 230,
+        "p95": 289,
+        "p99": 289,
+        "max": 289
+      },
+      "checkpointMs": {
+        "count": 5,
+        "p50": 3.725916,
+        "p95": 4.105834,
+        "p99": 4.105834,
+        "max": 4.105834
+      },
+      "nearTrigger": {
+        "count": 563,
+        "p50": 1.511172,
+        "p95": 3.50803,
+        "p99": 4.876875,
+        "max": 5.571425
+      },
+      "wholeTrial": {
+        "count": 41000,
+        "p50": 1.519095,
+        "p95": 2.478248,
+        "p99": 3.780168,
+        "max": 8.848417
+      },
+      "failedReads": 0
+    },
+    {
+      "group": "240 spread edits, no checkpoint",
+      "trials": 5,
+      "walBytes": {
+        "count": 5,
+        "p50": 5524952,
+        "p95": 5722712,
+        "p99": 5722712,
+        "max": 5722712
+      },
+      "distinctPages": {
+        "count": 5,
+        "p50": 235,
+        "p95": 298,
+        "p99": 298,
+        "max": 298
+      },
+      "checkpointMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "nearTrigger": {
+        "count": 563,
+        "p50": 1.446012,
+        "p95": 2.414193,
+        "p99": 3.858893,
+        "max": 4.377223
+      },
+      "wholeTrial": {
+        "count": 41000,
+        "p50": 1.508406,
+        "p95": 2.476586,
+        "p99": 3.878165,
+        "max": 7.937382
+      },
+      "failedReads": 0
+    },
+    {
+      "group": "1200 spread edits, checkpoint",
+      "trials": 5,
+      "walBytes": {
+        "count": 5,
+        "p50": 27550472,
+        "p95": 27801792,
+        "p99": 27801792,
+        "max": 27801792
+      },
+      "distinctPages": {
+        "count": 5,
+        "p50": 325,
+        "p95": 423,
+        "p99": 423,
+        "max": 423
+      },
+      "checkpointMs": {
+        "count": 5,
+        "p50": 5.30275,
+        "p95": 5.584208,
+        "p99": 5.584208,
+        "max": 5.584208
+      },
+      "nearTrigger": {
+        "count": 564,
+        "p50": 1.535088,
+        "p95": 5.039011,
+        "p99": 7.123993,
+        "max": 7.99277
+      },
+      "wholeTrial": {
+        "count": 41000,
+        "p50": 1.521261,
+        "p95": 2.484042,
+        "p99": 3.813265,
+        "max": 11.362484
+      },
+      "failedReads": 0
+    },
+    {
+      "group": "1200 spread edits, no checkpoint",
+      "trials": 5,
+      "walBytes": {
+        "count": 5,
+        "p50": 27435112,
+        "p95": 27793552,
+        "p99": 27793552,
+        "max": 27793552
+      },
+      "distinctPages": {
+        "count": 5,
+        "p50": 348,
+        "p95": 437,
+        "p99": 437,
+        "max": 437
+      },
+      "checkpointMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "nearTrigger": {
+        "count": 563,
+        "p50": 1.487058,
+        "p95": 2.375515,
+        "p99": 2.833224,
+        "max": 4.672837
+      },
+      "wholeTrial": {
+        "count": 41000,
+        "p50": 1.520204,
+        "p95": 2.464671,
+        "p99": 3.493041,
+        "max": 6.615297
+      },
+      "failedReads": 0
+    }
+  ],
+  "trials": [
+    {
+      "pattern": "one row",
+      "edits": 240,
+      "checkpoint": true,
+      "walBytes": 4012912,
+      "distinctPages": 13,
+      "pages": {
+        "busy": 0,
+        "log": 974,
+        "checkpointed": 974
+      },
+      "checkpointMs": 1.246083,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.614539,
+        "p95": 2.36288,
+        "p99": 2.514668,
+        "max": 2.53908
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.456226,
+        "p95": 2.36736,
+        "p99": 2.784338,
+        "max": 5.62374
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 240,
+      "checkpoint": false,
+      "walBytes": 4062352,
+      "distinctPages": 14,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.190567,
+        "p95": 1.968182,
+        "p99": 2.345024,
+        "max": 2.429351
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.371432,
+        "p95": 2.297566,
+        "p99": 2.98231,
+        "max": 7.995167
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 1200,
+      "checkpoint": true,
+      "walBytes": 20575312,
+      "distinctPages": 43,
+      "pages": {
+        "busy": 0,
+        "log": 4994,
+        "checkpointed": 4994
+      },
+      "checkpointMs": 1.932292,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.62618,
+        "p95": 2.470024,
+        "p99": 2.69618,
+        "max": 2.977765
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.462826,
+        "p95": 2.370383,
+        "p99": 3.146984,
+        "max": 7.609403
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 1200,
+      "checkpoint": false,
+      "walBytes": 20579432,
+      "distinctPages": 42,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.094067,
+        "p95": 1.818468,
+        "p99": 1.999437,
+        "max": 2.268059
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.486507,
+        "p95": 2.400863,
+        "p99": 3.249511,
+        "max": 5.239022
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 240,
+      "checkpoint": true,
+      "walBytes": 5763912,
+      "distinctPages": 168,
+      "pages": {
+        "busy": 0,
+        "log": 1399,
+        "checkpointed": 1399
+      },
+      "checkpointMs": 2.859708,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.238561,
+        "p95": 2.514839,
+        "p99": 3.651195,
+        "max": 4.017208
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.442657,
+        "p95": 2.385904,
+        "p99": 3.444553,
+        "max": 6.738757
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 240,
+      "checkpoint": false,
+      "walBytes": 5524952,
+      "distinctPages": 165,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.557116,
+        "p95": 2.375996,
+        "p99": 2.531688,
+        "max": 2.761034
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.530491,
+        "p95": 2.471201,
+        "p99": 3.71183,
+        "max": 7.799444
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 1200,
+      "checkpoint": true,
+      "walBytes": 27200272,
+      "distinctPages": 232,
+      "pages": {
+        "busy": 0,
+        "log": 6602,
+        "checkpointed": 6602
+      },
+      "checkpointMs": 3.848916,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.419302,
+        "p95": 3.117811,
+        "p99": 4.566322,
+        "max": 4.920002
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.536378,
+        "p95": 2.494124,
+        "p99": 3.559619,
+        "max": 6.451817
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 1200,
+      "checkpoint": false,
+      "walBytes": 27435112,
+      "distinctPages": 252,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.474473,
+        "p95": 2.222524,
+        "p99": 2.389982,
+        "max": 2.550191
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.527027,
+        "p95": 2.452781,
+        "p99": 3.429219,
+        "max": 5.552691
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 240,
+      "checkpoint": true,
+      "walBytes": 4115912,
+      "distinctPages": 15,
+      "pages": {
+        "busy": 0,
+        "log": 999,
+        "checkpointed": 999
+      },
+      "checkpointMs": 1.205125,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.410193,
+        "p95": 2.171573,
+        "p99": 2.426836,
+        "max": 2.556473
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.536286,
+        "p95": 2.488863,
+        "p99": 4.00322,
+        "max": 7.221345
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 240,
+      "checkpoint": false,
+      "walBytes": 4157112,
+      "distinctPages": 17,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.510521,
+        "p95": 2.334476,
+        "p99": 2.453591,
+        "max": 2.680193
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.522378,
+        "p95": 2.476461,
+        "p99": 3.771784,
+        "max": 5.405985
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 1200,
+      "checkpoint": true,
+      "walBytes": 20567072,
+      "distinctPages": 42,
+      "pages": {
+        "busy": 0,
+        "log": 4992,
+        "checkpointed": 4992
+      },
+      "checkpointMs": 2.8305,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.612526,
+        "p95": 3.348014,
+        "p99": 4.053028,
+        "max": 4.134915
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.568464,
+        "p95": 2.697744,
+        "p99": 4.52957,
+        "max": 8.453875
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 1200,
+      "checkpoint": false,
+      "walBytes": 20591792,
+      "distinctPages": 42,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.510423,
+        "p95": 2.269304,
+        "p99": 2.413031,
+        "max": 2.500626
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.502021,
+        "p95": 2.491607,
+        "p99": 3.881537,
+        "max": 6.764388
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 240,
+      "checkpoint": true,
+      "walBytes": 5512592,
+      "distinctPages": 201,
+      "pages": {
+        "busy": 0,
+        "log": 1338,
+        "checkpointed": 1338
+      },
+      "checkpointMs": 3.260583,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.659816,
+        "p95": 4.124331,
+        "p99": 5.253246,
+        "max": 5.571425
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.544587,
+        "p95": 2.541706,
+        "p99": 3.796602,
+        "max": 5.998274
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 240,
+      "checkpoint": false,
+      "walBytes": 5722712,
+      "distinctPages": 201,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.235873,
+        "p95": 2.352398,
+        "p99": 3.945293,
+        "max": 4.377223
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.503061,
+        "p95": 2.519512,
+        "p99": 4.191375,
+        "max": 6.741129
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 1200,
+      "checkpoint": true,
+      "walBytes": 27340352,
+      "distinctPages": 276,
+      "pages": {
+        "busy": 0,
+        "log": 6636,
+        "checkpointed": 6636
+      },
+      "checkpointMs": 4.803333,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.541055,
+        "p95": 4.6847,
+        "p99": 5.946002,
+        "max": 6.284932
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.534267,
+        "p95": 2.493773,
+        "p99": 3.891661,
+        "max": 7.452363
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 1200,
+      "checkpoint": false,
+      "walBytes": 27418632,
+      "distinctPages": 300,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.496927,
+        "p95": 2.395265,
+        "p99": 2.521301,
+        "max": 2.573252
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.481435,
+        "p95": 2.389243,
+        "p99": 3.044307,
+        "max": 5.411118
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 240,
+      "checkpoint": true,
+      "walBytes": 4169472,
+      "distinctPages": 17,
+      "pages": {
+        "busy": 0,
+        "log": 1012,
+        "checkpointed": 1012
+      },
+      "checkpointMs": 1.5205,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.556944,
+        "p95": 2.406057,
+        "p99": 2.579067,
+        "max": 2.727544
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.502066,
+        "p95": 2.41982,
+        "p99": 3.427776,
+        "max": 8.056015
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 240,
+      "checkpoint": false,
+      "walBytes": 4091192,
+      "distinctPages": 15,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.524786,
+        "p95": 2.643569,
+        "p99": 3.9579,
+        "max": 4.378747
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.491469,
+        "p95": 2.46731,
+        "p99": 3.755612,
+        "max": 5.382326
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 1200,
+      "checkpoint": true,
+      "walBytes": 20579432,
+      "distinctPages": 42,
+      "pages": {
+        "busy": 0,
+        "log": 4995,
+        "checkpointed": 4995
+      },
+      "checkpointMs": 2.033875,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.609395,
+        "p95": 2.867526,
+        "p99": 3.771315,
+        "max": 3.912973
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.560598,
+        "p95": 2.55893,
+        "p99": 3.970689,
+        "max": 6.728997
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 1200,
+      "checkpoint": false,
+      "walBytes": 20637112,
+      "distinctPages": 43,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.584659,
+        "p95": 2.445198,
+        "p99": 2.612882,
+        "max": 2.679562
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.562601,
+        "p95": 2.540409,
+        "p99": 3.986442,
+        "max": 6.629769
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 240,
+      "checkpoint": true,
+      "walBytes": 5302472,
+      "distinctPages": 230,
+      "pages": {
+        "busy": 0,
+        "log": 1287,
+        "checkpointed": 1287
+      },
+      "checkpointMs": 3.725916,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.567296,
+        "p95": 3.929002,
+        "p99": 4.616508,
+        "max": 4.900833
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.52561,
+        "p95": 2.468771,
+        "p99": 3.850441,
+        "max": 8.848417
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 240,
+      "checkpoint": false,
+      "walBytes": 5491992,
+      "distinctPages": 235,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.601576,
+        "p95": 2.417693,
+        "p99": 2.654053,
+        "max": 2.739748
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.514083,
+        "p95": 2.455809,
+        "p99": 3.65686,
+        "max": 6.401989
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 1200,
+      "checkpoint": true,
+      "walBytes": 27550472,
+      "distinctPages": 325,
+      "pages": {
+        "busy": 0,
+        "log": 6687,
+        "checkpointed": 6687
+      },
+      "checkpointMs": 5.584208,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.752348,
+        "p95": 5.857311,
+        "p99": 7.180696,
+        "max": 7.493751
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.516895,
+        "p95": 2.444707,
+        "p99": 3.827299,
+        "max": 10.649635
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 1200,
+      "checkpoint": false,
+      "walBytes": 27793552,
+      "distinctPages": 348,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.52139,
+        "p95": 2.375515,
+        "p99": 2.704736,
+        "max": 4.672837
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.518294,
+        "p95": 2.497966,
+        "p99": 3.559407,
+        "max": 5.889334
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 240,
+      "checkpoint": true,
+      "walBytes": 4111792,
+      "distinctPages": 16,
+      "pages": {
+        "busy": 0,
+        "log": 998,
+        "checkpointed": 998
+      },
+      "checkpointMs": 1.2475,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.525576,
+        "p95": 2.411832,
+        "p99": 2.533579,
+        "max": 2.73372
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.482963,
+        "p95": 2.463056,
+        "p99": 3.771245,
+        "max": 6.474507
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 240,
+      "checkpoint": false,
+      "walBytes": 4099432,
+      "distinctPages": 16,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.579914,
+        "p95": 2.659695,
+        "p99": 3.779939,
+        "max": 4.188494
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.530827,
+        "p95": 2.520176,
+        "p99": 4.058223,
+        "max": 5.953497
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 1200,
+      "checkpoint": true,
+      "walBytes": 20591792,
+      "distinctPages": 42,
+      "pages": {
+        "busy": 0,
+        "log": 4998,
+        "checkpointed": 4998
+      },
+      "checkpointMs": 1.800583,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.440304,
+        "p95": 3.012029,
+        "p99": 3.902601,
+        "max": 4.009985
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.522462,
+        "p95": 2.475546,
+        "p99": 3.827344,
+        "max": 7.580545
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 1200,
+      "checkpoint": false,
+      "walBytes": 20637112,
+      "distinctPages": 43,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.537735,
+        "p95": 2.392695,
+        "p99": 2.559018,
+        "max": 2.571619
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.529012,
+        "p95": 2.474198,
+        "p99": 3.630145,
+        "max": 7.228959
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 240,
+      "checkpoint": true,
+      "walBytes": 5372512,
+      "distinctPages": 267,
+      "pages": {
+        "busy": 0,
+        "log": 1304,
+        "checkpointed": 1304
+      },
+      "checkpointMs": 3.854875,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.552665,
+        "p95": 3.125684,
+        "p99": 4.50107,
+        "max": 4.876875
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.528623,
+        "p95": 2.434461,
+        "p99": 3.4214,
+        "max": 5.864636
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 240,
+      "checkpoint": false,
+      "walBytes": 5417832,
+      "distinctPages": 265,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.496588,
+        "p95": 2.293598,
+        "p99": 2.571742,
+        "max": 2.576113
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.521312,
+        "p95": 2.476586,
+        "p99": 3.94365,
+        "max": 7.937382
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 1200,
+      "checkpoint": true,
+      "walBytes": 27752352,
+      "distinctPages": 378,
+      "pages": {
+        "busy": 0,
+        "log": 6736,
+        "checkpointed": 6736
+      },
+      "checkpointMs": 5.581042,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.628569,
+        "p95": 6.686396,
+        "p99": 7.559506,
+        "max": 7.99277
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.486807,
+        "p95": 2.448183,
+        "p99": 3.74492,
+        "max": 7.99277
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 1200,
+      "checkpoint": false,
+      "walBytes": 27134352,
+      "distinctPages": 390,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.48803,
+        "p95": 2.323991,
+        "p99": 2.569006,
+        "max": 2.587873
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.54879,
+        "p95": 2.514418,
+        "p99": 3.762031,
+        "max": 5.741562
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 240,
+      "checkpoint": true,
+      "walBytes": 4099432,
+      "distinctPages": 16,
+      "pages": {
+        "busy": 0,
+        "log": 995,
+        "checkpointed": 995
+      },
+      "checkpointMs": 0.803125,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.128871,
+        "p95": 1.84372,
+        "p99": 1.99861,
+        "max": 2.014305
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.45383,
+        "p95": 2.390766,
+        "p99": 3.50278,
+        "max": 12.651598
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 240,
+      "checkpoint": false,
+      "walBytes": 4103552,
+      "distinctPages": 15,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.592049,
+        "p95": 2.569186,
+        "p99": 3.618911,
+        "max": 4.030674
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.524185,
+        "p95": 2.472429,
+        "p99": 3.86524,
+        "max": 8.617682
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 1200,
+      "checkpoint": true,
+      "walBytes": 20628872,
+      "distinctPages": 42,
+      "pages": {
+        "busy": 0,
+        "log": 5007,
+        "checkpointed": 5007
+      },
+      "checkpointMs": 2.031584,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.696692,
+        "p95": 2.486709,
+        "p99": 3.112476,
+        "max": 3.474363
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.53814,
+        "p95": 2.506565,
+        "p99": 3.906742,
+        "max": 9.737248
+      }
+    },
+    {
+      "pattern": "one row",
+      "edits": 1200,
+      "checkpoint": false,
+      "walBytes": 20595912,
+      "distinctPages": 44,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.600377,
+        "p95": 2.571255,
+        "p99": 3.788188,
+        "max": 4.204618
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.553564,
+        "p95": 2.563322,
+        "p99": 3.959534,
+        "max": 7.339046
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 240,
+      "checkpoint": true,
+      "walBytes": 5590872,
+      "distinctPages": 289,
+      "pages": {
+        "busy": 0,
+        "log": 1357,
+        "checkpointed": 1357
+      },
+      "checkpointMs": 4.105834,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.545513,
+        "p95": 3.740129,
+        "p99": 5.135348,
+        "max": 5.507611
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.550835,
+        "p95": 2.591943,
+        "p99": 4.221148,
+        "max": 6.681192
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 240,
+      "checkpoint": false,
+      "walBytes": 5541432,
+      "distinctPages": 298,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.386027,
+        "p95": 3.563826,
+        "p99": 4.223336,
+        "max": 4.364141
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.478387,
+        "p95": 2.462561,
+        "p99": 3.784121,
+        "max": 7.036795
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 1200,
+      "checkpoint": true,
+      "walBytes": 27801792,
+      "distinctPages": 423,
+      "pages": {
+        "busy": 0,
+        "log": 6748,
+        "checkpointed": 6748
+      },
+      "checkpointMs": 5.30275,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 112,
+        "p50": 1.45024,
+        "p95": 4.536588,
+        "p99": 5.998473,
+        "max": 6.366528
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.534027,
+        "p95": 2.527034,
+        "p99": 4.004018,
+        "max": 11.362484
+      }
+    },
+    {
+      "pattern": "spread",
+      "edits": 1200,
+      "checkpoint": false,
+      "walBytes": 27505152,
+      "distinctPages": 437,
+      "pages": null,
+      "checkpointMs": null,
+      "reads": 8200,
+      "failed": 0,
+      "nearTrigger": {
+        "count": 113,
+        "p50": 1.439159,
+        "p95": 2.701504,
+        "p99": 3.385084,
+        "max": 3.500071
+      },
+      "wholeTrial": {
+        "count": 8200,
+        "p50": 1.522613,
+        "p95": 2.470302,
+        "p99": 3.605647,
+        "max": 6.615297
+      }
+    }
+  ]
+}

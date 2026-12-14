@@ -487,7 +487,25 @@ Limits of the run:
 edits all rewrote one row, so 240 and 1,200 edits left only about 13 and 41
 distinct pages to write; its 1.2 and 1.9 ms medians are for those. The audit
 found this. `eea0ca5` adds edits spread over many accounts and reports distinct
-pages; the five-trial measurement at that commit is still to be run.
+pages.
+
+**Measurement to use: 14 December 2026, at `b42236f`, clean tree, AC power.** Five
+trials of each, with controls; all 40 completed with no failed read or partial
+checkpoint. Server and official benchmark code are unchanged since `69bbbea`.
+Copies: `docs/evidence/m5-t06/checkpoint-report.{md,json}`.
+
+| Edits accumulated | Distinct pages | Checkpoint p50 / max (ms) | Reads near it p99 (control) |
+|---|---|---|---|
+| 240 to one row | 16 | 1.25 / 1.52 | 2.54 (3.62) |
+| 1,200 to one row | 42 | 2.03 / 2.83 | 3.77 (2.68) |
+| 240 spread | 230 | 3.73 / 4.11 | 4.88 (3.86) |
+| 1,200 spread | 325 | 5.30 / 5.58 | 7.12 (2.83) |
+
+The pause grows with the pages written, to 5.6 ms in the largest case, and reads
+due around that case were slower than its controls (p99 7.12 against 2.83 ms),
+within the 20 ms target. Smaller differences are within the spread of single
+trials. Not measured: the extra wait of the edit that triggers an automatic
+checkpoint, a power-safe `fullfsync` checkpoint, or more than 325 pages.
 
 ## Actual time
 
