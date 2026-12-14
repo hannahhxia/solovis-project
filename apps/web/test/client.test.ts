@@ -83,6 +83,58 @@ describe('an edit', () => {
     expect(await outcome(status, body)).toEqual({ kind: 'unknown' });
   });
 
+  // Each of these differs from a good answer in one respect only.
+  const at = (body: object, over: object = {}): Edit => ({ ...PUT, ...over, body });
+  const revoke = at({ effect: 'revoke', expectedRevision: 1 }, { subject: 'account' });
+  const create = at({ value: 5, expectedRevision: null });
+  const revoked = { capabilityKey: 'portfolios.max', effect: 'revoke', revision: 2 };
+  const unchanged = { changed: false, entry: { ...entry, revision: 1 }, policyRevision: 3 };
+
+  it('takes a revocation and a change that was nothing', async () => {
+    const body = { changed: true, entry: revoked, policyRevision: 2 };
+    expect(await outcome(200, body, revoke)).toEqual({ kind: 'saved', ...body });
+    expect(await outcome(200, unchanged)).toEqual({ kind: 'saved', ...unchanged });
+  });
+
+  it.each([
+    [
+      'another effect',
+      200,
+      { changed: true, entry: { ...revoked, effect: 'grant', value: 5 }, policyRevision: 2 },
+      revoke,
+    ],
+    ['200 to a creation', 200, saved, create],
+    ['201 to an update', 201, saved, PUT],
+    ['a change that was nothing, at a new revision', 200, { ...unchanged, entry }, PUT],
+    [
+      'a change that was nothing, before its own entry',
+      200,
+      { ...unchanged, policyRevision: 0 },
+      PUT,
+    ],
+    [
+      'a removal at a revision no newer than its entry',
+      200,
+      { changed: true, entry: null, policyRevision: 1 },
+      REMOVE,
+    ],
+    [
+      'a removal that named no revision',
+      200,
+      { changed: true, entry: null, policyRevision: 8 },
+      at({}, REMOVE),
+    ],
+    ['a change that named no revision', 200, saved, at({ value: 5 })],
+  ])('is unknown after %s', async (_name, status, body, edit) => {
+    expect(await outcome(status, body, edit)).toEqual({ kind: 'unknown' });
+  });
+
+  it('does not show another capability’s entry as the conflicting one', async () => {
+    const currentEntry = { ...entry, capabilityKey: 'other' };
+    const body = refusal('revision_conflict', { ...notCommitted, currentEntry });
+    expect(await outcome(409, body)).toEqual({ kind: 'unknown' });
+  });
+
   it('takes 201 as the answer to a creation', async () => {
     expect(
       await outcome(201, saved, { ...PUT, body: { value: 5, expectedRevision: null } }),
