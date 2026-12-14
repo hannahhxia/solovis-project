@@ -639,6 +639,14 @@ browser tests), leaving no uncommitted file:
 [log](evidence/m5-t08/clean-checkout.log). Same machine, not a new one; the
 README walkthrough is M6-T03.
 
+## M5 gate decision
+
+**Approved by the owner on 2026-12-14:** M5-T08 is Verified and milestone M5 is
+approved, with the open items and limits above accepted. The owner gave the
+approval on condition that CI passed on `8b85267`, then **reported it green**; no
+run link was given and the lead did not open the run. `main` is unchanged and
+nothing is merged.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.

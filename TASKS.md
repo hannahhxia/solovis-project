@@ -74,7 +74,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M5-T05 | Implement benchmark reporting and acceptance controls | M5-T02, M5-T03, M5-T04 | Medium | Core | [x] Verified |
 | M5-T06 | Measure checkpoint cost and run final sustained benchmark | M5-T05, M5-T01, M4-T07 | Large | Core | [x] Verified |
 | M5-T07 | Integrate final enforced verification and evidence index | M5-T01, M5-T04, M4-T07, M0-T04 | Medium | Supporting | [x] Verified |
-| M5-T08 | Audit core acceptance and integrated build | M5-T06, M5-T07 | Medium | Supporting | [ ] Ready for verification |
+| M5-T08 | Audit core acceptance and integrated build | M5-T06, M5-T07 | Medium | Supporting | [x] Verified |
 | M6-T01 | Complete reviewer README and reproducibility guide | M5-T08 | Medium | Core | [ ] Not started |
 | M6-T02 | Finalize concise decisions and core evidence package | M5-T08 | Medium | Supporting | [ ] Not started |
 | M6-T03 | Freeze verified core release candidate | M6-T01, M6-T02 | Small | Core | [ ] Not started |
