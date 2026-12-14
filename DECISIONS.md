@@ -104,6 +104,18 @@ The owner approved cutting optional M3-T06. The shared schemas and HTTP response
 
 - **M3 is passed** and M3-T06 (OpenAPI) is cut. It has had no Linux x64 run; the branch is not pushed.
 
+## M5 plan and trace version 2 (14 December 2026)
+
+Short plan for the Large tasks (AGENTS.md §2.2). Not an owner decision.
+
+- **Order:** one independent agent completes the two checkers (M5-T04, then T03) while the lead builds the workload (T02) and process/failure tests (T01); then the report (T05), one independent review, the benchmark (T06), final integration (T07) and audit (T08).
+- **Trace version 2**, fixed before both sides build:
+  - header `version: 2`;
+  - each request adds `phase` (`warmup` or `measured`), `cacheControl` (the response header or `null`) and, when there is no usable response, `failure` (`queue-full`, `deadline`, `transport` or `malformed`); a `seq` is unique across both phases;
+  - a new `initial` record after the header: `historyCount` and every current policy row, read from the database before the first request;
+  - the `final` record adds `apiHistory`, the exact bodies of every `GET /v1/history?limit=100` page read after the last request, in the order fetched, and `window`, the measured window's `start` and `end`.
+- **Ownership:** the checker agent has `benchmarks/checker/`, `tests/checker/` and additions to `tests/reference/`; the lead has `benchmarks/load/`, `tests/concurrency/`, `tests/failure/` and the root scripts.
+
 ## M4 gate (owner approved, 14 December 2026)
 
 - **M4 is passed** with no UI or browser scope cut, including the review fixes in `0e31beb`. Neither M3 nor M4 has had a Linux x64 run; the branches are not pushed.
