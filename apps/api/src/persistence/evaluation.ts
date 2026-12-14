@@ -21,10 +21,11 @@ export class InvalidStoredDataError extends Error {
 }
 
 export const EVALUATION_QUERY = `
-  SELECT c.key, c.type, c.enum_options, c.description,
+  SELECT c.key, c.type, CAST(c.enum_options AS BLOB) AS enum_options,
+         CAST(c.description AS BLOB) AS description,
          a.id AS account_id, a.plan_id, p.id AS known_plan_id,
-         g.value AS plan_value,
-         o.effect, o.value AS override_value,
+         CAST(g.value AS BLOB) AS plan_value,
+         o.effect, CAST(o.value AS BLOB) AS override_value,
          (SELECT COALESCE(MAX(id), 0) FROM policy_history) AS policy_revision
   FROM capabilities c
   LEFT JOIN accounts a ON a.id = :account
@@ -36,14 +37,14 @@ export const EVALUATION_QUERY = `
 interface Row {
   key: unknown;
   type: unknown;
-  enum_options: string | null;
-  description: unknown;
+  enum_options: Buffer | null;
+  description: Buffer | null;
   account_id: string | null;
   plan_id: unknown;
   known_plan_id: unknown;
-  plan_value: string | null;
+  plan_value: Buffer | null;
   effect: unknown;
-  override_value: string | null;
+  override_value: Buffer | null;
   policy_revision: unknown;
 }
 
@@ -51,7 +52,18 @@ const capabilityCheck = Compile(Capability);
 const planIdCheck = Compile(PlanId);
 
 /** Stored JSON must be exactly what `JSON.stringify` writes. */
-function parseCanonical(text: string, what: string): unknown {
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+function decodeText(bytes: Buffer, what: string): string {
+  try {
+    return utf8.decode(bytes);
+  } catch {
+    throw new InvalidStoredDataError(`${what} is not UTF-8`);
+  }
+}
+
+function parseCanonical(bytes: Buffer, what: string): unknown {
+  const text = decodeText(bytes, what);
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -70,13 +82,13 @@ function mapCapability(row: Row): Capability {
     type: row.type,
     enumOptions:
       row.enum_options === null ? null : parseCanonical(row.enum_options, 'enum options'),
-    description: row.description,
+    description: row.description === null ? null : decodeText(row.description, 'description'),
   };
   if (!capabilityCheck.Check(capability)) throw new InvalidStoredDataError('capability');
   return capability;
 }
 
-function mapBenefit(capability: Capability, text: string, what: string): BenefitValue {
+function mapBenefit(capability: Capability, text: Buffer, what: string): BenefitValue {
   const value = parseCanonical(text, what);
   if (!isValidBenefit(capability, value)) {
     throw new InvalidStoredDataError(`${what} does not fit its capability`);

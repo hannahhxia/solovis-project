@@ -134,18 +134,48 @@ describe('evaluation query', () => {
     }
   });
 
-  it('takes every input, revision included, from one statement', () => {
+  it('executes one statement even if a writer commits as the query returns', () => {
     const prepared: string[] = [];
+    let executions = 0;
+    const writer = openDatabase(file);
     const watched = {
       prepare: (sql: string) => {
         prepared.push(sql);
-        return db.prepare(sql);
+        const statement = db.prepare<[{ account: string; capability: string }]>(sql);
+        return {
+          get: (parameters: { account: string; capability: string }) => {
+            const row = statement.get(parameters);
+            executions += 1;
+            if (executions === 1) writer.exec('COMMIT');
+            return row;
+          },
+        };
       },
     } as unknown as Database;
-    const reader = createEvaluationRepository(watched);
-    reader.read(sharer, hotCapabilityKey);
-    reader.read(sharer, hotCapabilityKey);
-    expect(prepared).toStrictEqual([EVALUATION_QUERY]);
+    try {
+      writer.exec('BEGIN IMMEDIATE');
+      history(writer, 7);
+      writer
+        .prepare('UPDATE plan_grants SET value = ? WHERE plan_id = ? AND capability_key = ?')
+        .run('26', hotPlanId, hotCapabilityKey);
+
+      const reader = createEvaluationRepository(watched);
+      expect(reader.read(sharer, hotCapabilityKey)).toMatchObject({
+        status: 'found',
+        policyRevision: 0,
+        input: { planGrant: { value: 25 } },
+      });
+      expect(executions).toBe(1);
+      expect(reader.read(sharer, hotCapabilityKey)).toMatchObject({
+        status: 'found',
+        policyRevision: 7,
+        input: { planGrant: { value: 26 } },
+      });
+      expect(executions).toBe(2);
+      expect(prepared).toStrictEqual([EVALUATION_QUERY]);
+    } finally {
+      writer.close();
+    }
   });
 
   it('writes nothing', () => {
@@ -252,6 +282,26 @@ describe('corrupt stored data', () => {
       fails(sharer, enumKey);
     },
   );
+
+  it('rejects malformed UTF-8 instead of granting its replacement character', () => {
+    const { accountId, capabilityKey } = fixtures.byType.enum.grant;
+    const enumOptions = manifest.capabilities.find((c) => c.key === capabilityKey)?.enumOptions;
+    if (!enumOptions) throw new Error('missing enum options for fixture');
+    db.prepare('UPDATE capabilities SET enum_options = ? WHERE key = ?').run(
+      JSON.stringify([...enumOptions, '\uFFFD']),
+      capabilityKey,
+    );
+    const sql =
+      'UPDATE account_overrides SET value = CAST(? AS TEXT) WHERE account_id = ? AND capability_key = ?';
+    const write = db.prepare(sql);
+    expect(write.run(Buffer.from('22efbfbd22', 'hex'), accountId, capabilityKey).changes).toBe(1);
+    expect(repository.read(accountId, capabilityKey)).toMatchObject({
+      status: 'found',
+      input: { override: { effect: 'grant', value: '\uFFFD' } },
+    });
+    expect(write.run(Buffer.from('22ff22', 'hex'), accountId, capabilityKey).changes).toBe(1);
+    fails(accountId, capabilityKey);
+  });
 
   it('rejects an account whose plan ID is malformed', () => {
     corrupt("UPDATE accounts SET plan_id = 'Bad Plan' WHERE id = ?", sharer);
