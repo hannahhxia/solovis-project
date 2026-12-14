@@ -258,6 +258,15 @@ Ready for verification.
 
 Frozen for the page tasks: `EntryEditor` (capability, target, entry, `refresh`), `useRead`, `usePolicyChanges`, the save phases in `use-entry-editor.ts` and `HistoryPanelProps`. No page mounts the editor yet, so its behaviour in a real browser against the real API is M4-T07.
 
+### M4-T01 and T02 independent review
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| Review of `7bcfc55..db15975` | code reading, reproductions against the built server, 45 injected faults | E1 | Accept after fixes. One critical defect (a creation, answered 201, was reported as unknown), two high, two medium-low and three low. T01 acceptable with notes | none saved | `db15975` | Independent agent |
+| Fixes | `npm run verify`, `verify:negative`, `test:browser`; the reviewer's faults and new ones re-injected | E1 | 1687 tests, 7 of 7, 5 browser tests. Faults still unnoticed are each behind a second safeguard (aborted or other-address data, start, cancel, change and field locking while saving) | `tests/web/client-api.test.ts` and the web tests | `2850588` | Re-check pending |
+
+**Limitation, for M4-T03 and T04:** leaving a row or reloading the browser while a save is in flight loses its outcome, with no warning. A committed change still appears in history.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
