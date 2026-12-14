@@ -1,5 +1,6 @@
 // M2-T01: the evaluation route's exact serialized contract and its failures.
 import type { BenefitValue, OverrideSnapshot } from '@solovis/shared';
+import { connect } from 'node:net';
 import { Writable } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoDatabase } from '../../../../tests/support/policy-db.js';
@@ -188,6 +189,70 @@ describe('refusals', () => {
     const response = await get(url(ACCOUNT, 'portfolios.max'));
     expect(response).toMatchObject({ status: 500, body: error('internal_error') });
     expect(response.text).not.toContain('leak-me');
+  });
+});
+
+describe('rejections before routing', () => {
+  /** Sends raw bytes to a listening app and returns everything it answers. */
+  async function raw(bytes: string, receiveTimeoutMs?: number): Promise<string> {
+    await app.close();
+    app = createApp({
+      evaluation: createEvaluationService(createEvaluationRepository(demo.db)),
+      ...(receiveTimeoutMs === undefined ? {} : { receiveTimeoutMs }),
+    });
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const address = app.server.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+    return new Promise((settle, fail) => {
+      let answer = '';
+      const socket = connect(port, '127.0.0.1', () => socket.write(bytes));
+      socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
+      socket.on('close', () => settle(answer));
+      socket.on('error', fail);
+    });
+  }
+
+  const expectEnvelope = (answer: string, status: number, code: string) => {
+    expect(answer).toMatch(new RegExp(`^HTTP/1.1 ${String(status)} `));
+    expect(answer.toLowerCase()).toContain('cache-control: no-store');
+    expect(answer).toContain(`{"error":{"code":"${code}"`);
+  };
+
+  it.each<[string, string, number, string]>([
+    ['bytes that are not HTTP', 'GARBAGE\r\n\r\n', 400, 'validation_failed'],
+    [
+      'oversized headers',
+      `GET / HTTP/1.1\r\nhost: x\r\nx: ${'a'.repeat(20_000)}\r\n\r\n`,
+      431,
+      'payload_too_large',
+    ],
+    [
+      'an unknown expectation',
+      'GET / HTTP/1.1\r\nhost: x\r\nexpect: nope\r\n\r\n',
+      417,
+      'validation_failed',
+    ],
+  ])('answers %s with the envelope', async (_, bytes, status, code) => {
+    expectEnvelope(await raw(bytes), status, code);
+  });
+
+  it('closes a half-sent request soon after the receive timeout', async () => {
+    const started = Date.now();
+    expectEnvelope(await raw('GET / HTTP/1.1\r\nhost: x\r\n', 300), 408, 'request_timeout');
+    expect(Date.now() - started).toBeLessThan(5_000);
+  }, 40_000);
+
+  it('uses a 10 s receive timeout and 5 s keep-alive by default', () => {
+    expect(app.server.requestTimeout).toBe(10_000);
+    expect(app.server.headersTimeout).toBe(10_000);
+    expect(app.server.keepAliveTimeout).toBe(5_000);
+  });
+
+  it('calls an over-long URL segment a parameter problem', async () => {
+    expect(await get(url('a'.repeat(1025), 'portfolios.max'))).toMatchObject({
+      status: 400,
+      body: { error: { details: { issues: [{ path: '/params' }] } } },
+    });
   });
 });
 

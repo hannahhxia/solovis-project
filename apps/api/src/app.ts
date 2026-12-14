@@ -6,36 +6,53 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { CACHE_CONTROL_NO_STORE, IDENTIFIER_MAX_LENGTH } from '@solovis/shared';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import { handleError, sendError } from './http/errors.js';
+import { rejectConnection, rejectExpectation } from './http/protocol.js';
 import { evaluationRoutes } from './http/evaluation.js';
 import type { EvaluationService } from './services/evaluation.js';
 
 export const BODY_LIMIT_BYTES = 16 * 1024;
 export const RECEIVE_TIMEOUT_MS = 10_000;
 export const KEEP_ALIVE_TIMEOUT_MS = 5_000;
+/** How often Node looks for late requests; its default of 30 s would hide the timeout. */
+const TIMEOUT_CHECK_INTERVAL_MS = 1_000;
 
 export interface AppOptions {
   readonly evaluation: EvaluationService;
   /** Off by default. Request bodies, actors and reasons are never logged. */
   readonly logger?: FastifyServerOptions['logger'];
+  /** Shortened only by tests. */
+  readonly receiveTimeoutMs?: number;
 }
 
-export function createApp({ evaluation, logger = false }: AppOptions) {
+export function createApp({
+  evaluation,
+  logger = false,
+  receiveTimeoutMs = RECEIVE_TIMEOUT_MS,
+}: AppOptions) {
   const app = Fastify({
     logger,
     disableRequestLogging: true,
     bodyLimit: BODY_LIMIT_BYTES,
-    requestTimeout: RECEIVE_TIMEOUT_MS,
+    requestTimeout: receiveTimeoutMs,
+    http: { connectionsCheckingInterval: TIMEOUT_CHECK_INTERVAL_MS },
+    // Failures before there is a request to answer.
+    clientErrorHandler: rejectConnection,
+    // A request that arrives while draining is served, not refused.
+    return503OnClosing: false,
     keepAliveTimeout: KEEP_ALIVE_TIMEOUT_MS,
     // Over-long identifiers must reach the schema, to be a 400 and not a 404.
     routerOptions: { maxParamLength: IDENTIFIER_MAX_LENGTH * 8 },
     // Fastify's defaults coerce, drop unknown fields and fill in values.
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, useDefaults: false } },
-    frameworkErrors: (error, request, reply) => {
+    // A URL the router cannot take apart.
+    frameworkErrors: (_error, _request, reply) => {
       reply.header('cache-control', CACHE_CONTROL_NO_STORE);
-      void handleError(error, request, reply);
+      const issues = [{ path: '/params', message: 'could not be read' }];
+      void sendError(reply, 'validation_failed', { issues });
     },
   }).withTypeProvider<TypeBoxTypeProvider>();
-  app.server.headersTimeout = RECEIVE_TIMEOUT_MS;
+  app.server.headersTimeout = receiveTimeoutMs;
+  app.server.on('checkExpectation', rejectExpectation);
 
   app.addHook('onRequest', (_request, reply, done) => {
     reply.header('cache-control', CACHE_CONTROL_NO_STORE);

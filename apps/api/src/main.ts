@@ -17,6 +17,7 @@ async function start(): Promise<void> {
   });
   app.addHook('onClose', (_instance, done) => {
     db.close();
+    app.log.info({ databaseOpen: db.open }, 'stopped');
     done();
   });
 

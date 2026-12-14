@@ -23,12 +23,16 @@ const MESSAGES: Record<ErrorCode, string> = {
   unsupported_media_type: 'Unsupported media type',
 };
 
+export function errorBody(code: ErrorCode, details: { issues?: ValidationIssue[] } = {}) {
+  return { error: { code, message: MESSAGES[code], details } };
+}
+
 export function sendError(
   reply: FastifyReply,
   code: ErrorCode,
   details: { issues?: ValidationIssue[] } = {},
 ): FastifyReply {
-  return reply.code(ERROR_STATUS[code]).send({ error: { code, message: MESSAGES[code], details } });
+  return reply.code(ERROR_STATUS[code]).send(errorBody(code, details));
 }
 
 const CONTEXTS: Record<string, string> = { querystring: 'query' };

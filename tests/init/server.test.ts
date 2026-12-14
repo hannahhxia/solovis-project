@@ -1,6 +1,7 @@
 // M2-T01: the real server process: startup checks, real HTTP and shutdown.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { connect } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -54,6 +55,29 @@ describe('server process', () => {
       expect(await response.json()).toMatchObject({ allowed: true, value: 25, policyRevision: 0 });
       running.child.kill('SIGTERM');
       expect(await running.exited).toBe(0);
+    } finally {
+      running.child.kill('SIGKILL');
+    }
+  }, 30_000);
+
+  it('finishes a request that is arriving when it is told to stop, then closes', async () => {
+    const running = server({ ENTITLEMENTS_DB_PATH: demo.file, ENTITLEMENTS_PORT: '0' });
+    try {
+      const port = Number(new URL(await running.listening()).port);
+      let answer = '';
+      const socket = connect(port, '127.0.0.1');
+      socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
+      const closed = new Promise((settle) => socket.on('close', settle));
+      await new Promise((settle) => socket.on('connect', settle));
+      socket.write('GET /v1/accounts/acct_000001/entitlements/portfolios.max HTTP/1.1\r\n');
+      await new Promise((settle) => setTimeout(settle, 200));
+      running.child.kill('SIGTERM');
+      await new Promise((settle) => setTimeout(settle, 200));
+      socket.write('host: localhost\r\nconnection: close\r\n\r\n');
+      await closed;
+      expect(answer).toMatch(/^HTTP\/1\.1 200 /);
+      expect(await running.exited).toBe(0);
+      expect(running.output()).toContain('"databaseOpen":false');
     } finally {
       running.child.kill('SIGKILL');
     }
