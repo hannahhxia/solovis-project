@@ -2,7 +2,7 @@
  * The error envelope for reads and framework rejections (D14). Messages are
  * fixed text: no SQL, stack, stored value or request content.
  */
-import type { ErrorCode, ValidationIssue } from '@solovis/shared';
+import type { ErrorCode, MutationOutcome, PolicyEntry, ValidationIssue } from '@solovis/shared';
 import { ERROR_STATUS } from '@solovis/shared';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { failureCategory, isStorageUnavailable } from '../persistence/failures.js';
@@ -23,21 +23,27 @@ const MESSAGES: Record<ErrorCode, string> = {
   unsupported_media_type: 'Unsupported media type',
 };
 
-export function errorBody(code: ErrorCode, details: { issues?: ValidationIssue[] } = {}) {
+export interface ErrorDetails {
+  readonly issues?: ValidationIssue[];
+  readonly currentEntry?: PolicyEntry | null;
+  readonly outcome?: MutationOutcome;
+}
+
+export function errorBody(code: ErrorCode, details: ErrorDetails = {}) {
   return { error: { code, message: MESSAGES[code], details } };
 }
 
 export function sendError(
   reply: FastifyReply,
   code: ErrorCode,
-  details: { issues?: ValidationIssue[] } = {},
+  details: ErrorDetails = {},
 ): FastifyReply {
   return reply.code(ERROR_STATUS[code]).send(errorBody(code, details));
 }
 
 const CONTEXTS: Record<string, string> = { querystring: 'query' };
 
-function issuesOf(error: FastifyError): ValidationIssue[] {
+export function issuesOf(error: FastifyError): ValidationIssue[] {
   const context = error.validationContext ?? 'body';
   const root = `/${CONTEXTS[context] ?? context}`;
   const issues = (error.validation ?? []).map((item) => ({

@@ -56,6 +56,16 @@ describe('server process', () => {
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('no-store');
       expect(await response.json()).toMatchObject({ allowed: true, value: 25, policyRevision: 0 });
+      const edit = await fetch(`${base}/v1/accounts/acct_000001/overrides/portfolios.max`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', 'x-acting-as': 'demo-admin-1' },
+        body: JSON.stringify({ effect: 'grant', value: 9007199254740991, expectedRevision: null }),
+      });
+      expect(edit.status).toBe(201);
+      expect(edit.headers.get('cache-control')).toBe('no-store');
+      expect(await edit.text()).toContain('"value":9007199254740991,"revision":1');
+      const after = await fetch(`${base}/v1/accounts/acct_000001/entitlements/portfolios.max`);
+      expect(await after.json()).toMatchObject({ value: 9007199254740991, policyRevision: 1 });
       running.child.kill('SIGTERM');
       expect(await running.exited).toBe(0);
     } finally {

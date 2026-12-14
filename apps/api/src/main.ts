@@ -3,16 +3,18 @@
  * on a signal, stop accepting, drain, then close the database.
  */
 import { createApp } from './app.js';
-import { HOST, SHUTDOWN_TIMEOUT_MS, readConfig } from './config.js';
+import { ACTORS, HOST, SHUTDOWN_TIMEOUT_MS, readConfig } from './config.js';
 import { createEvaluationRepository } from './persistence/evaluation.js';
 import { openExistingDatabase } from './persistence/startup.js';
 import { createEvaluationService } from './services/evaluation.js';
+import { createManagementService } from './services/management.js';
 
 async function start(): Promise<void> {
   const config = readConfig();
   const db = openExistingDatabase(config.databasePath);
   const app = createApp({
     evaluation: createEvaluationService(createEvaluationRepository(db)),
+    management: createManagementService({ db, actors: ACTORS }),
     logger: true,
   });
   app.addHook('onClose', (_instance, done) => {

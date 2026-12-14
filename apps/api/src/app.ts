@@ -8,6 +8,7 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import { handleError, sendError } from './http/errors.js';
 import { createConnectionGuard } from './http/protocol.js';
 import { evaluationRoutes } from './http/evaluation.js';
+import { mutationRoutes, type ManagementService } from './http/mutation.js';
 import type { EvaluationService } from './services/evaluation.js';
 
 export const BODY_LIMIT_BYTES = 16 * 1024;
@@ -18,6 +19,8 @@ const TIMEOUT_CHECK_INTERVAL_MS = 1_000;
 
 export interface AppOptions {
   readonly evaluation: EvaluationService;
+  /** Without it the application is read-only. */
+  readonly management?: ManagementService;
   /** Off by default. Request bodies, actors and reasons are never logged. */
   readonly logger?: FastifyServerOptions['logger'];
   /** Shortened only by tests. */
@@ -26,6 +29,7 @@ export interface AppOptions {
 
 export function createApp({
   evaluation,
+  management,
   logger = false,
   receiveTimeoutMs = RECEIVE_TIMEOUT_MS,
 }: AppOptions) {
@@ -101,5 +105,6 @@ export function createApp({
   app.setErrorHandler(handleError);
   app.setNotFoundHandler((_request, reply) => sendError(reply, 'route_not_found'));
   app.register(evaluationRoutes, { service: evaluation });
+  if (management !== undefined) app.register(mutationRoutes, { service: management });
   return app;
 }
