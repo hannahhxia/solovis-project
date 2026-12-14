@@ -51,6 +51,14 @@ describe('edit service against the reference model', () => {
           );
           const service = createManagementService({ db: demo.db, actors: ACTORS });
           const reader = createEvaluationRepository(demo.db);
+          const expectedHistory: unknown[][] = [];
+          const storedHistory = demo.db
+            .prepare(
+              `SELECT id, subject_kind, subject_id, capability_key, actor, operation,
+                      "before", "after", reason FROM policy_history ORDER BY id`,
+            )
+            .raw();
+          const snapshot = (value: unknown) => (value === null ? null : JSON.stringify(value));
           for (const step of commands) {
             const subjectKind = step.plan ? 'plan' : 'account';
             const names = step.plan ? PLANS : ACCOUNTS;
@@ -114,6 +122,7 @@ describe('edit service against the reference model', () => {
               if (expected.currentEntry !== undefined) {
                 expect(outcome).toHaveProperty('currentEntry', expected.currentEntry);
               }
+              expect(storedHistory.all()).toStrictEqual(expectedHistory);
               continue;
             }
             expect(outcome).toMatchObject({
@@ -125,27 +134,20 @@ describe('edit service against the reference model', () => {
               expect(outcome.created).toBe(expected.status === 201);
             }
             if (expected.history !== null) {
-              const row = demo.db
-                .prepare<[number], Record<string, string | null>>(
-                  'SELECT * FROM policy_history WHERE id = ?',
-                )
-                .get(expected.history.id);
-              const parse = (text: string | null | undefined) =>
-                text === null || text === undefined ? null : (JSON.parse(text) as unknown);
-              expect({
-                actor: row?.['actor'],
-                operation: row?.['operation'],
-                before: parse(row?.['before']),
-                after: parse(row?.['after']),
-                reason: row?.['reason'],
-              }).toStrictEqual({
-                actor: expected.history.actor,
-                operation: expected.history.operation,
-                before: expected.history.before,
-                after: expected.history.after,
-                reason: expected.history.reason,
-              });
+              const event = expected.history;
+              expectedHistory.push([
+                event.id,
+                subjectKind,
+                subjectId,
+                capabilityKey,
+                event.actor,
+                event.operation,
+                snapshot(event.before),
+                snapshot(event.after),
+                event.reason,
+              ]);
             }
+            expect(storedHistory.all()).toStrictEqual(expectedHistory);
           }
           expect(brokenInvariants(demo.db)).toStrictEqual([]);
           for (const accountId of ACCOUNTS) {

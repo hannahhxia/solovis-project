@@ -3,6 +3,7 @@
  * Nothing is retried.
  */
 import type { Database } from 'better-sqlite3';
+import { assertConnectionUsable, retireConnection } from './failures.js';
 
 export type WriteResult<T> =
   /** Committed, or rolled back on purpose because nothing was to be written. */
@@ -18,23 +19,19 @@ export interface TransactionHooks {
   readonly afterCommit?: () => void;
 }
 
-function settle(db: Database, error: unknown, committing: boolean): WriteResult<never> {
-  if (db.inTransaction) {
-    try {
+function settle(db: Database, error: unknown, commitAttempted: boolean): WriteResult<never> {
+  try {
+    if (db.open && db.inTransaction) {
       db.exec('ROLLBACK');
-    } catch {
-      // Judged by the transaction state below.
+      if (!db.inTransaction) return { status: 'rolled_back', error };
+    } else if (db.open && !commitAttempted) {
+      return { status: 'rolled_back', error };
     }
-    if (db.inTransaction) {
-      // Reads on this connection would see uncommitted policy: stop using it.
-      // Closing discards the transaction, and later requests fail closed.
-      db.close();
-      return { status: 'unknown', error };
-    }
-    return { status: 'rolled_back', error };
+  } catch {
+    // A failed rollback or state check cannot establish the outcome.
   }
-  // No transaction is left. Once COMMIT was issued, that says nothing.
-  return committing ? { status: 'unknown', error } : { status: 'rolled_back', error };
+  retireConnection(db);
+  return { status: 'unknown', error };
 }
 
 export function writeTransaction<T>(
@@ -43,6 +40,7 @@ export function writeTransaction<T>(
   hooks: TransactionHooks = {},
 ): WriteResult<T> {
   try {
+    assertConnectionUsable(db);
     db.exec('BEGIN IMMEDIATE');
   } catch (error) {
     return { status: 'rolled_back', error };
@@ -57,7 +55,12 @@ export function writeTransaction<T>(
     hooks.beforeCommit?.();
     committing = true;
     db.exec('COMMIT');
-    hooks.afterCommit?.();
+    try {
+      hooks.afterCommit?.();
+    } catch (error) {
+      // The acknowledgement was lost after a successful COMMIT.
+      return { status: 'unknown', error };
+    }
     return { status: 'finished', value };
   } catch (error) {
     return settle(db, error, committing);

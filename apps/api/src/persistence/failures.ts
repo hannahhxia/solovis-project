@@ -1,3 +1,22 @@
+import type { Database } from 'better-sqlite3';
+
+const retired = new WeakSet<Database>();
+
+export function retireConnection(db: Database): void {
+  retired.add(db);
+  try {
+    if (db.open) db.close();
+  } catch {
+    // The fence remains in place if closing the native handle fails.
+  }
+}
+
+export function assertConnectionUsable(db: Database): void {
+  if (retired.has(db) || db.open === false) {
+    throw new TypeError('The database connection is not open');
+  }
+}
+
 /**
  * Whether a failure means the store could not be reached (503) rather than that
  * something is wrong with the data or the code (500). D16.

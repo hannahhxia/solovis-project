@@ -5,6 +5,7 @@ import {
   policyState,
 } from '../../../../tests/support/policy-db.js';
 import { openDatabase } from '../../src/persistence/connection.js';
+import { createEvaluationRepository } from '../../src/persistence/evaluation.js';
 import { writeTransaction } from '../../src/persistence/transaction.js';
 import {
   createManagementService,
@@ -277,6 +278,7 @@ describe('failure at each point of the transaction', () => {
     expect(separate.prepare('SELECT count(*) FROM policy_history').pluck().get()).toBe(1);
     separate.close();
     expect(brokenInvariants(demo.db)).toStrictEqual([]);
+    expect(demo.db.open).toBe(true);
   });
 
   it('confirms rollback when COMMIT fails and the transaction stays open', () => {
@@ -291,9 +293,47 @@ describe('failure at each point of the transaction', () => {
     expect(demo.db.inTransaction).toBe(false);
   });
 
-  it('reports unknown when COMMIT fails with no transaction left', () => {
-    const outcome = service({ beforeCommit: () => demo.db.exec('ROLLBACK') }).edit(planEdit(26, 0));
-    expect(outcome).toMatchObject({ status: 'unknown' });
+  it('retires the connection when COMMIT fails with no transaction left', () => {
+    const reader = createEvaluationRepository(demo.db);
+    const edits = service({ beforeCommit: () => demo.db.exec('ROLLBACK') });
+    expect(edits.edit(planEdit(26, 0))).toMatchObject({ status: 'unknown' });
+    expect(demo.db.open).toBe(false);
+    expect(() => reader.read(demo.fixtures.sharingAccountIds[0] ?? '', hot())).toThrow(
+      'The database connection is not open',
+    );
+    expect(edits.edit(planEdit(26, 0))).toMatchObject({
+      status: 'rejected',
+      code: 'storage_unavailable',
+    });
+  });
+
+  it('preserves unknown and fences a handle even when close fails', () => {
+    const real = demo.db;
+    const stuck = new Proxy(real, {
+      get(target, property) {
+        if (property === 'close')
+          return () => {
+            throw new Error('close failed');
+          };
+        const member: unknown = Reflect.get(target, property);
+        return typeof member === 'function' ? (member.bind(target) as unknown) : member;
+      },
+    });
+    const edits = createManagementService({
+      db: stuck,
+      actors: ACTORS,
+      hooks: { beforeCommit: () => real.exec('ROLLBACK') },
+    });
+    const reader = createEvaluationRepository(stuck);
+    expect(edits.edit(planEdit(26, 0))).toMatchObject({ status: 'unknown' });
+    expect(real.open).toBe(true);
+    expect(() => reader.read(demo.fixtures.sharingAccountIds[0] ?? '', hot())).toThrow(
+      'The database connection is not open',
+    );
+    expect(edits.edit(planEdit(26, 0))).toMatchObject({
+      status: 'rejected',
+      code: 'storage_unavailable',
+    });
   });
 
   it('closes the connection when rollback cannot be done', () => {
