@@ -51,3 +51,4 @@ The accounts that tests, the demo and the benchmark aim at (hot grant, its share
 
 - **A connection that cannot roll back is closed** by the edit transaction, so uncommitted policy is never read through it. Later requests then fail closed. Readiness reporting and recovery remain M3-T04.
 - **Simulated actors** are `demo-admin-1` and `demo-admin-2`. The API port defaults to 3000; the host is fixed to `127.0.0.1`.
+- **A broken connection is answered only when the answer cannot be mistaken for another request’s.** Otherwise it is closed and the client sees an unknown outcome. It is always destroyed, so nothing further on it runs and it cannot delay shutdown. A request that arrives while the server is closing is served rather than refused.

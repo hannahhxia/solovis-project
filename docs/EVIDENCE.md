@@ -111,9 +111,22 @@ Same branch. Approved: see the M1 gate decision below. A separate agent reviewed
 - **Linux x64:** the owner confirmed a green CI run for `cc6915e` on 2026-12-13 (not opened by the lead session). `main` was then fast-forwarded to `cc6915e` and pushed.
 - **Accepted limitations:** I4 is checked on seed state only; no HTTP or throughput evidence; a failed or killed `db:init` can leave the manifest or a `.init-*` directory; a refused WAL database can gain `-wal`/`-shm` files.
 
+## M2 — Evaluation route and edit transaction (batch 2A)
+
+Branch `m2-api-spike`, local only. Not yet approved.
+
+| Task / claim | Commands and method | Environment | Actual result | Artifact | Commit | Reviewer / decision |
+|---|---|---|---|---|---|---|
+| M2-T01 app, evaluation route, server entry | `npx vitest run apps/api/test/http tests/init/server.test.ts`; built server run by hand | E1 | Exact serialized bodies for boolean, integer (0 and the maximum) and enum across plan, default and override; 400, 404, 500 and 503 cases with `no-store`; protocol rejections; 10 s receive timeout; drain on SIGTERM. Built server answered over HTTP and exited 0. Serialization about 0.55 µs per response (300,000 iterations, a micro-measure, not throughput) | `apps/api/src/app.ts`, `main.ts`, `http/` | `c54a6b2`, `0c5ea2d`, `370e874`, `835bf76` | Independent review: corrections required at `c54a6b2` and `370e874`; accepted at `835bf76` |
+| M2-T02 atomic edit transaction | `npx vitest run apps/api/test/services tests/domain/edit-model.test.ts` | E1 | Token and ID rules, refusals, a fault after each write and after commit with state read through another connection, unknown outcomes, and 40 random edit sequences (seed 20261213) agreeing with the reference model and I4 | `apps/api/src/services/management.ts`, `persistence/transaction.ts`, `writes.ts` | `727f99e`, `5f7fb50` | Independent review: corrections required at `c54a6b2`; accepted at `370e874` |
+| Batch 2A integrated | `npm run verify`; `npm run verify:negative`; server and HTTP tests 8 times | E1 | exit 0, 21 files / 1223 tests; negative checks 7/7; no repeat failed. **Linux x64 not run** | — | `835bf76` | — |
+
+**Limitations:** no edit route exists yet, so no HTTP evidence for edits; no load or throughput measurement; process-kill recovery, cross-process contention and a real I/O error at commit are untested (M5-T01); Host/Origin checks are M3-T05.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
 M1 batch 1A: under half an hour of elapsed session time on 13 December 2026, ending about 20:20 EST; independent review and corrections added about 10 minutes.
 M1 batch 1B (T03, T05), including independent review and corrections: under 20 minutes of elapsed session time on 13 December 2026, ending about 20:40 EST.
 M1 batch 1C (T06, T07), including review, corrections and gate record: about 21:18 to 21:30 EST on 13 December 2026, elapsed session time.
+M2 batch 2A (T01, T02), including three review rounds and corrections: about 21:50 to 22:25 EST on 13 December 2026, elapsed session time.
