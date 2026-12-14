@@ -8,9 +8,11 @@ import Fastify, { type FastifyServerOptions } from 'fastify';
 import { handleError, isEdit, sendError } from './http/errors.js';
 import { createConnectionGuard } from './http/protocol.js';
 import { evaluationRoutes } from './http/evaluation.js';
+import { historyRoutes } from './http/history.js';
 import { mutationRoutes, type ManagementService } from './http/mutation.js';
 import { readRoutes } from './http/read.js';
 import type { EvaluationService } from './services/evaluation.js';
+import type { HistoryService } from './services/history.js';
 import type { ReadService } from './services/reads.js';
 
 export const BODY_LIMIT_BYTES = 16 * 1024;
@@ -25,6 +27,7 @@ export interface AppOptions {
   readonly management?: ManagementService;
   /** Catalog, detail and search reads. */
   readonly reads?: ReadService;
+  readonly history?: HistoryService;
   /** Off by default. Request bodies, actors and reasons are never logged. */
   readonly logger?: FastifyServerOptions['logger'];
   /** Shortened only by tests. */
@@ -35,6 +38,7 @@ export function createApp({
   evaluation,
   management,
   reads,
+  history,
   logger = false,
   receiveTimeoutMs = RECEIVE_TIMEOUT_MS,
 }: AppOptions) {
@@ -112,6 +116,7 @@ export function createApp({
   app.setNotFoundHandler((_request, reply) => sendError(reply, 'route_not_found'));
   app.register(evaluationRoutes, { service: evaluation });
   if (reads !== undefined) app.register(readRoutes, { service: reads });
+  if (history !== undefined) app.register(historyRoutes, { service: history });
   if (management !== undefined) app.register(mutationRoutes, { service: management });
   return app;
 }

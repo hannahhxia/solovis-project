@@ -3,8 +3,10 @@ import { expect } from 'vitest';
 import { demoDatabase } from '../../../../tests/support/policy-db.js';
 import { createApp } from '../../src/app.js';
 import { createEvaluationRepository } from '../../src/persistence/evaluation.js';
+import { createHistoryRepository } from '../../src/persistence/history.js';
 import { createReadRepository } from '../../src/persistence/reads.js';
 import { createEvaluationService } from '../../src/services/evaluation.js';
+import { createHistoryService } from '../../src/services/history.js';
 import { createManagementService } from '../../src/services/management.js';
 import { createReadService } from '../../src/services/reads.js';
 
@@ -23,6 +25,7 @@ export function readHarness() {
       catalog: createReadRepository(demo.db),
       actors: ACTORS,
     }),
+    history: createHistoryService(createHistoryRepository(demo.db)),
   });
 
   return {
