@@ -447,6 +447,48 @@ the owner to decide.
 **Accepted by the owner on 2026-12-14:** these changes to M5-T01 to T05, at
 `1e2d120`, and the O23 wording. No push or merge was authorized.
 
+## M5-T06 official run
+
+**14 December 2026, commit `69bbbea`, clean tree, fresh build, first official
+attempt.** MacBookPro18,1, 10 CPUs, 16 GiB, macOS 14.4.1, Node 26.15.0, on AC
+power. `npm run benchmark` exited 0: "meets R2 on this machine and workload".
+
+| Measure | Result | Required |
+|---|---|---|
+| Achieved evaluations a second | 2,049.95 | at least 2,000 |
+| From dispatch p50 / p95 / p99 (ms) | 0.60 / 1.05 / 2.27 | 5 / 10 / 20 |
+| From due time p50 / p95 / p99 (ms) | 1.49 / 2.42 / 3.56 | 5 / 10 / 20 |
+| Measured reads, all correct | 123,000 of 123,000 | all |
+| Edits, all correct | 60 of 60 | all |
+
+Copies of the reports are in `docs/evidence/m5-t06/`, with SHA-256 sums of the raw
+files, which stay under the ignored `var/benchmark/2026-12-14T20-43-12.368Z-edits/`.
+
+**Audit.** A separate agent recounted the run from the raw files with its own
+script and its own resolver, over all 143,500 reads: the same figures, no
+missing or duplicate arrival, no stale or future read, no wrong decision, and
+final history and state as intended. `--judge` agreed. Verdict: accept after
+fixes to the checkpoint evidence and to what is said about it.
+
+Limits of the run:
+
+- **No automatic checkpoint ran during it.** The WAL grew from 0 to 1,170,112
+  bytes (284 frames), below the 1,000 at which one runs, so these latencies carry
+  no checkpoint cost.
+- Edits rewrite two entries. Override edits were never read from both sides while
+  in flight (plan edits: 2 of 30); the controlled process tests show that case.
+- The judge records database settings and power but does not gate on them.
+- The server's event-loop maximum (98.66 ms) and warm-up reads of up to 62 ms
+  fall outside the measured window.
+
+## M5-T06 checkpoint measurement
+
+**First measurement (`69bbbea`), superseded as a cost of large checkpoints.** Its
+edits all rewrote one row, so 240 and 1,200 edits left only about 13 and 41
+distinct pages to write; its 1.2 and 1.9 ms medians are for those. The audit
+found this. `eea0ca5` adds edits spread over many accounts and reports distinct
+pages; the five-trial measurement at that commit is still to be run.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.

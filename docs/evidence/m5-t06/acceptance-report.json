@@ -1,0 +1,780 @@
+{
+  "environment": {
+    "commit": "69bbbea0c2263955878e4e8c76dde1424f4dafd0",
+    "uncommittedChanges": false,
+    "node": "v26.15.0",
+    "driver": "better-sqlite3 13.2.0",
+    "os": "Darwin 23.4.0 arm64",
+    "cpu": "Apple M1 Pro",
+    "cpus": 10,
+    "memoryBytes": 17179869184,
+    "power": "AC Power"
+  },
+  "run": {
+    "profile": "acceptance",
+    "edits": true,
+    "offeredRate": 2050,
+    "warmupSeconds": 10,
+    "warmupStart": "268619281607583",
+    "windowSeconds": 60,
+    "maxInFlight": 128,
+    "maxQueued": 256,
+    "deadlineMs": 2000,
+    "transport": "HTTP/1.1 keep-alive on loopback, without TLS",
+    "client": "node:http agent, at most 129 connections",
+    "workloadSeed": 20261213,
+    "fixtureSeed": 20261213,
+    "editsPerSecond": 1,
+    "editTiming": "one serial writer, at each half second of the window",
+    "query": "one indexed decision read in one snapshot for each evaluation",
+    "logging": "server request logging on; successful evaluations are not logged",
+    "explicitCheckpoints": 0,
+    "automaticCheckpoints": "not observable through the driver",
+    "arguments": [],
+    "processes": "one server, one harness with its writer"
+  },
+  "accounting": {
+    "warmup": {
+      "scheduled": 20500,
+      "successful": 20500,
+      "queueFull": 0,
+      "deadline": 0,
+      "transport": 0,
+      "malformed": 0,
+      "status": 0,
+      "late": 0
+    },
+    "measured": {
+      "scheduled": 123000,
+      "successful": 123000,
+      "queueFull": 0,
+      "deadline": 0,
+      "transport": 0,
+      "malformed": 0,
+      "status": 0,
+      "late": 0,
+      "inWindow": 122997,
+      "drained": 3
+    },
+    "writes": {
+      "scheduled": 60,
+      "succeeded": 60
+    }
+  },
+  "coverage": {
+    "plan": {
+      "edits": 30,
+      "fewestReadsInSecondBefore": 173,
+      "fewestReadsInSecondAfter": 173,
+      "readsOverlapping": 30,
+      "editsWithOverlap": 21,
+      "editsWithNoOverlap": 9,
+      "editsSeenBothWays": 2
+    },
+    "override": {
+      "edits": 30,
+      "fewestReadsInSecondBefore": 170,
+      "fewestReadsInSecondAfter": 84,
+      "readsOverlapping": 24,
+      "editsWithOverlap": 22,
+      "editsWithNoOverlap": 8,
+      "editsSeenBothWays": 0
+    },
+    "decisionMix": {
+      "integer/plan/allowed": 30130,
+      "integer/default/denied": 19157,
+      "enum/plan/allowed": 15050,
+      "boolean/plan/allowed": 19501,
+      "boolean/default/denied": 16791,
+      "enum/default/denied": 14406,
+      "boolean/override/allowed": 89,
+      "enum/override/allowed": 84,
+      "integer/override/allowed": 5213,
+      "boolean/override/denied": 38,
+      "integer/override/denied": 2507,
+      "enum/override/denied": 31
+    },
+    "perEdit": [
+      {
+        "kind": "plan",
+        "seq": 143500,
+        "revision": 1,
+        "before": 176,
+        "after": 347,
+        "sawBoth": false,
+        "during": 4
+      },
+      {
+        "kind": "override",
+        "seq": 143501,
+        "revision": 2,
+        "before": 171,
+        "after": 171,
+        "sawBoth": false,
+        "during": 2
+      },
+      {
+        "kind": "plan",
+        "seq": 143502,
+        "revision": 3,
+        "before": 179,
+        "after": 176,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143503,
+        "revision": 4,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 2
+      },
+      {
+        "kind": "plan",
+        "seq": 143504,
+        "revision": 5,
+        "before": 177,
+        "after": 176,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143505,
+        "revision": 6,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143506,
+        "revision": 7,
+        "before": 181,
+        "after": 175,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "override",
+        "seq": 143507,
+        "revision": 8,
+        "before": 171,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143508,
+        "revision": 9,
+        "before": 347,
+        "after": 342,
+        "sawBoth": true,
+        "during": 2
+      },
+      {
+        "kind": "override",
+        "seq": 143509,
+        "revision": 10,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143510,
+        "revision": 11,
+        "before": 174,
+        "after": 182,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "override",
+        "seq": 143511,
+        "revision": 12,
+        "before": 171,
+        "after": 170,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143512,
+        "revision": 13,
+        "before": 173,
+        "after": 176,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143513,
+        "revision": 14,
+        "before": 171,
+        "after": 170,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143514,
+        "revision": 15,
+        "before": 176,
+        "after": 177,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143515,
+        "revision": 16,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143516,
+        "revision": 17,
+        "before": 348,
+        "after": 350,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143517,
+        "revision": 18,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143518,
+        "revision": 19,
+        "before": 176,
+        "after": 179,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "override",
+        "seq": 143519,
+        "revision": 20,
+        "before": 171,
+        "after": 171,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "plan",
+        "seq": 143520,
+        "revision": 21,
+        "before": 174,
+        "after": 174,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143521,
+        "revision": 22,
+        "before": 172,
+        "after": 171,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "plan",
+        "seq": 143522,
+        "revision": 23,
+        "before": 178,
+        "after": 176,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143523,
+        "revision": 24,
+        "before": 171,
+        "after": 170,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143524,
+        "revision": 25,
+        "before": 352,
+        "after": 344,
+        "sawBoth": false,
+        "during": 2
+      },
+      {
+        "kind": "override",
+        "seq": 143525,
+        "revision": 26,
+        "before": 171,
+        "after": 171,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "plan",
+        "seq": 143526,
+        "revision": 27,
+        "before": 182,
+        "after": 177,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "override",
+        "seq": 143527,
+        "revision": 28,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143528,
+        "revision": 29,
+        "before": 179,
+        "after": 181,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "override",
+        "seq": 143529,
+        "revision": 30,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143530,
+        "revision": 31,
+        "before": 175,
+        "after": 175,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143531,
+        "revision": 32,
+        "before": 171,
+        "after": 172,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "plan",
+        "seq": 143532,
+        "revision": 33,
+        "before": 347,
+        "after": 346,
+        "sawBoth": false,
+        "during": 2
+      },
+      {
+        "kind": "override",
+        "seq": 143533,
+        "revision": 34,
+        "before": 171,
+        "after": 171,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "plan",
+        "seq": 143534,
+        "revision": 35,
+        "before": 176,
+        "after": 173,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143535,
+        "revision": 36,
+        "before": 171,
+        "after": 170,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143536,
+        "revision": 37,
+        "before": 176,
+        "after": 176,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143537,
+        "revision": 38,
+        "before": 171,
+        "after": 170,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143538,
+        "revision": 39,
+        "before": 184,
+        "after": 179,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143539,
+        "revision": 40,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143540,
+        "revision": 41,
+        "before": 348,
+        "after": 349,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "override",
+        "seq": 143541,
+        "revision": 42,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143542,
+        "revision": 43,
+        "before": 179,
+        "after": 175,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "override",
+        "seq": 143543,
+        "revision": 44,
+        "before": 171,
+        "after": 171,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "plan",
+        "seq": 143544,
+        "revision": 45,
+        "before": 176,
+        "after": 174,
+        "sawBoth": false,
+        "during": 2
+      },
+      {
+        "kind": "override",
+        "seq": 143545,
+        "revision": 46,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143546,
+        "revision": 47,
+        "before": 175,
+        "after": 176,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143547,
+        "revision": 48,
+        "before": 171,
+        "after": 170,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143548,
+        "revision": 49,
+        "before": 345,
+        "after": 348,
+        "sawBoth": false,
+        "during": 2
+      },
+      {
+        "kind": "override",
+        "seq": 143549,
+        "revision": 50,
+        "before": 171,
+        "after": 170,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143550,
+        "revision": 51,
+        "before": 176,
+        "after": 182,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "override",
+        "seq": 143551,
+        "revision": 52,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143552,
+        "revision": 53,
+        "before": 180,
+        "after": 177,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "override",
+        "seq": 143553,
+        "revision": 54,
+        "before": 170,
+        "after": 171,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "plan",
+        "seq": 143554,
+        "revision": 55,
+        "before": 179,
+        "after": 178,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143555,
+        "revision": 56,
+        "before": 171,
+        "after": 172,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "plan",
+        "seq": 143556,
+        "revision": 57,
+        "before": 349,
+        "after": 343,
+        "sawBoth": true,
+        "during": 2
+      },
+      {
+        "kind": "override",
+        "seq": 143557,
+        "revision": 58,
+        "before": 172,
+        "after": 171,
+        "sawBoth": false,
+        "during": 0
+      },
+      {
+        "kind": "plan",
+        "seq": 143558,
+        "revision": 59,
+        "before": 176,
+        "after": 174,
+        "sawBoth": false,
+        "during": 1
+      },
+      {
+        "kind": "override",
+        "seq": 143559,
+        "revision": 60,
+        "before": 171,
+        "after": 84,
+        "sawBoth": false,
+        "during": 1
+      }
+    ]
+  },
+  "generator": {
+    "latenessMs": {
+      "count": 123000,
+      "p50": 0.810273,
+      "p95": 1.796655,
+      "p99": 2.048421,
+      "max": 7.13552
+    },
+    "queueingMs": {
+      "count": 123000,
+      "p50": 0.000833,
+      "p95": 0.001458,
+      "p99": 0.002625,
+      "max": 1.3455
+    },
+    "eventLoopDelayP99Ms": 1.0837749999999993,
+    "cpuMs": {
+      "user": 16064,
+      "system": 3844
+    },
+    "rssBytes": 801767424,
+    "connectionsOpened": 169
+  },
+  "server": {
+    "exitCode": 0,
+    "metrics": {
+      "eventLoopDelayMs": {
+        "p50": 0.07,
+        "p99": 1.19,
+        "max": 98.66
+      },
+      "cpuMs": {
+        "user": 22950,
+        "system": 3628
+      },
+      "rssBytes": 291143680,
+      "statuses": {
+        "200": 143543,
+        "201": 18
+      }
+    },
+    "database": {
+      "level": 30,
+      "time": 1797280993582,
+      "sqlite": "3.54.1",
+      "profile": "acceptance",
+      "generatorVersion": "1",
+      "settings": {
+        "journalMode": "wal",
+        "synchronous": 2,
+        "foreignKeys": 1,
+        "recursiveTriggers": 1,
+        "busyTimeoutMs": 25,
+        "walAutocheckpoint": 1000,
+        "fullfsync": 0,
+        "checkpointFullfsync": 0
+      },
+      "msg": "database verified"
+    }
+  },
+  "writeLatencyMs": {
+    "count": 60,
+    "p50": 2.505583,
+    "p95": 5.706292,
+    "p99": 12.075333,
+    "max": 12.075333
+  },
+  "writeLatenessMs": {
+    "count": 60,
+    "p50": 1.263958,
+    "p95": 1.782125,
+    "p99": 2.021375,
+    "max": 2.021375
+  },
+  "writesSentInDrain": 0,
+  "walBytes": {
+    "before": 0,
+    "after": 1170112
+  },
+  "historyError": null,
+  "exitCode": 0,
+  "claim": "meets R2 on this machine and workload",
+  "acceptanceRun": true,
+  "validity": {
+    "valid": true,
+    "reasons": []
+  },
+  "correctness": {
+    "correct": true,
+    "reasons": []
+  },
+  "performance": {
+    "judged": true,
+    "met": true,
+    "reasons": [],
+    "evaluationsPerSecond": 2049.95,
+    "latencyMs": {
+      "fromDispatch": {
+        "count": 123000,
+        "p50": 0.595167,
+        "p95": 1.04825,
+        "p99": 2.273542,
+        "max": 10.881375
+      },
+      "fromDue": {
+        "count": 123000,
+        "p50": 1.485385,
+        "p95": 2.424649,
+        "p99": 3.560129,
+        "max": 12.210958
+      }
+    }
+  },
+  "targets": {
+    "perSecond": 2000,
+    "p50": 5,
+    "p95": 10,
+    "p99": 20
+  },
+  "minima": {
+    "beforeAndAfter": 50,
+    "overlapReads": 10,
+    "overlapEdits": 3,
+    "combination": 10
+  },
+  "checker": {
+    "verdict": "pass",
+    "counts": {
+      "reads": 143500,
+      "writes": 60,
+      "checkedReads": 143500,
+      "checkedWrites": 60,
+      "unchecked": 0,
+      "overlappingReads": 554,
+      "changes": 60
+    },
+    "findings": {},
+    "scheduleChecked": true,
+    "first": []
+  }
+}
