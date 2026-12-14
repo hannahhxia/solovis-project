@@ -114,3 +114,5 @@ Routine choices within D15 and D17, not owner decisions.
 - **The browser checks every response against the shared schema** with TypeBox's interpreting `Value.Check`, which needs no `eval` under the security policy.
 - **An edit is unknown unless the server confirms it either way.** A refusal counts only with a matching status and `details.outcome: "not_committed"`. A conflict or unknown outcome marks results elsewhere on screen as possibly stale.
 - **Unsaved drafts are kept through failures but not through navigation.**
+- **The account page shows each plan grant beside the override,** as stored data, so a revocation can be told from a plan that does not grant. The page never works out what the account gets; only the check does.
+- **The check page forgets its result on leaving,** and marks one out of date if a policy change is learned of while it is shown.

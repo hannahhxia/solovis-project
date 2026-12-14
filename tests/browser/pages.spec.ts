@@ -1,0 +1,112 @@
+// M4-T03 to T05: the three workflows in the built app against the real API.
+// The tests share one database, so each uses its own plan or account.
+import { expect, test, type Page } from '@playwright/test';
+
+const row = (page: Page, key: string) => page.getByRole('region', { name: key });
+const current = (page: Page, key: string) => row(page, key).getByText(/^Current:/);
+
+async function setValue(page: Page, key: string, value: string, start: 'Edit' | RegExp = 'Edit') {
+  await row(page, key).getByRole('button', { name: start }).click();
+  await row(page, key).getByLabel('Value').fill(value);
+  await row(page, key)
+    .getByRole('button', { name: /^(Save|Create)/ })
+    .click();
+}
+
+test('adds, changes and removes a plan grant, and it stays after a reload', async ({ page }) => {
+  await page.goto('/plans');
+  await page.getByRole('link', { name: 'Enterprise' }).click();
+  await expect(current(page, 'users.max')).toHaveText('Current: Not granted');
+
+  // A new entry is answered 201, which must read as saved.
+  await setValue(page, 'users.max', '25', /^Add grant/);
+  await expect(row(page, 'users.max').getByText('Saved.')).toBeVisible();
+  await expect(current(page, 'users.max')).toHaveText('Current: 25');
+
+  await setValue(page, 'users.max', '0');
+  await expect(current(page, 'users.max')).toHaveText('Current: 0');
+  await page.reload();
+  await expect(current(page, 'users.max')).toHaveText('Current: 0');
+
+  await row(page, 'users.max').getByRole('button', { name: 'Remove grant' }).click();
+  await row(page, 'users.max').getByRole('button', { name: 'Confirm removal' }).click();
+  await expect(current(page, 'users.max')).toHaveText('Current: Not granted');
+});
+
+test('searches and pages through accounts', async ({ page }) => {
+  await page.goto('/accounts');
+  const results = page.getByRole('listitem').filter({ hasText: /acct_\d+, plan/ });
+  await expect(results).toHaveCount(20);
+  const first = await results.first().innerText();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  // Forty demo accounts: the second page is the last.
+  await expect(results.first()).not.toHaveText(first, { useInnerText: true });
+  await expect(results).toHaveCount(20);
+  await expect(page.getByRole('button', { name: 'Next page' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  await page.getByLabel('Search by name or account ID').fill('acct_000001');
+  await expect(results).toHaveCount(1);
+  await results.getByRole('link').click();
+  await expect(page).toHaveURL(/\/accounts\/acct_000001$/);
+});
+
+test('overrides an account, and the check explains each result', async ({ page }) => {
+  const key = 'portfolios.max';
+  const check = async () => {
+    await page.getByRole('link', { name: 'Check entitlement' }).click();
+    await page.getByLabel('Search by name or account ID').fill('acct_000002');
+    const select = page.getByRole('button', { name: /^Select / });
+    await expect(select).toHaveCount(1);
+    await select.click();
+    await page.getByLabel('Capability').selectOption(key);
+    await page.getByRole('button', { name: 'Check' }).click();
+    return page.getByRole('region', { name: 'Result' });
+  };
+
+  await page.goto('/accounts/acct_000002');
+  await expect(current(page, key)).toHaveText('Current: No override (plan applies)');
+  await setValue(page, key, '0', /^Add override/);
+  await expect(current(page, key)).toHaveText('Current: Override: 0');
+  let result = await check();
+  await expect(result).toContainText('Allowed');
+  await expect(result).toContainText('Value0');
+  await expect(result).toContainText('Decided byThe account’s override');
+
+  await page.goto('/accounts/acct_000002');
+  await row(page, key).getByRole('button', { name: 'Edit' }).click();
+  await row(page, key).getByLabel('Override').selectOption('revoke');
+  await row(page, key).getByRole('button', { name: 'Save' }).click();
+  await expect(current(page, key)).toHaveText('Current: Revoked');
+  result = await check();
+  await expect(result).toContainText('Denied');
+  await expect(result).toContainText('Account overrideRevoke');
+
+  await page.goto('/accounts/acct_000002');
+  await row(page, key).getByRole('button', { name: 'Remove override' }).click();
+  await row(page, key).getByRole('button', { name: 'Confirm removal' }).click();
+  await expect(current(page, key)).toHaveText('Current: No override (plan applies)');
+  result = await check();
+  await expect(result).toContainText('Decided byThe plan’s grant');
+});
+
+test('does not overwrite an edit made elsewhere', async ({ page, context }) => {
+  const other = await context.newPage();
+  await page.goto('/plans/free');
+  await other.goto('/plans/free');
+  const key = 'portfolios.max';
+  await row(page, key).getByRole('button', { name: 'Edit' }).click();
+  await row(page, key).getByLabel('Value').fill('11');
+
+  await setValue(other, key, '22');
+  await expect(current(other, key)).toHaveText('Current: 22');
+
+  await row(page, key).getByRole('button', { name: 'Save' }).click();
+  await expect(row(page, key).getByRole('alert')).toContainText(
+    'Now on the server: 22. Your draft: 11.',
+  );
+  await row(page, key).getByRole('button', { name: 'Review my draft against this' }).click();
+  await row(page, key).getByRole('button', { name: 'Save' }).click();
+  await expect(current(page, key)).toHaveText('Current: 11');
+});

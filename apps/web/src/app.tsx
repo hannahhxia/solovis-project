@@ -3,7 +3,11 @@ import { useEffect, useRef } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router';
 import { IdentityPicker, IdentityProvider } from './identity';
 import { PolicyChangesProvider } from './policy-changes';
-import { AccountPage, AccountsPage, CheckPage, PlanPage, PlansPage } from './pages/placeholders';
+import { AccountPage } from './accounts/account-page';
+import { AccountsPage } from './accounts/accounts-page';
+import { CheckPage } from './check/check-page';
+import { PlanPage } from './plans/plan-page';
+import { PlansPage } from './plans/plans-page';
 
 const DESTINATIONS = [
   ['/plans', 'Plans'],

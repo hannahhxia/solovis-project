@@ -2,7 +2,8 @@
 import type { Capability, HistoryEntry } from '@solovis/shared';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { Entry } from '../api/client';
-import { valueOf, type Draft, type Target } from './draft';
+import { describeEntry } from './describe';
+import type { Draft, Target } from './draft';
 import { useEntryEditor, type EntryEditorState, type Refresh } from './use-entry-editor';
 
 export interface EntryEditorProps {
@@ -13,19 +14,14 @@ export interface EntryEditorProps {
   /** The page read `entry` came from: `useRead().version`. */
   readonly version: number;
   readonly refresh: Refresh;
+  /** Extra context under the current value. */
+  readonly note?: string;
 }
 
 const BUTTON = 'rounded border border-slate-500 bg-white px-3 py-1 disabled:opacity-50';
 const PRIMARY =
   'rounded border border-slate-900 bg-slate-900 px-3 py-1 text-white disabled:opacity-50';
 const FIELD = 'rounded border border-slate-400 bg-white px-2 py-1';
-
-export function describeEntry(target: Target, entry: Entry | null): string {
-  if (entry === null) return target.kind === 'plan' ? 'Not granted' : 'No override (plan applies)';
-  const value = valueOf(entry);
-  const text = value === null ? 'Revoked' : value === true ? 'Granted' : String(value);
-  return target.kind === 'plan' ? text : value === null ? text : `Override: ${text}`;
-}
 
 const nounOf = (target: Target) => (target.kind === 'plan' ? 'grant' : 'override');
 
@@ -56,7 +52,7 @@ function useKeepFocus(phase: string, doubtful: boolean) {
   return { area, onFocus };
 }
 
-function Row({ capability, target, entry, version, refresh }: EntryEditorProps) {
+function Row({ capability, target, entry, version, refresh, note }: EntryEditorProps) {
   const editor = useEntryEditor(capability, target, entry, version, refresh);
   const heading = useId();
   const { area, onFocus } = useKeepFocus(editor.phase.name, editor.doubtful);
@@ -73,6 +69,7 @@ function Row({ capability, target, entry, version, refresh }: EntryEditorProps) 
         <strong>{describeEntry(target, editor.shown)}</strong>
         {editor.doubtful ? ' (may be out of date)' : ''}
       </p>
+      {note === undefined ? null : <p className="text-sm text-slate-600">{note}</p>}
       <div ref={area} className="mt-2 space-y-2" onFocus={onFocus}>
         <Controls capability={capability} target={target} editor={editor} />
       </div>

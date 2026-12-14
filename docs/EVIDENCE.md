@@ -273,6 +273,18 @@ Frozen for the page tasks: `EntryEditor` (capability, target, entry, `version` f
 
 **Approved by the owner on 2026-12-14, at `9c5442a`:** M4-T01 and M4-T02 are Verified, with the limitations above accepted, including that the last fixes were not independently re-checked. No push or merge was authorized.
 
+### M4-T03 to T05 plan, account and check pages
+
+Ready for verification.
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| T03: every capability shown with its grant or absence, zero included; add, change and remove through the shared editor | `npm run verify`; `npm run test:browser` | E1 | 1713 tests and 9 browser tests passed | `apps/web/test/pages.test.tsx`, `tests/browser/pages.spec.ts` | the commit adding this | Not yet reviewed |
+| T04: search waits 250 ms and drops late answers, pages both ways; overrides grant, revoke and removal, told apart from a plan that does not grant | same | E1 | Passed | same | same | Not yet reviewed |
+| T05: the server's answer shown in full; cleared on a new selection, marked out of date after a policy change; late and mismatched answers ignored | same | E1 | Passed | same | same | Not yet reviewed |
+
+Not covered: history on these pages (M4-T06); recovery from a lost response in a real browser (M4-T07); catalogs or plan lists large enough to need paging.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
