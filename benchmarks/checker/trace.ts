@@ -69,6 +69,12 @@ export interface TraceFinal {
   /** All history, ascending by ID. */
   readonly history: readonly TraceHistoryRow[];
   readonly current: readonly TraceCurrentRow[];
+  /**
+   * Requests dispatched, counted at dispatch rather than from the records
+   * written. Without it a dropped read record cannot be detected, so the
+   * checker treats a trace that omits it as invalid evidence.
+   */
+  readonly requestCount?: number;
 }
 
 export type TraceRecord = TraceHeader | TraceRequest | TraceFinal;

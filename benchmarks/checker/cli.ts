@@ -1,0 +1,41 @@
+/**
+ * `node benchmarks/checker/cli.ts <trace> --manifest <path> [--actors a,b]`
+ *
+ * Exit 0 pass, 1 correctness failure, 3 invalid or incomplete evidence (also
+ * for any usage, file or checker error). Invalid evidence outranks failure (O23).
+ */
+import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { checkTrace } from './check.ts';
+
+const SHOWN = 20;
+const EXIT = { pass: 0, 'correctness-failure': 1, 'invalid-evidence': 3 } as const;
+
+try {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { manifest: { type: 'string' }, actors: { type: 'string' } },
+  });
+  const [trace, ...rest] = positionals;
+  if (trace === undefined || rest.length > 0 || values.manifest === undefined) {
+    throw new Error('usage: cli.ts <trace> --manifest <path> [--actors a,b]');
+  }
+  const report = checkTrace(
+    readFileSync(trace, 'utf8'),
+    readFileSync(values.manifest, 'utf8'),
+    values.actors === undefined ? {} : { actors: values.actors.split(',') },
+  );
+  const byCode: Record<string, number> = {};
+  for (const { code } of report.findings) byCode[code] = (byCode[code] ?? 0) + 1;
+  console.log(JSON.stringify({ verdict: report.verdict, counts: report.counts, findings: byCode }));
+  for (const finding of report.findings.slice(0, SHOWN)) {
+    console.log(`${finding.kind} ${finding.code}: ${finding.message}`);
+  }
+  if (report.findings.length > SHOWN) {
+    console.log(`... ${String(report.findings.length - SHOWN)} more`);
+  }
+  process.exitCode = EXIT[report.verdict];
+} catch (error) {
+  console.error(error instanceof Error ? error.message : 'checker error');
+  process.exitCode = EXIT['invalid-evidence'];
+}
