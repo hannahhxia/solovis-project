@@ -339,10 +339,22 @@ database per run, so `--repeat-each` is not supported.
 
 | Re-check of `5c7120c` | full suite; two tests repeated 220 times between them; 9 faults | E1 | Accept: all findings but the fail-safe one closed, no new flakiness or false pass | none saved | `5c7120c` | Independent agent |
 
+### M4 fixes after the gate request
+
+A second assistant reviewed M4 at the owner's request and committed four fixes,
+`0e31beb`. They change code of tasks already Verified (M4-T02 and the editor
+pages built on it), so approving the gate also accepts these changes.
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| "Saved" only for an answer matching the edit; redirects refused; conflict review uses the refreshed entry; focus returns after a failed recovery | as reported: `verify`, `test:e2e`, five Chromium probes | E1 | 1753 and 18 passed; negative suite not run; probes not saved | web tests | `0e31beb` | Next rows |
+| Check of `0e31beb` by the lead, who did not write it | diff; `verify`, `test:e2e`, `verify:negative`; 429 real saves over nine capabilities; 12 faults | E1 | No defect in the fixes; 1753, 18, 7 of 7; no real save read as unknown; 7 faults unnoticed by any test | none saved | `0e31beb` | Lead |
+| Tests for those checks | `npm run verify`; same faults | E1 | 11 of 12 caught; the effect comparison is also covered by the value comparison | `apps/web/test/client.test.ts` | `2833bbd` | Lead |
+
 ## M4 gate
 
-Awaiting the owner. M4-T01 to T06 are Verified; M4-T07 is Ready for
-verification. Checks at the commit adding this: `npm run verify` 1750 tests,
+Awaiting the owner. M4-T01 to T06 are Verified (changed since, see above);
+M4-T07 is Ready for verification. Checks at `2833bbd`: `npm run verify` 1763 tests,
 `verify:negative` 7 of 7, `test:e2e` 18 passed. The built server, started as
 `npm start` does, answered `/` and a direct page link with the UI, the plan list
 as JSON and an unknown API address with 404, and stopped cleanly.
@@ -360,7 +372,9 @@ as JSON and an unknown API address with 404, and stopped cleanly.
 Limits: Chromium on macOS arm64 only; not in CI and not pushed, so no Linux x64
 run of M3 or M4; no screen-reader trial; a conflict or unknown result from a
 save whose page was left is never shown; a hung plan read can delay an account
-row's refresh by up to 5 s.
+row's refresh by up to 5 s; after an unknown outcome, the server value in that
+notice is from its own read and is not updated by later page reads (saving
+against it is refused as a conflict).
 
 ## Actual time
 
