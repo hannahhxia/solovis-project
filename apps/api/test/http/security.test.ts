@@ -205,9 +205,12 @@ describe('Origin', () => {
 });
 
 describe('Sec-Fetch-Site', () => {
-  it('refuses cross-site requests to the API, even without an Origin', async () => {
-    await refused({ headers: ['sec-fetch-site: cross-site'] }, 'cross_site');
-  });
+  it.each([EVALUATION, '/v1/history', '/health/ready', '/v1/nothing'])(
+    'refuses a cross-site request for %s, even without an Origin',
+    async (url) => {
+      await refused({ url, headers: ['sec-fetch-site: cross-site'] }, 'cross_site');
+    },
+  );
 
   it.each(['same-origin', 'same-site', 'none'])('allows %s', async (site) => {
     expect((await send({ headers: [`sec-fetch-site: ${site}`] })).status).toBe(200);

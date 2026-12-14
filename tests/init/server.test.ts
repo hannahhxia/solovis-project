@@ -56,6 +56,9 @@ describe('server process', () => {
     });
     try {
       const base = await running.listening();
+      // Fastify logs every address it bound: a wider bind would list more.
+      const bound = running.output().matchAll(/Server listening at ([^"\s]+)/g);
+      expect(Array.from(bound, (match) => match[1])).toEqual([base]);
       // Before listening: what was verified.
       expect(running.output()).toMatch(
         /"sqlite":"3\.54\.1","profile":"demo",.*"journalMode":"wal","synchronous":2,.*"busyTimeoutMs":25,.*"msg":"database verified"/,
