@@ -238,6 +238,13 @@ describe('account search', () => {
     expect((await page('?search=quartz+cap')).items.map((a) => a.id)).toEqual(['p1']);
   });
 
+  it('orders equal names by ID, even when one is found by its ID', async () => {
+    // `p9` is reached through the ID index first, but sorts second.
+    addAccount('p9', 'p9');
+    addAccount('a-p9', 'p9');
+    expect((await page('?search=p9')).items.map((account) => account.id)).toEqual(['a-p9', 'p9']);
+  });
+
   it('treats wildcard and escape characters as ordinary text', async () => {
     addAccount('w1', '100% Fund');
     addAccount('w2', '1000 Fund');
