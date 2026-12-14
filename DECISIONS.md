@@ -32,7 +32,7 @@ Human owner retains material decisions, scope cuts, verification/gate approval a
 - Plan and override routes return their own entry types.
 - Actors are fixed simulated identifiers, not names or authenticated identities. Besides identifier syntax, M2/M3 enforce the configured allowlist and reject empty, invalid or ambiguous values; an omitted header maps to null.
 - Text rejects unpaired surrogates, keeps all other Unicode, applies code-point limits and is never silently normalized. M2 must also reject invalid UTF-8 request bytes rather than let decoding replace them.
-- **Union serialization (settled in M2-T01):** Fastify's schema serializer costs about 0.55 µs per evaluation response against 0.24 µs for `JSON.stringify` (E1, 300,000 iterations), negligible at 2,000 responses/s. Kept: it also refuses a body with unexpected fields, which the error handler turns into the safe 500 envelope. No separate response validation pass.
+- **Union serialization (settled in M2-T01):** Fastify's schema serializer costs more per evaluation response than `JSON.stringify`, which was judged negligible at 2,000 responses/s (an early timing that no committed script reproduces, so no figures are claimed). Kept: it also refuses a body with unexpected fields, which the error handler turns into the safe 500 envelope. No separate response validation pass.
 
 ## Seed fixtures sit beside the manifest (M1-T05, 13 December 2026)
 

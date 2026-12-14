@@ -552,7 +552,7 @@ T07 commit; benchmark rows are from `69bbbea`.
 
 | Requirement | Runnable evidence or artifact |
 |---|---|
-| R1 plan grants and overrides, isolation | `apps/api/test/domain/resolver.test.ts`, `tests/domain/resolver.property.test.ts`, `apps/api/test/http/evaluation.test.ts`, `mutation.test.ts` ("without touching anyone else") |
+| R1 plan grants and overrides, isolation | `apps/api/test/domain/resolver.test.ts`, `tests/domain/resolver.property.test.ts`, `apps/api/test/http/evaluation.test.ts`, `mutation.test.ts` ("without touching anyone else"), `tests/domain/evaluation-query.test.ts` |
 | R2 performance while editing | `npm run benchmark`; `docs/evidence/m5-t06/` (M5-T06) |
 | R2 every decision and explanation checked | `benchmarks/checker/`, `tests/checker/`; the M5-T06 run and its audit |
 | R4 typed values | resolver and evaluation tests for boolean, integer and enum; `tests/browser/pages.spec.ts` (integer), `recovery.spec.ts` (boolean and enum) |
@@ -592,6 +592,46 @@ measured on the reference Mac only; branch protection not checked (it needs repo
 
 **Approved by the owner on 2026-12-14, at `4502199`:** M5-T07 is Verified, with
 the open items above accepted.
+
+## M5-T08 — audit of core acceptance
+
+An independent agent audited `47ca4db` on 2026-12-14. Verdict: accept after fixes
+to tests and documents; no defect found in the write transaction or the security
+boundary, by reading and by its own probes. Rows follow the order of
+`REQUIREMENTS.md`; paths without a prefix are under `apps/api/test/`.
+
+| AC | Result | Evidence |
+|---|---|---|
+| R1.1 sets of features and limits | Pass | `http/mutation.test.ts`, `tests/browser/pages.spec.ts`, `recovery.spec.ts` |
+| R1.2 to R1.4 plan grant, override grant, override revoke | Pass | `http/evaluation.test.ts`, exact bodies |
+| R1.5 isolation | Pass | `tests/domain/evaluation-query.test.ts`, `http/mutation.test.ts` "without touching anyone else" (strengthened after the audit) |
+| R2.1 load targets | Pass at `69bbbea` | `docs/evidence/m5-t06/` |
+| R2.2 every decision correct during edits | Pass, within the M5-T06 limits | the recount; `tests/failure/faults.test.ts` "one edit seen from both sides" |
+| R3.1 working application | Pass | the other rows; the clean checkout below |
+| R4.1 to R4.3 numeric limit, tier, typed overrides | Pass | `http/evaluation.test.ts`, `services/management.test.ts` (unknown tier, added after the audit) |
+| R5.1 explanation | Pass | `http/evaluation.test.ts`, whole-body comparison |
+| R6.1 to R6.3 edit, refuse, no partial write | Pass | `http/mutation.test.ts`, `history.test.ts`, `remove.test.ts`, `services/management.test.ts`, `tests/failure/faults.test.ts` |
+| R7.1 to R7.3 operate in the UI | Pass, Chromium only | `tests/browser/`; the auditor's own walkthrough |
+| Q1.1 tests findable, coverage and reasoning clear | **Open** | A written test strategy is M6-T01 |
+| Q1.2 claims backed by runnable evidence | Pass after fix | An unreproducible timing figure was removed from `DECISIONS.md` |
+| Q2.1 quality enforced | Pass | `npm run verify`, CI |
+| Q2.2 pick up, run, verify, release | **Open** | Reviewer README and release steps are M6-T01 and M6-T03 |
+| Q2.3 definition of done | Pass by inspection | `TASKS.md` section 11 |
+
+**Fixed after the audit** (not re-reviewed): the isolation test now compares the
+other accounts while the grant is in force, where a leaked revoke had been
+invisible; an unknown or wrongly cased tier is now refused by a named test, where
+only one property test had covered it; seven test files got header comments; a
+stale README line. Both new checks were shown to fail against a planted fault.
+**Left as is:** a traversal request such as `/assets/%2e%2e/x` answers 400 naming
+`/body`; nothing is disclosed.
+
+**Performance evidence still applies:** since `69bbbea` nothing changed under
+`apps/*/src`, `packages/`, the load, checker or report code or the lockfile. The
+only change under `tests/reference` is a header comment in one test file.
+
+**Not checked by anyone:** Linux beyond the owner-reported CI runs, a screen
+reader, other browsers, override edits seen from both sides under load.
 
 ## Actual time
 

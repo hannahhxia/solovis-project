@@ -1,3 +1,4 @@
+/** The checker rejects a wrong starting state even when the trace agrees with itself (O26). */
 import { expect, it } from 'vitest';
 import { checkSeedBaseline } from '../../benchmarks/load/baseline.ts';
 import { demoDatabase } from '../support/policy-db.ts';

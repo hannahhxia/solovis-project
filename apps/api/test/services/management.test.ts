@@ -1,3 +1,4 @@
+/** The edit service: tokens, no-ops, refusals and atomicity of policy with history (R6, D5, D16). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   demoDatabase,
@@ -42,7 +43,11 @@ const hot = () => demo.fixtures.hotCapabilityKey;
 const absent = () => 'exports.monthly';
 const common = { actor: null, reason: null } as const;
 
-const planEdit = (value: number | null, expectedRevision: number | null, key = hot()): Edit => ({
+const planEdit = (
+  value: number | string | null,
+  expectedRevision: number | null,
+  key = hot(),
+): Edit => ({
   ...common,
   subjectKind: 'plan',
   subjectId: 'pro',
@@ -202,6 +207,16 @@ describe('refusals', () => {
     [
       'a value of the wrong type',
       () => overrideEdit({ effect: 'grant', value: true }, null),
+      '/body/value',
+    ],
+    [
+      'an enum value outside the options',
+      () => overrideEdit({ effect: 'grant', value: 'platinum' }, null, 'support.tier'),
+      '/body/value',
+    ],
+    [
+      'an enum value in the wrong case',
+      () => planEdit('Realtime', 0, 'data.refresh'),
       '/body/value',
     ],
   ])('rejects %s', (_, edit, path) => {

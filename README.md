@@ -31,7 +31,7 @@ Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci
 | `npm run lint` | ESLint (type-checked rules, module boundaries, oracle import restriction), zero warnings | Implemented |
 | `npm test` / `npm run test:coverage` | Vitest unit/property/tooling tests / with V8 coverage in `coverage/` | Implemented |
 | `npm run probes` | SQLite compatibility, source-aware JSON parsing and stack smoke probes | Implemented (M0-T02/T03) |
-| `npm run build` | Builds shared, API and web | Implemented (no application behavior yet) |
+| `npm run build` | Builds shared, API and web | Implemented |
 | `npm run verify:negative` | Shows that verify fails on deliberate violations, using a temporary copy of the tree | Implemented |
 | `npm run dev` | Serve the web UI at `http://127.0.0.1:5173`, proxying the API on port 3000 | Implemented (M4) |
 | `npm run dev:api` | The API for `npm run dev`, accepting the UI's origin; needs `npm run db:init` and `npm run build` first | Implemented (M4-T01) |

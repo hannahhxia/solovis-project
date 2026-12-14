@@ -167,6 +167,8 @@ describe('override PUT', () => {
       body: { entry: { effect: 'grant', value: 7, revision: 1 } },
     });
     expect(await evaluate(ACCOUNT, 'exports.monthly')).toMatchObject({ value: 7 });
+    // Compared while the grant is in force: a leaked revoke would look unchanged.
+    expect((await others()).map((decision) => decision.value)).toStrictEqual(before);
     const revoked = await put(url, { effect: 'revoke', expectedRevision: 1 });
     expect(revoked.body).toStrictEqual({
       changed: true,

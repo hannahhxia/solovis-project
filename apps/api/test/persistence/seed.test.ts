@@ -1,3 +1,4 @@
+/** Seed profiles: deterministic, stored exactly as their manifest says, and all or nothing (I4, I5, M1-T05). */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

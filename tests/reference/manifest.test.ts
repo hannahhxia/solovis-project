@@ -1,3 +1,4 @@
+/** The seed manifest format that the independent reference model reads (O26). */
 import { describe, expect, it } from 'vitest';
 import { ManifestError, parseSeedManifest, readSeedManifest } from './manifest.ts';
 import type { SeedManifest } from './manifest.ts';

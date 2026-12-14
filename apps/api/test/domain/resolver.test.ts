@@ -1,3 +1,4 @@
+/** The pure resolver: precedence between plan, override and default for each type, boundaries, and refusal of invalid stored policy (R1, R4, R5, D4). */
 import {
   EvaluationResponse,
   type BenefitValue,

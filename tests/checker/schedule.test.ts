@@ -1,3 +1,4 @@
+/** The checker holds a capture to its planned arrivals: none missing, extra or altered (O26). */
 import { describe, expect, it } from 'vitest';
 import { scheduleMismatch, type ScheduledRequest } from '../../benchmarks/checker/schedule.ts';
 import type { TraceRequest } from '../../benchmarks/checker/trace.ts';

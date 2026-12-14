@@ -1,3 +1,4 @@
+/** The exact first line of the README (R3 acceptance criterion 4). */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkReadmeFirstLine } from '../../scripts/lib/readme-first-line.ts';
