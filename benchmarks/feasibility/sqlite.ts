@@ -49,38 +49,103 @@ try {
     )
     .pluck()
     .get() as string;
-  catalog.close();
+  const readPolicy = catalog
+    .prepare(
+      "SELECT effect, value, revision FROM account_overrides WHERE account_id = 'acct_000001' AND capability_key = ?",
+    )
+    .raw();
+  const revisionOfHistory = catalog
+    .prepare('SELECT COALESCE(MAX(id), 0) FROM policy_history')
+    .pluck();
   let grant = false;
-  for (const hold of HOLDS_MS) {
-    const statuses: Record<string, number> = {};
-    const latency: number[] = [];
-    for (let trial = 0; trial < TRIALS; trial += 1) {
-      const holder = spawn(
-        process.execPath,
-        ['benchmarks/feasibility/lock-holder.ts', server.databasePath, String(hold)],
-        { stdio: ['ignore', 'pipe', 'inherit'] },
-      );
-      const exited = once(holder, 'close');
-      await once(holder.stdout, 'data');
-      grant = !grant;
-      const start = now();
-      const response = await fetch(url + capability, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(
-          grant
-            ? { effect: 'grant', value: true, expectedRevision: revision }
-            : { effect: 'revoke', expectedRevision: revision },
-        ),
+  try {
+    for (const hold of HOLDS_MS) {
+      const statuses: Record<string, number> = {};
+      const latency: number[] = [];
+      const releaseBeforeResponse: boolean[] = [];
+      const keepUntilResponse = hold >= 50;
+      for (let trial = 0; trial < TRIALS; trial += 1) {
+        const before = [readPolicy.all(capability), revisionOfHistory.get()];
+        const holder = spawn(
+          process.execPath,
+          [
+            'benchmarks/feasibility/lock-holder.ts',
+            server.databasePath,
+            String(hold),
+            keepUntilResponse ? 'acknowledged' : 'timed',
+          ],
+          { stdio: ['pipe', 'pipe', 'inherit'] },
+        );
+        const exited = once(holder, 'close');
+        let output = '';
+        holder.stdout.on('data', (chunk: Buffer) => {
+          output += chunk.toString();
+        });
+        try {
+          await once(holder.stdout, 'data', { signal: AbortSignal.timeout(5_000) });
+          if (!output.includes('locked\n')) throw new Error('lock holder did not acquire a lock');
+          grant = !grant;
+          const start = now();
+          const response = await fetch(url + capability, {
+            method: 'PUT',
+            redirect: 'error',
+            signal: AbortSignal.timeout(2_000),
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(
+              grant
+                ? { effect: 'grant', value: true, expectedRevision: revision }
+                : { effect: 'revoke', expectedRevision: revision },
+            ),
+          });
+          const body = (await response.json()) as {
+            entry?: { revision: number };
+            changed?: boolean;
+            error?: { code?: string; details?: { outcome?: string } };
+          };
+          latency.push(ms(start));
+          statuses[String(response.status)] = (statuses[String(response.status)] ?? 0) + 1;
+          releaseBeforeResponse.push(output.includes('released\n'));
+          if (keepUntilResponse) holder.stdin.end('release\n');
+          const [code] = (await exited) as [number | null];
+          if (code !== 0 || !output.includes('released\n'))
+            throw new Error('lock holder failed to release');
+          const after = [readPolicy.all(capability), revisionOfHistory.get()];
+          if (response.status === 503) {
+            if (
+              body.error?.code !== 'storage_unavailable' ||
+              body.error.details?.outcome !== 'not_committed' ||
+              JSON.stringify(after) !== JSON.stringify(before)
+            ) {
+              throw new Error('lock rejection changed state or had the wrong outcome');
+            }
+            grant = !grant;
+          } else if (
+            !keepUntilResponse &&
+            (response.status === 200 || response.status === 201) &&
+            body.changed === true &&
+            body.entry !== undefined &&
+            body.entry.revision === after[1] &&
+            after[1] !== before[1]
+          ) {
+            revision = body.entry.revision;
+          } else {
+            throw new Error(`unexpected lock-probe response ${String(response.status)}`);
+          }
+        } finally {
+          if (holder.exitCode === null && holder.signalCode === null) holder.kill('SIGKILL');
+          await exited;
+        }
+      }
+      contention.push({
+        minimumHoldMs: hold,
+        heldThroughResponse: keepUntilResponse,
+        statuses,
+        releaseObservedBeforeResponse: releaseBeforeResponse.filter(Boolean).length,
+        latencyMs: percentiles(latency),
       });
-      const body = (await response.json()) as { entry?: { revision: number } };
-      latency.push(ms(start));
-      statuses[String(response.status)] = (statuses[String(response.status)] ?? 0) + 1;
-      if (body.entry === undefined) grant = !grant;
-      else revision = body.entry.revision;
-      await exited;
     }
-    contention.push({ holdMs: hold, statuses, latencyMs: percentiles(latency) });
+  } finally {
+    catalog.close();
   }
   report['lockContention'] = contention;
   await server.stop();
@@ -133,15 +198,30 @@ try {
   report['commitMs'] = percentiles(commits);
 
   // One checkpoint of an accumulated WAL. Auto-checkpoint is off for this step only.
-  db.pragma('wal_checkpoint(TRUNCATE)');
+  const truncate = () => {
+    const result = (
+      db.pragma('wal_checkpoint(TRUNCATE)') as { busy: number; log: number; checkpointed: number }[]
+    )[0];
+    if (
+      result?.busy !== 0 ||
+      result.log !== 0 ||
+      result.checkpointed !== 0 ||
+      statSync(`${server.databasePath}-wal`).size !== 0
+    ) {
+      throw new Error('TRUNCATE did not finish and empty the WAL');
+    }
+    return result;
+  };
+  truncate();
   db.pragma('wal_autocheckpoint = 0');
   for (let k = 0; k < EDITS; k += 1) edit(k);
   const walBytes = statSync(`${server.databasePath}-wal`).size;
   const checkpointStart = now();
-  db.pragma('wal_checkpoint(TRUNCATE)');
+  const checkpointResult = truncate();
   report['checkpoint'] = {
     edits: EDITS,
     walBytes,
+    result: checkpointResult,
     ms: Math.round(ms(checkpointStart) * 100) / 100,
   };
   db.pragma('wal_autocheckpoint = 1000');
