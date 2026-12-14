@@ -2,7 +2,9 @@
  * `npm run benchmark`: capture one run, check every answer, judge it.
  *
  *   npm run benchmark                     the acceptance run (about two minutes)
- *   npm run benchmark -- --rate 200       correctness only, no speed claim
+ *   npm run benchmark -- --correctness-only
+ *                                         200 a second, or a --rate below 2000;
+ *                                         same data and checks, no speed claim
  *   node benchmarks/run.ts --judge <dir>  judge an earlier capture again
  *
  * Exit 0 pass, 2 targets missed, 1 wrong answer or edit, 3 invalid evidence
@@ -11,15 +13,18 @@
 import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { capture } from './load/capture.ts';
-import { ACCEPTANCE } from './report/judge.ts';
+import { ACCEPTANCE, TARGETS } from './report/judge.ts';
 import { report } from './report/report.ts';
+
+const CORRECTNESS_RATE = 200;
 
 try {
   const { values } = parseArgs({
     options: {
       profile: { type: 'string', default: 'acceptance' },
       edits: { type: 'string', default: 'on' },
-      rate: { type: 'string', default: String(ACCEPTANCE.rate) },
+      rate: { type: 'string' },
+      'correctness-only': { type: 'boolean', default: false },
       warmup: { type: 'string', default: String(ACCEPTANCE.warmupSeconds) },
       duration: { type: 'string', default: String(ACCEPTANCE.windowSeconds) },
       out: { type: 'string', default: 'var/benchmark' },
@@ -29,7 +34,9 @@ try {
   let directory = values.judge;
   if (directory === undefined) {
     const { profile, edits } = values;
-    const [rate, warmupSeconds, seconds] = [values.rate, values.warmup, values.duration].map(
+    const slow = values['correctness-only'];
+    const offered = values.rate ?? String(slow ? CORRECTNESS_RATE : ACCEPTANCE.rate);
+    const [rate, warmupSeconds, seconds] = [offered, values.warmup, values.duration].map(
       Number,
     ) as [number, number, number];
     const whole = (n: number, least: number) => Number.isSafeInteger(n) && n >= least;
@@ -39,7 +46,8 @@ try {
       !whole(rate, 1) ||
       !whole(warmupSeconds, 0) ||
       !whole(seconds, 1) ||
-      !whole(rate * seconds, 1)
+      !whole(rate * seconds, 1) ||
+      (slow && rate >= TARGETS.perSecond)
     ) {
       throw new Error('invalid profile, edit mode, rate, warm-up or duration');
     }
