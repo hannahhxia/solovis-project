@@ -1,5 +1,7 @@
 # M1 gate evidence
 
+The owner approved the gate on 2026-12-13 (`docs/EVIDENCE.md`, M1 gate decision).
+
 Branch `m1-data-resolver`, code at `e883859`. Environment E1 (see `docs/EVIDENCE.md`). **Linux x64 has not run for any commit after `75106af`.**
 
 ## Gate items (TASKS §6)

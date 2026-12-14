@@ -46,8 +46,8 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M1-T03 | Property-test domain and isolation | M1-T01, M1-T02 | Medium | Supporting | [x] Verified               |
 | M1-T04 | Create STRICT schema and connection settings | M0-T03 | Medium | Core | [x] Verified |
 | M1-T05 | Generate versioned demo and acceptance fixtures | M1-T01, M1-T02, M1-T04 | Medium | Core | [x] Verified               |
-| M1-T06 | Implement safe offline initialization | M1-T04, M1-T05 | Large | Core | [ ] Ready for verification |
-| M1-T07 | Implement coherent evaluation query and mapping | M1-T04, M1-T05 | Medium | Core | [ ] Ready for verification |
+| M1-T06 | Implement safe offline initialization | M1-T04, M1-T05 | Large | Core | [x] Verified               |
+| M1-T07 | Implement coherent evaluation query and mapping | M1-T04, M1-T05 | Medium | Core | [x] Verified               |
 | M2-T01 | Compose minimal Fastify app and evaluation route | M0-T04, M0-T05, M1-T01, M1-T06, M1-T07 | Medium | Core | [ ] Not started |
 | M2-T02 | Implement atomic single-entry mutation transaction | M1-T01, M1-T04, M1-T06 | Large | Core | [ ] Not started |
 | M2-T03 | Expose representative plan and override edit routes | M2-T01, M2-T02, M0-T05 | Medium | Core | [ ] Not started |

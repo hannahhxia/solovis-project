@@ -94,7 +94,7 @@ Same branch. **The owner approved M1-T03 and T05 at `75106af` on 2026-12-13,** w
 
 ## M1 — Domain and persistence (batch 1C) and gate
 
-Same branch. **Ready for verification; the owner has not approved T06, T07 or the M1 gate.** A separate agent reviewed both tasks and the gate at `7ef3fe9`, required corrections to each, and accepted both after re-checking `97ad44d` and `26a0a4d`. Gate items, invariants, seed identity and the query plan: [evidence/m1-gate.md](evidence/m1-gate.md).
+Same branch. Approved: see the M1 gate decision below. A separate agent reviewed both tasks and the gate at `7ef3fe9`, required corrections to each, and accepted both after re-checking `97ad44d` and `26a0a4d`. Gate items, invariants, seed identity and the query plan: [evidence/m1-gate.md](evidence/m1-gate.md).
 
 | Task / claim | Commands and method | Environment | Actual result | Artifact | Commit | Reviewer / decision |
 |---|---|---|---|---|---|---|
@@ -102,7 +102,14 @@ Same branch. **Ready for verification; the owner has not approved T06, T07 or th
 | M1-T07 evaluation query and mapping | `npx vitest run tests/domain/evaluation-query.test.ts` | E1 | Agrees with the reference model on every demo pair; unknown capability first; corrupt rows are errors, never denials; other connections' commits seen whole; one prepared statement, searches only | `apps/api/src/persistence/evaluation.ts` | `7ef3fe9`, `97ad44d` | Independent review: accept after corrections |
 | M1 integrated at `26a0a4d` | `npm run verify`; `npm run verify:negative` | E1 | exit 0, 17 files / 1124 tests; negative checks 7/7. **Linux x64 not run since `75106af`** | — | `26a0a4d` | — |
 
-**Follow-up after a further review (`1c07dd3`, `e883859`, local).** Publication no longer deletes a public manifest path and rechecks sidecars just before linking; startup also requires UTF-8 encoding and the pinned seed identity; evaluation rejects malformed stored UTF-8. The handoff reports that a separate reviewer accepted the final diff. The lead session read the diff, which it did not write, and on E1 reran `npm run verify` (exit 0, 17 files / 1134 tests), `verify:negative` (7/7), `tests/init` ten times and `db:init` for both profiles. Of 12 deliberate faults 11 were caught; the other removed the earlier sidecar recheck, which the later one covers. **Linux x64 still not run.** Owner approval of T06, T07 and the gate is pending. This supersedes the test count and commit in the batch 1C integrated row.
+**Follow-up after a further review (`1c07dd3`, `e883859`, local).** Publication no longer deletes a public manifest path and rechecks sidecars just before linking; startup also requires UTF-8 encoding and the pinned seed identity; evaluation rejects malformed stored UTF-8. The handoff reports that a separate reviewer accepted the final diff. The lead session read the diff, which it did not write, and on E1 reran `npm run verify` (exit 0, 17 files / 1134 tests), `verify:negative` (7/7), `tests/init` ten times and `db:init` for both profiles. Of 12 deliberate faults 11 were caught; the other removed the earlier sidecar recheck, which the later one covers. **Linux x64 still not run.** This supersedes the test count and commit in the batch 1C integrated row.
+
+## M1 gate decision
+
+**Approved by the owner on 2026-12-13:** M1-T06 and T07 are Verified and the M1 gate is passed, at `e883859`. The owner also authorized pushing `m1-data-resolver`, and merging it into `main` and pushing `main` once the owner confirms its Linux CI run is green.
+
+- **Not yet run:** Linux x64 for the commits after `75106af`. The merge waits for it.
+- **Accepted limitations:** I4 is checked on seed state only; no HTTP or throughput evidence; a failed or killed `db:init` can leave the manifest or a `.init-*` directory; a refused WAL database can gain `-wal`/`-shm` files.
 
 ## Actual time
 
