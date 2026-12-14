@@ -28,7 +28,7 @@ Human owner retains material decisions, scope cuts, verification/gate approval a
 
 - Evaluation is a four-shape union keeping every D14 field, including the plan grant under an override, zero grants and `policyRevision`. Schemas do not replace semantic tests (M1).
 - Added protocol codes: `route_not_found`, `forbidden`, `request_timeout`, `payload_too_large`, `unsupported_media_type`. A rejected request (403 `forbidden`) is not an entitlement denial (200, `allowed: false`); M3 implements its security behavior.
-- Mutation errors carry `details.outcome`. `not_committed` only when rejection or rollback is confirmed; a timeout may be `unknown`, since it does not cancel a transaction. Clients treat missing, malformed, transport-level or unrecognized acknowledgements as ambiguous and never retry automatically (M4).
+- Mutation errors carry `details.outcome`. `not_committed` only when rejection or rollback is confirmed; a timeout may be `unknown`, since it does not cancel a transaction. Clients treat missing, malformed, transport-level or unrecognized acknowledgements as ambiguous and never retry automatically (M4). Clients validate mutation responses with the route-specific schema; the generic `ErrorResponse` also admits read errors without `outcome`.
 - Plan and override routes return their own entry types.
 - Actors are fixed simulated identifiers, not names or authenticated identities. Besides identifier syntax, M2/M3 enforce the configured allowlist and reject empty, invalid or ambiguous values; an omitted header maps to null.
 - Text rejects unpaired surrogates, keeps all other Unicode, applies code-point limits and is never silently normalized. M2 must also reject invalid UTF-8 request bytes rather than let decoding replace them.
