@@ -1,5 +1,5 @@
 // M1-T06: offline initialization and the startup check, on real files.
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -28,6 +28,8 @@ import {
   DatabaseNotReadyError,
   openExistingDatabase,
 } from '../../apps/api/src/persistence/startup.js';
+import { applyMigrations } from '../../apps/api/src/persistence/migrate.js';
+import { insertSeed } from '../../apps/api/src/persistence/seed/insert.js';
 import { parseSeedManifest } from '../reference/manifest.ts';
 
 const { manifest } = generateSeed('demo');
@@ -162,7 +164,58 @@ describe('initialization', () => {
       initializeDatabase({ target, manifest, manifestPath, hooks: { beforeLink } }),
     ).toThrow(/already exists/);
     expect(readFileSync(target, 'utf8')).toBe('winner');
-    expect(entries()).toStrictEqual(['db.sqlite3']);
+    expect(entries()).toStrictEqual(['db.sqlite3', 'manifest.json']);
+  });
+
+  it('does not unlink a replacement manifest when the database race is lost', () => {
+    const manifestPath = path.join(directory, 'manifest.json');
+    const beforeLink = () => {
+      rmSync(manifestPath);
+      writeFileSync(manifestPath, 'another owner', { flag: 'wx' });
+      writeFileSync(target, 'winner', { flag: 'wx' });
+    };
+    expect(() =>
+      initializeDatabase({ target, manifest, manifestPath, hooks: { beforeLink } }),
+    ).toThrow(/already exists/);
+    expect(readFileSync(manifestPath, 'utf8')).toBe('another owner');
+    expect(readFileSync(target, 'utf8')).toBe('winner');
+  });
+
+  it('refuses a sidecar that appears just before linking', () => {
+    const beforeLink = () => writeFileSync(`${target}-wal`, 'theirs', { flag: 'wx' });
+    expect(() => initializeDatabase({ target, manifest, hooks: { beforeLink } })).toThrow(
+      /already exists/,
+    );
+    expect(entries()).toStrictEqual(['db.sqlite3-wal']);
+    expect(readFileSync(`${target}-wal`, 'utf8')).toBe('theirs');
+  });
+
+  it.each([
+    ['caf\u00e9.sqlite3', 'cafe\u0301.sqlite3-wal'],
+    ['Straße.sqlite3', 'STRASSE.sqlite3'],
+  ])('rejects a same-directory Unicode alias %s / %s', (database, manifestName) => {
+    const normalizedTarget = path.join(directory, database);
+    const manifestPath = path.join(directory, manifestName);
+    expect(() => initializeDatabase({ target: normalizedTarget, manifest, manifestPath })).toThrow(
+      /manifest path/,
+    );
+    expect(entries()).toStrictEqual([]);
+  });
+
+  it('uses the same resolved manifest pathname for validation and writing', () => {
+    const otherDirectory = path.join(directory, 'other');
+    const nestedDirectory = path.join(directory, 'nested');
+    mkdirSync(otherDirectory);
+    mkdirSync(nestedDirectory);
+    symlinkSync(nestedDirectory, path.join(otherDirectory, 'link'));
+    // Keep the '..' in the input so the kernel would follow the symlink before
+    // resolving it if the raw pathname were passed directly to the write.
+    const manifestPath = `${otherDirectory}/link/../db.sqlite3`;
+    initializeDatabase({ target, manifest, manifestPath });
+    expect(
+      parseSeedManifest(JSON.parse(readFileSync(path.resolve(manifestPath), 'utf8'))),
+    ).toStrictEqual(manifest);
+    openExistingDatabase(target).close();
   });
 
   it('checks again for sidecars that appear while building', () => {
@@ -197,8 +250,23 @@ describe('initialization', () => {
 
 describe('initialization from separate processes', () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
+  interface Initializer {
+    child: ChildProcess;
+    ready: string;
+    done: Promise<{ code: number | null; output: string }>;
+    output: () => string;
+    finished: () => boolean;
+  }
 
-  function start(name: string) {
+  const running: Initializer[] = [];
+  afterEach(async () => {
+    for (const initializer of running) {
+      if (!initializer.finished()) initializer.child.kill('SIGKILL');
+    }
+    await Promise.all(running.splice(0).map((initializer) => initializer.done));
+  });
+
+  function start(name: string): Initializer {
     const ready = path.join(directory, `${name}.ready`);
     const child = spawn(
       process.execPath,
@@ -217,15 +285,30 @@ describe('initialization from separate processes', () => {
     for (const stream of [child.stdout, child.stderr]) {
       stream.on('data', (chunk: Buffer) => (output += chunk.toString()));
     }
+    let finished = false;
     const done = new Promise<{ code: number | null; output: string }>((settle) => {
-      child.on('close', (exit) => settle({ code: exit, output }));
+      child.once('error', (error) => {
+        output += error.message;
+      });
+      child.once('close', (exit) => {
+        finished = true;
+        settle({ code: exit, output });
+      });
     });
-    return { child, ready, done, output: () => output };
+    const initializer = { child, ready, done, output: () => output, finished: () => finished };
+    running.push(initializer);
+    return initializer;
   }
 
-  async function waitFor(initializer: ReturnType<typeof start>) {
+  async function waitFor(initializer: Initializer) {
+    const deadline = performance.now() + 15_000;
     while (!existsSync(initializer.ready)) {
-      if (initializer.child.exitCode !== null) throw new Error(initializer.output());
+      if (initializer.finished() || initializer.child.killed) {
+        throw new Error(`initializer closed before readiness: ${initializer.output()}`);
+      }
+      if (performance.now() >= deadline) {
+        throw new Error(`initializer did not report readiness: ${initializer.output()}`);
+      }
       await new Promise((settle) => setTimeout(settle, 10));
     }
   }
@@ -307,6 +390,9 @@ describe('startup check', () => {
     ['no seed', 'DELETE FROM seed_metadata'],
     ['an unknown profile', "UPDATE seed_metadata SET profile = 'other'"],
     ['another generator version', "UPDATE seed_metadata SET generator_version = '0'"],
+    ['an unknown seed', 'UPDATE seed_metadata SET seed = 123'],
+    ['a non-hex fingerprint', "UPDATE seed_metadata SET fingerprint = printf('%064s', 'x')"],
+    ['a different hex fingerprint', 'UPDATE seed_metadata SET fingerprint = hex(zeroblob(32))'],
     ['a rollback journal', 'PRAGMA journal_mode = DELETE'],
   ])('refuses %s', (_, sql) => {
     initializeDatabase({ target, manifest });
@@ -314,6 +400,20 @@ describe('startup check', () => {
     db.exec(sql);
     db.close();
     refuses();
+  });
+
+  it('rejects an otherwise valid UTF-16 database', () => {
+    const db = new BetterSqlite3(target);
+    try {
+      db.pragma("encoding = 'UTF-16le'");
+      db.pragma('journal_mode = WAL');
+      applyMigrations(db);
+      insertSeed(db, manifest);
+      expect(db.pragma('encoding', { simple: true })).toBe('UTF-16le');
+    } finally {
+      db.close();
+    }
+    expect(() => openExistingDatabase(target)).toThrow(/encoding is not UTF-8/);
   });
 
   it('accepts a database with later edits and does not reseed', () => {

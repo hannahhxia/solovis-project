@@ -10,7 +10,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  realpathSync,
+  statSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -29,7 +29,7 @@ export class InitializationError extends Error {
 export interface InitializeOptions {
   readonly target: string;
   readonly manifest: SeedManifest;
-  /** Also write the manifest as JSON here. The file must not exist. */
+  /** Write a new JSON manifest, which may remain if later database publication fails. */
   readonly manifestPath?: string | undefined;
   readonly hooks?: InitializeHooks;
 }
@@ -64,16 +64,23 @@ function refuseExisting(target: string): void {
   }
 }
 
-/** The path with its directory's symlinks resolved, ignoring case as macOS may. */
-function canonical(file: string): string {
-  const resolved = path.resolve(file);
-  let directory = path.dirname(resolved);
-  try {
-    directory = realpathSync(directory);
-  } catch {
-    // It does not exist, so writing there will fail on its own.
+/** Filesystem Unicode folding can alias names that JavaScript compares as different. */
+function refuseManifestAlias(target: string, manifest: string): void {
+  const directory = statSync(path.dirname(target));
+  const manifestDirectory = statSync(path.dirname(manifest), { throwIfNoEntry: false });
+  if (manifestDirectory?.dev !== directory.dev || manifestDirectory.ino !== directory.ino) return;
+
+  const targetName = path.basename(target);
+  const manifestName = path.basename(manifest);
+  const ascii = /^[ -~]+$/;
+  if (!ascii.test(targetName) || !ascii.test(manifestName)) {
+    throw new InitializationError(
+      'the manifest path must be in a separate directory when either filename is not ASCII',
+    );
   }
-  return path.join(directory, path.basename(resolved)).toLowerCase();
+  if (SIDECARS.some((suffix) => manifestName.toLowerCase() === targetName.toLowerCase() + suffix)) {
+    throw new InitializationError('the manifest path is the database or one of its files');
+  }
 }
 
 function writeManifest(file: string, manifest: SeedManifest): void {
@@ -110,6 +117,14 @@ function build(temporary: string, options: InitializeOptions): void {
 function publish(temporary: string, target: string, beforeLink?: () => void): void {
   try {
     beforeLink?.();
+    // The target itself is checked atomically by linkSync. Check sidecars again
+    // after the manifest write. Keep the destination directory under operator
+    // control so unrelated writers cannot race this check.
+    for (const suffix of SIDECARS.slice(1)) {
+      if (exists(target + suffix)) {
+        throw new InitializationError(`${target + suffix} already exists; nothing was changed`);
+      }
+    }
     linkSync(temporary, target);
   } catch (error) {
     if (codeOf(error) === 'EEXIST') {
@@ -132,31 +147,23 @@ export function initializeDatabase(options: InitializeOptions): { fingerprint: s
   const directory = path.dirname(target);
   mkdirSync(directory, { recursive: true });
   refuseExisting(target);
-  if (options.manifestPath !== undefined) {
-    const manifest = canonical(options.manifestPath);
-    if (SIDECARS.some((suffix) => manifest === canonical(target + suffix))) {
-      throw new InitializationError('the manifest path is the database or one of its files');
-    }
-  }
+  const manifestPath =
+    options.manifestPath === undefined ? undefined : path.resolve(options.manifestPath);
+  if (manifestPath !== undefined) refuseManifestAlias(target, manifestPath);
 
   const workspace = mkdtempSync(path.join(directory, '.init-'));
-  let writtenManifest: string | undefined;
   try {
     const temporary = path.join(workspace, 'database.sqlite3');
     build(temporary, options);
     options.hooks?.beforePublish?.();
     refuseExisting(target);
-    if (options.manifestPath !== undefined) {
-      writeManifest(options.manifestPath, options.manifest);
-      writtenManifest = options.manifestPath;
-    }
+    if (manifestPath !== undefined) writeManifest(manifestPath, options.manifest);
     publish(temporary, target, options.hooks?.beforeLink);
-    writtenManifest = undefined;
     options.hooks?.afterPublish?.(temporary);
     return { fingerprint: fingerprintSeed(options.manifest) };
   } finally {
-    // Only what this call created.
-    if (writtenManifest !== undefined) rmSync(writtenManifest, { force: true });
+    // A public manifest pathname may now belong to another process. Cleanup
+    // is limited to the private workspace.
     rmSync(workspace, { recursive: true, force: true });
   }
 }

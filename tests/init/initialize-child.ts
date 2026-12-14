@@ -13,7 +13,11 @@ try {
     hooks: {
       beforePublish: () => {
         writeFileSync(ready, '');
-        while (!existsSync(go)) Atomics.wait(pause, 0, 0, 10);
+        const deadline = performance.now() + 20_000;
+        while (!existsSync(go)) {
+          if (performance.now() >= deadline) throw new Error('publication barrier timed out');
+          Atomics.wait(pause, 0, 0, 10);
+        }
       },
     },
   });

@@ -42,7 +42,7 @@ Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci
 
 `npm run db:init` creates `var/entitlements.sqlite3` with the demo data. Options go after `--`: `--profile demo|acceptance`, `--database <path>`, `--manifest <path>` (also writes the seed as JSON). `ENTITLEMENTS_DB_PATH` changes the default path.
 
-It never replaces a file: if the database, one of its `-wal`, `-shm` or `-journal` files, or the manifest already exists, it stops and changes nothing. Use a new path for fresh data. The target must be on a local filesystem that supports hard links. A run that is killed can leave a `.init-*` directory beside the target, or a manifest with no database; delete them before retrying.
+It never replaces a file: if the database, one of its `-wal`, `-shm` or `-journal` files, or the manifest already exists, it refuses to replace that file. Use a new path for fresh data. Initialize in a directory you control on a local filesystem that supports hard links, without other tools modifying the target or its sidecars. Use a separate directory for the manifest if either filename contains non-ASCII characters. A failed or killed run can leave the optional manifest without a database. A killed run can also leave a `.init-*` directory beside the target. If needed, inspect those files before removing them or choose fresh paths.
 
 ## Local runtime data
 

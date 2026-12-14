@@ -7,10 +7,20 @@ import BetterSqlite3, { type Database } from 'better-sqlite3';
 import { BUSY_TIMEOUT_MS, openDatabase } from './connection.js';
 import { isUsablePath } from './location.js';
 import { applyMigrations, loadMigrations } from './migrate.js';
-import { GENERATOR_VERSION, PROFILES } from './seed/generate.js';
+import { GENERATOR_VERSION, SEED, type Profile } from './seed/generate.js';
 
 export class DatabaseNotReadyError extends Error {
   override readonly name = 'DatabaseNotReadyError';
+}
+
+// Version 1 manifest digests. Validate identity without regenerating or scanning policy.
+const SEED_FINGERPRINTS: Readonly<Record<Profile, string>> = {
+  demo: '8502b50692010450cb10f7d2127dfcefd73ac68140564c5f32dd052f6bbfd396',
+  acceptance: '93ba624894ab67bb725f5b6f2e7df9e7ad5fcbb3898598e760a3f8f859c20f53',
+};
+
+function isSupportedProfile(profile: string): profile is Profile {
+  return Object.hasOwn(SEED_FINGERPRINTS, profile);
 }
 
 /** Every table, index and trigger, as SQLite stores them. */
@@ -40,6 +50,9 @@ export function assertReady(db: Database): void {
   if (db.pragma('journal_mode', { simple: true }) !== 'wal') {
     throw new DatabaseNotReadyError('the database is not in WAL mode');
   }
+  if (db.pragma('encoding', { simple: true }) !== 'UTF-8') {
+    throw new DatabaseNotReadyError('the database encoding is not UTF-8');
+  }
   if (schemaOf(db) !== expectedSchema()) {
     throw new DatabaseNotReadyError('the schema is missing or not the one this build expects');
   }
@@ -48,15 +61,21 @@ export function assertReady(db: Database): void {
   if (JSON.stringify(applied) !== JSON.stringify(known)) {
     throw new DatabaseNotReadyError('the applied migrations are not the ones this build expects');
   }
-  const seed = db
-    .prepare<[], { profile: string; generator_version: string }>(
-      'SELECT profile, generator_version FROM seed_metadata',
-    )
-    .get();
+  const seeds = db
+    .prepare<
+      [],
+      { id: number; profile: string; generator_version: string; seed: number; fingerprint: string }
+    >('SELECT id, profile, generator_version, seed, fingerprint FROM seed_metadata')
+    .all();
+  const [seed] = seeds;
   if (
+    seeds.length !== 1 ||
     seed === undefined ||
-    !Object.hasOwn(PROFILES, seed.profile) ||
-    seed.generator_version !== GENERATOR_VERSION
+    seed.id !== 1 ||
+    !isSupportedProfile(seed.profile) ||
+    seed.generator_version !== GENERATOR_VERSION ||
+    seed.seed !== SEED ||
+    seed.fingerprint !== SEED_FINGERPRINTS[seed.profile]
   ) {
     throw new DatabaseNotReadyError('the seed is missing or unsupported');
   }
