@@ -37,3 +37,10 @@ Human owner retains material decisions, scope cuts, verification/gate approval a
 ## Seed fixtures sit beside the manifest (M1-T05, 13 December 2026)
 
 The accounts that tests, the demo and the benchmark aim at (hot grant, its sharers and overrider, an unaffected control, one case per source and type) are returned by the generator next to the manifest, not inside it. Manifest format version 1 stays as the reference model reads it: the fixtures describe how to exercise the data, not what the database holds.
+
+## M1 persistence choices (13 December 2026)
+
+- **Evaluation query joins `plans`.** D13's example query does not, so an account pointing at a missing plan would read as a default denial. D13 requires invalid stored data to be an error.
+- **Seed identity is a second migration** (`seed_metadata`, one row, written in the seeding transaction), leaving the approved first migration unchanged.
+- **Startup compares the whole stored schema** (tables, indexes, triggers) with one built from this build's migrations, on a read-only connection, before opening for use.
+- **`db:init` builds first**, then runs the compiled command, so it works on a fresh checkout after `npm ci`.

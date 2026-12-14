@@ -92,8 +92,19 @@ Same branch. **The owner approved M1-T03 and T05 at `75106af` on 2026-12-13,** w
 
 **Limitations:** nothing writes the manifest or fixtures to disk yet; M1-T06 (`db:init`) and the benchmark will. No benchmark has been run against these seeds.
 
+## M1 — Domain and persistence (batch 1C) and gate
+
+Same branch. **Ready for verification; the owner has not approved T06, T07 or the M1 gate.** A separate agent reviewed both tasks and the gate at `7ef3fe9`, required corrections to each, and accepted both after re-checking `97ad44d` and `26a0a4d`. Gate items, invariants, seed identity and the query plan: [evidence/m1-gate.md](evidence/m1-gate.md).
+
+| Task / claim | Commands and method | Environment | Actual result | Artifact | Commit | Reviewer / decision |
+|---|---|---|---|---|---|---|
+| M1-T06 safe initialization and startup check | `npx vitest run tests/init`; `npm run db:init -- --database <scratch path>` | E1 | Publishes by hard link without replacing; refuses existing files, sidecars and symlinks; failed seed or checkpoint publishes nothing; one of two concurrent processes wins; startup refuses missing, foreign or altered databases without migrating or seeding. 10 repeated runs, no failures. No listener calls the check yet | `apps/api/src/persistence/`, `apps/api/src/cli/`, `tests/init/` | `9ffabc7`, `26a0a4d` | Independent review: accept after corrections. Low leftovers: a refused WAL database gains `-wal`/`-shm` files; a killed run can leave `.init-*` or a manifest (documented in README) |
+| M1-T07 evaluation query and mapping | `npx vitest run tests/domain/evaluation-query.test.ts` | E1 | Agrees with the reference model on every demo pair; unknown capability first; corrupt rows are errors, never denials; other connections' commits seen whole; one prepared statement, searches only | `apps/api/src/persistence/evaluation.ts` | `7ef3fe9`, `97ad44d` | Independent review: accept after corrections |
+| M1 integrated at `26a0a4d` | `npm run verify`; `npm run verify:negative` | E1 | exit 0, 17 files / 1124 tests; negative checks 7/7. **Linux x64 not run since `75106af`** | — | `26a0a4d` | — |
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
 M1 batch 1A: under half an hour of elapsed session time on 13 December 2026, ending about 20:20 EST; independent review and corrections added about 10 minutes.
 M1 batch 1B (T03, T05), including independent review and corrections: under 20 minutes of elapsed session time on 13 December 2026, ending about 20:40 EST.
+M1 batch 1C (T06, T07), including review, corrections and gate record: about 21:18 to 21:30 EST on 13 December 2026, elapsed session time.
