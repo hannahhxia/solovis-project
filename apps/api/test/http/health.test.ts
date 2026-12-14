@@ -1,6 +1,6 @@
 // M3-T04: liveness and readiness (O21), and what shutdown and damage do to them.
 import { once } from 'node:events';
-import { connect } from 'node:net';
+import { connect, type Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../../src/persistence/connection.js';
 import { damage, operationsHarness, type HarnessOptions } from './operations-support.js';
@@ -59,15 +59,19 @@ describe('health', () => {
   it('is not ready once shutdown has begun', async () => {
     start();
     const port = await h.listen();
+    const accepted = once(h.app.server, 'connection') as Promise<[Socket]>;
     const socket = connect(port, '127.0.0.1');
+    const ended = once(socket, 'close');
     let answer = '';
     socket.on('data', (chunk: Buffer) => (answer += chunk.toString()));
     socket.write(`GET /health/ready HTTP/1.1\r\nhost: 127.0.0.1:${String(port)}\r\n`);
-    await new Promise((settle) => setTimeout(settle, 50));
+    // Shutdown drops a connection it has read nothing from, so wait until it has.
+    const [incoming] = await accepted;
+    while (incoming.bytesRead === 0) await new Promise((settle) => setTimeout(settle, 5));
     const closed = h.app.close();
     await new Promise((settle) => setTimeout(settle, 50));
     socket.write('\r\n');
-    await once(socket, 'close');
+    await ended;
     await closed;
     expect(answer).toMatch(/^HTTP\/1\.1 503 /);
     expect(answer).toContain('storage_unavailable');
