@@ -156,7 +156,7 @@ describe('migrations', () => {
     expect(found).toStrictEqual(columns);
   });
 
-  it('creates the six STRICT domain tables and the ledger, once', () => {
+  it('creates the six domain tables, seed metadata and ledger, all STRICT, once', () => {
     applyMigrations(db);
     const tables = db
       .prepare<[], { name: string; strict: number }>(
@@ -172,20 +172,21 @@ describe('migrations', () => {
         'plans',
         'policy_history',
         'schema_migrations',
+        'seed_metadata',
       ].map((name) => ({ name, strict: 1 })),
     );
-    expect(db.prepare('SELECT count(*) FROM schema_migrations').pluck().get()).toBe(1);
+    expect(db.prepare('SELECT count(*) FROM schema_migrations').pluck().get()).toBe(2);
   });
 
   it('refuses a database carrying a migration this build does not know', () => {
-    db.exec("INSERT INTO schema_migrations VALUES (2, '002-later.sql', 'now')");
+    db.exec("INSERT INTO schema_migrations VALUES (3, '003-later.sql', 'now')");
     expect(() => applyMigrations(db)).toThrow(UnsupportedSchemaError);
   });
 
   it('leaves nothing behind when a migration fails', () => {
     const broken = [
       ...loadMigrations(),
-      { version: 2, name: '002-x.sql', sql: 'CREATE TABLE t(a); nonsense' },
+      { version: 3, name: '003-x.sql', sql: 'CREATE TABLE t(a); nonsense' },
     ];
     expect(() => applyMigrations(db, broken)).toThrow();
     expect(db.prepare("SELECT count(*) FROM sqlite_master WHERE name = 't'").pluck().get()).toBe(0);

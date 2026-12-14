@@ -35,8 +35,14 @@ Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci
 | `npm run verify:negative` | Shows that verify fails on deliberate violations, using a temporary copy of the tree | Implemented |
 | `npm run dev` | Serve the web scaffold at `http://127.0.0.1:5173` | Implemented (M0 scaffold) |
 | `npm start` | Preview the built web scaffold at `http://127.0.0.1:4173` after `npm run build` | Implemented (M0 scaffold) |
-| `npm run db:init` | Initialize the database | Planned (M1-T06) |
+| `npm run db:init` | Create and seed a new database (below) | Implemented (M1-T06) |
 | `npm run test:e2e`, `npm run test:concurrency`, `npm run benchmark` | Browser workflows, controlled process tests, sustained benchmark | Planned (M4-T07, M5-T01, M5-T05) |
+
+## Database setup
+
+`npm run db:init` creates `var/entitlements.sqlite3` with the demo data. Options go after `--`: `--profile demo|acceptance`, `--database <path>`, `--manifest <path>` (also writes the seed as JSON). `ENTITLEMENTS_DB_PATH` changes the default path.
+
+It never replaces a file: if the database, one of its `-wal`, `-shm` or `-journal` files, or the manifest already exists, it stops and changes nothing. Use a new path for fresh data. The target must be on a local filesystem that supports hard links.
 
 ## Local runtime data
 

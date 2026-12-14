@@ -4,7 +4,7 @@
  * (M1-T06) decides when this runs.
  */
 import type { Database } from 'better-sqlite3';
-import { InvalidSeedError, validateSeed, type SeedManifest } from './manifest.js';
+import { InvalidSeedError, fingerprintSeed, validateSeed, type SeedManifest } from './manifest.js';
 
 const DOMAIN_TABLES = [
   'plans',
@@ -52,6 +52,12 @@ export function insertSeed(db: Database, manifest: SeedManifest): void {
       const value = entry[2] === 'grant' ? JSON.stringify(entry[3]) : null;
       override.run(entry[0], entry[1], entry[2], value);
     }
+
+    const { profile, generatorVersion, seed } = manifest.identity;
+    db.prepare(
+      `INSERT INTO seed_metadata (id, profile, generator_version, seed, fingerprint)
+       VALUES (1, ?, ?, ?, ?)`,
+    ).run(profile, generatorVersion, seed, fingerprintSeed(manifest));
   });
   run.immediate();
 }
