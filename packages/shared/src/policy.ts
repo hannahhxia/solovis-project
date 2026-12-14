@@ -8,11 +8,11 @@ import {
   BenefitValue,
   CapabilityKey,
   HistoryId,
-  NONBLANK_NO_NUL_PATTERN,
   PlanId,
   REASON_MAX_CODE_POINTS,
   Revision,
   UtcTimestamp,
+  TRIMMED_NO_NUL_PATTERN,
   strictObject,
 } from './primitives.js';
 
@@ -98,7 +98,7 @@ export type HistoryOperation = Static<typeof HistoryOperation>;
 export const StoredReason = Type.String({
   minLength: 1,
   maxLength: REASON_MAX_CODE_POINTS,
-  pattern: NONBLANK_NO_NUL_PATTERN,
+  pattern: TRIMMED_NO_NUL_PATTERN,
 });
 export type StoredReason = Static<typeof StoredReason>;
 

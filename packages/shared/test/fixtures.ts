@@ -186,6 +186,9 @@ export const SUITES: Suite[] = [
       ok('500 astral code points', astral.repeat(500)),
       bad('501 code points', 'a'.repeat(501)),
       bad('blank', ' \t\n'),
+      ok('internal whitespace', 'one \t two'),
+      bad('leading Unicode whitespace', '\u00a0reason'),
+      bad('trailing line break', 'reason\n'),
     ],
   },
   {
@@ -539,6 +542,17 @@ export const SUITES: Suite[] = [
         before: null,
         after: { value: 0 },
       }),
+      ...[' reason', 'reason\n'].map((reason) =>
+        bad('plan create with untrimmed reason ' + JSON.stringify(reason), {
+          ...historyBase,
+          reason,
+          subjectKind: 'plan',
+          subjectId: 'pro',
+          operation: 'create',
+          before: null,
+          after: { value: 0 },
+        }),
+      ),
       ok('plan update with reason, no actor', {
         ...historyBase,
         actor: null,

@@ -43,6 +43,8 @@ const TEXT_TAIL = `${PLAIN}*(?:${PAIR}${PLAIN}*)*`;
  * rejects immediately. `\s` matches the set `String.prototype.trim` removes.
  */
 export const NONBLANK_NO_NUL_PATTERN = `^\\s*(?:[^\\s\\u0000\\uD800-\\uDFFF]|${PAIR})${TEXT_TAIL}$`;
+/** Well-formed nonempty text with no NUL or leading or trailing trim whitespace. */
+export const TRIMMED_NO_NUL_PATTERN = `^(?!\\s)(?![\\s\\S]*\\s(?![\\s\\S]))(?=[\\s\\S])${TEXT_TAIL}(?![\\s\\S])`;
 /** Pattern for well-formed text that must not contain NUL. */
 export const NO_NUL_PATTERN = `^${TEXT_TAIL}$`;
 
