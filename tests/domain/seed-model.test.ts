@@ -98,6 +98,20 @@ describe.each(['demo', 'acceptance'] as const)('%s seed', (profile) => {
       });
       expect(of(cases.zeroGrant)).toMatchObject({ allowed: true, value: 0 });
       expect(of(control)).toMatchObject({ allowed: true, explanation: { source: 'plan' } });
+      for (const cases of Object.values(fixtures.byType)) {
+        expect(of(cases.grant)).toMatchObject({
+          allowed: true,
+          explanation: { source: 'override' },
+        });
+        expect(of(cases.revoke)).toMatchObject({
+          allowed: false,
+          explanation: { source: 'override' },
+        });
+        expect(of(cases.absent)).toMatchObject({
+          allowed: false,
+          explanation: { source: 'default' },
+        });
+      }
       for (const accountId of sharingAccountIds) {
         expect(check(accountId, hotCapabilityKey)).toMatchObject({ value: 25 });
       }

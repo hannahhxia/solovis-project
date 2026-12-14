@@ -50,7 +50,29 @@ function unique(seen: Set<string>, key: string, what: string): void {
   seen.add(key);
 }
 
+const ROOT_KEYS = [
+  'accounts',
+  'capabilities',
+  'format',
+  'formatVersion',
+  'identity',
+  'overrides',
+  'planGrants',
+  'plans',
+];
+
+function validateHeader(manifest: SeedManifest): void {
+  require(Object.keys(manifest).sort().join() === ROOT_KEYS.join(), 'root properties');
+  require(manifest.format === MANIFEST_FORMAT, 'format');
+  require(manifest.formatVersion === MANIFEST_FORMAT_VERSION, 'format version');
+  const { generatorVersion, seed, profile, ...rest } = manifest.identity;
+  require(Object.keys(rest).length === 0, 'identity properties');
+  require(generatorVersion.trim() !== '' && profile.trim() !== '', 'identity text');
+  require(Number.isSafeInteger(seed) && seed >= 0, 'identity seed');
+}
+
 export function validateSeed(manifest: SeedManifest): void {
+  validateHeader(manifest);
   const capabilities = new Map<string, Capability>();
   for (const capability of manifest.capabilities) {
     require(Value.Check(Capability, capability), `capability ${capability.key}`);
@@ -65,7 +87,9 @@ export function validateSeed(manifest: SeedManifest): void {
     unique(planNames, plan.name, 'plan name');
   }
   const accounts = new Set<string>();
-  for (const [id, name, planId] of manifest.accounts) {
+  for (const row of manifest.accounts) {
+    require(row.length === 3, 'account tuple length');
+    const [id, name, planId] = row;
     require(ACCOUNT_ID.test(id), `account ID ${id}`);
     require(Value.Check(AccountSummary, { id, name, planId }), `account ${id}`);
     require(plans.has(planId), `account ${id} names an unknown plan`);
@@ -77,7 +101,9 @@ export function validateSeed(manifest: SeedManifest): void {
     require(isValidBenefit(capability, value), `${where} has a value of the wrong type`);
   };
   const grants = new Set<string>();
-  for (const [planId, key, value] of manifest.planGrants) {
+  for (const row of manifest.planGrants) {
+    require(row.length === 3, 'grant tuple length');
+    const [planId, key, value] = row;
     require(plans.has(planId), `grant names unknown plan ${planId}`);
     unique(grants, `${planId} ${key}`, 'grant');
     benefit(key, value, `grant ${planId} ${key}`);
@@ -91,6 +117,7 @@ export function validateSeed(manifest: SeedManifest): void {
       require(override.length === 3 && capabilities.has(key), `revoke ${accountId} ${key}`);
     } else {
       require(effect === 'grant', `override effect ${accountId} ${key}`);
+      require(override.length === 4, `grant tuple length ${accountId} ${key}`);
       benefit(key, override[3], `override ${accountId} ${key}`);
     }
   }

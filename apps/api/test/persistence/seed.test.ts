@@ -11,6 +11,7 @@ import {
   fingerprintSeed,
   validateSeed,
   type SeedManifest,
+  type SeedOverride,
 } from '../../src/persistence/seed/manifest.js';
 
 const directory = mkdtempSync(path.join(tmpdir(), 'entitlements-seed-'));
@@ -28,12 +29,12 @@ function fresh(name: string) {
 const EXPECTED: [Profile, string, Record<string, number>][] = [
   [
     'demo',
-    '3e3f561739d2cfb9f9b5610db6a9c6d6d1ce480e31bee25b1e204a5380778b1d',
+    '8502b50692010450cb10f7d2127dfcefd73ac68140564c5f32dd052f6bbfd396',
     { plans: 3, capabilities: 9, accounts: 40, plan_grants: 16, account_overrides: 24 },
   ],
   [
     'acceptance',
-    '292e94bc13b68b2194911e8eaba206a4e77d5fad80f9c06577958341ef6fabe2',
+    '93ba624894ab67bb725f5b6f2e7df9e7ad5fcbb3898598e760a3f8f859c20f53',
     { plans: 5, capabilities: 50, accounts: 100_000, plan_grants: 125, account_overrides: 20_000 },
   ],
 ];
@@ -65,6 +66,74 @@ describe.each(EXPECTED)('%s profile', (profile, fingerprint, counts) => {
     }
     expect(db.pragma('foreign_key_check')).toStrictEqual([]);
     expect(db.pragma('integrity_check', { simple: true })).toBe('ok');
+  });
+
+  it('stores exactly what the manifest says, table by table', () => {
+    const rows = (sql: string) => db.prepare<[], unknown[]>(sql).raw().all();
+    const sorted = (items: unknown[][]) => items.map((item) => JSON.stringify(item)).sort();
+    expect(sorted(rows('SELECT id, name FROM plans'))).toStrictEqual(
+      sorted(manifest.plans.map((p) => [p.id, p.name])),
+    );
+    expect(
+      sorted(rows('SELECT key, type, enum_options, description FROM capabilities')),
+    ).toStrictEqual(
+      sorted(
+        manifest.capabilities.map((c) => [
+          c.key,
+          c.type,
+          c.enumOptions === null ? null : JSON.stringify(c.enumOptions),
+          c.description,
+        ]),
+      ),
+    );
+    expect(sorted(rows('SELECT id, name, plan_id FROM accounts'))).toStrictEqual(
+      sorted(manifest.accounts),
+    );
+    expect(sorted(rows('SELECT plan_id, capability_key, value FROM plan_grants'))).toStrictEqual(
+      sorted(manifest.planGrants.map(([p, c, v]) => [p, c, JSON.stringify(v)])),
+    );
+    expect(
+      sorted(rows('SELECT account_id, capability_key, effect, value FROM account_overrides')),
+    ).toStrictEqual(
+      sorted(
+        manifest.overrides.map((o) => [
+          o[0],
+          o[1],
+          o[2],
+          o[2] === 'grant' ? JSON.stringify(o[3]) : null,
+        ]),
+      ),
+    );
+  });
+
+  it('has fixtures that mean what their names say', () => {
+    const planOf = new Map(manifest.accounts.map(([id, , planId]) => [id, planId]));
+    const grants = new Set(manifest.planGrants.map(([p, c]) => `${p} ${c}`));
+    const overrides = new Map(manifest.overrides.map((o) => [`${o[0]} ${o[1]}`, o[2]]));
+    const { hotPlanId, hotCapabilityKey, sharingAccountIds, control } = fixtures;
+    expect(grants).toContain(`${hotPlanId} ${hotCapabilityKey}`);
+    expect(new Set(sharingAccountIds).size).toBeGreaterThanOrEqual(2);
+    for (const id of sharingAccountIds) {
+      expect(planOf.get(id)).toBe(hotPlanId);
+      expect(overrides.has(`${id} ${hotCapabilityKey}`)).toBe(false);
+    }
+    expect(planOf.get(fixtures.overriddenAccountId)).toBe(hotPlanId);
+    expect(overrides.has(`${fixtures.overriddenAccountId} ${hotCapabilityKey}`)).toBe(true);
+    expect(planOf.get(control.accountId)).not.toBe(hotPlanId);
+    expect(control.capabilityKey).not.toBe(hotCapabilityKey);
+
+    const types = new Map(manifest.capabilities.map((c) => [c.key, c.type]));
+    for (const [type, cases] of Object.entries(fixtures.byType)) {
+      for (const [kind, { accountId, capabilityKey }] of Object.entries(cases)) {
+        const name = `${accountId} ${capabilityKey}`;
+        expect(types.get(capabilityKey)).toBe(type);
+        expect(overrides.get(name)).toBe(kind === 'absent' ? undefined : kind);
+        if (kind === 'absent') {
+          expect(grants.has(`${planOf.get(accountId) ?? ''} ${capabilityKey}`)).toBe(false);
+        }
+      }
+    }
+    expect(Object.keys(fixtures.byType)).toHaveLength(3);
   });
 
   it('has every type, zero, grants and revokes', () => {
@@ -107,18 +176,67 @@ describe('seed validation', () => {
     ['a value of the wrong type', { planGrants: [['pro', 'users.max', true]] }],
     ['an unknown capability', { overrides: [['acct_000001', 'nope', 'revoke']] }],
     ['an unknown account', { overrides: [['acct_999999', 'users.max', 'revoke']] }],
+    // Unused capabilities, so no grant can be what gets the seed rejected.
     [
       'repeated enum options',
       {
-        capabilities: manifest.capabilities.map((c) =>
-          c.type === 'enum' ? { ...c, enumOptions: ['a', 'a'] } : c,
-        ),
+        capabilities: [
+          ...manifest.capabilities,
+          { key: 'extra.tier', type: 'enum', enumOptions: ['a', 'a'], description: null },
+        ],
       },
+    ],
+    [
+      'no enum options',
+      {
+        capabilities: [
+          ...manifest.capabilities,
+          { key: 'extra.tier', type: 'enum', enumOptions: [], description: null },
+        ],
+      },
+    ],
+    [
+      'a bad capability key',
+      {
+        capabilities: [
+          ...manifest.capabilities,
+          { key: 'Bad Key', type: 'enum', enumOptions: ['a'], description: null },
+        ],
+      },
+    ],
+    [
+      'a repeated capability',
+      {
+        capabilities: [
+          ...manifest.capabilities,
+          { key: 'support.tier', type: 'enum', enumOptions: ['a'], description: null },
+        ],
+      },
+    ],
+    ['a negative seed', { identity: { ...manifest.identity, seed: -1 } }],
+    ['a blank generator version', { identity: { ...manifest.identity, generatorVersion: ' ' } }],
+    ['another format version', { formatVersion: 2 as unknown as 1 }],
+    ['an extra root property', { ...({ note: 'x' } as object) }],
+    [
+      'a revoke with a value',
+      { overrides: [['acct_000001', 'users.max', 'revoke', 1] as unknown as SeedOverride] },
     ],
   ])('rejects %s', (_, patch) => {
     expect(() => {
       validateSeed(change(patch));
     }).toThrow(InvalidSeedError);
+  });
+
+  it.each([
+    ["INSERT INTO plans VALUES ('p', 'P')", 'plans'],
+    ["INSERT INTO capabilities VALUES ('c', 'boolean', NULL, NULL)", 'capabilities'],
+  ])('refuses to seed over existing rows in %s', (sql, table) => {
+    const db = fresh(`not-empty-${table}.sqlite3`);
+    db.exec(sql);
+    expect(() => {
+      insertSeed(db, manifest);
+    }).toThrow(`${table} is not empty`);
+    db.close();
   });
 
   it('leaves an empty database when the seed is invalid or an insert fails', () => {

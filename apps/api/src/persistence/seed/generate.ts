@@ -44,6 +44,10 @@ export interface SeedFixtures {
     readonly defaultDeny: PolicyPair;
     readonly zeroGrant: PolicyPair;
   };
+  /** One account showing, for each type, an override grant, a revoke and nothing at all. */
+  readonly byType: Readonly<
+    Record<Capability['type'], Readonly<Record<'grant' | 'revoke' | 'absent', PolicyPair>>>
+  >;
 }
 
 export interface Seed {
@@ -143,18 +147,31 @@ export function generateSeed(profile: Profile): Seed {
   grant(hotPlanId, revokedCapabilityKey, profile === 'demo' ? 'community' : 'bronze');
   grant(controlPlanId, controlCapabilityKey, true);
 
-  const reservedGrant = `${hotPlanId} ${deniedCapabilityKey}`;
+  // Account 6 shows one case of each kind per type, on a plan that does not
+  // grant the capabilities it is meant to lack.
+  const matrixPlanId = 'enterprise';
+  const matrixKeys = KINDS.map((type) => ({
+    type,
+    grant: keyOfType(type, 0),
+    revoke: keyOfType(type, 1),
+    absent: keyOfType(type, 2),
+  }));
+  const reserved = new Set([
+    `${hotPlanId} ${deniedCapabilityKey}`,
+    ...matrixKeys.map(({ absent }) => `${matrixPlanId} ${absent}`),
+  ]);
   while (grants.size < size.grants) {
     const planId = at(plans, next(plans.length)).id;
     const capability = at(capabilities, next(capabilities.length));
     const name = `${planId} ${capability.key}`;
-    if (name !== reservedGrant && !grants.has(name)) {
+    if (!reserved.has(name) && !grants.has(name)) {
       grant(planId, capability.key, valueFor(capability, next));
     }
   }
 
-  // Accounts 1–3 inherit the hot grant, 4 overrides it, 5 is the control.
-  const fixedPlans = [hotPlanId, hotPlanId, hotPlanId, hotPlanId, controlPlanId];
+  // Accounts 1–3 inherit the hot grant, 4 overrides it, 5 is the control, 6 is
+  // the per-type example.
+  const fixedPlans = [hotPlanId, hotPlanId, hotPlanId, hotPlanId, controlPlanId, matrixPlanId];
   const accounts = Array.from({ length: size.accounts }, (_, index): [string, string, string] => {
     const sequence = index + 1;
     const name = `${at(FIRST, next(FIRST.length))} ${at(SECOND, next(SECOND.length))} ${String(sequence)}`;
@@ -167,9 +184,15 @@ export function generateSeed(profile: Profile): Seed {
   override([accountId(4), hotCapabilityKey, 'grant', 100]);
   override([accountId(1), revokedCapabilityKey, 'revoke']);
   override([accountId(2), deniedCapabilityKey, 'grant', true]);
-  // Accounts 1–5 get no random overrides, so what they demonstrate stays put.
+  for (const { grant: granted, revoke } of matrixKeys) {
+    const capability = capabilities.find((item) => item.key === granted);
+    if (capability === undefined) throw new Error('missing capability');
+    override([accountId(6), granted, 'grant', valueFor(capability, next)]);
+    override([accountId(6), revoke, 'revoke']);
+  }
+  // Accounts 1–6 get no random overrides, so what they demonstrate stays put.
   while (overrides.size < size.overrides) {
-    const id = accountId(6 + next(size.accounts - 5));
+    const id = accountId(7 + next(size.accounts - 6));
     const capability = at(capabilities, next(capabilities.length));
     if (overrides.has(`${id} ${capability.key}`)) continue;
     override(
@@ -206,6 +229,16 @@ export function generateSeed(profile: Profile): Seed {
       defaultDeny: { accountId: accountId(3), capabilityKey: deniedCapabilityKey },
       zeroGrant: { accountId: accountId(3), capabilityKey: zeroCapabilityKey },
     },
+    byType: Object.fromEntries(
+      matrixKeys.map(({ type, grant: granted, revoke, absent }) => [
+        type,
+        {
+          grant: { accountId: accountId(6), capabilityKey: granted },
+          revoke: { accountId: accountId(6), capabilityKey: revoke },
+          absent: { accountId: accountId(6), capabilityKey: absent },
+        },
+      ]),
+    ) as SeedFixtures['byType'],
   };
   return { manifest, fixtures };
 }
