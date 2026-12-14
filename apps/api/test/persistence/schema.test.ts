@@ -2,9 +2,10 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Database } from 'better-sqlite3';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import BetterSqlite3, { type Database } from 'better-sqlite3';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ConnectionSettingError,
   MIN_SAFE_SQLITE,
   UnsafeEngineError,
   assertSafeEngine,
@@ -36,6 +37,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   db.close();
   rmSync(directory, { recursive: true, force: true });
 });
@@ -95,7 +97,65 @@ describe('connection', () => {
   });
 });
 
+describe('opening fails closed', () => {
+  it('refuses to open on an engine older than the minimum', () => {
+    const prepare = Reflect.get(BetterSqlite3.prototype, 'prepare') as (
+      this: Database,
+      source: string,
+    ) => ReturnType<Database['prepare']>;
+    vi.spyOn(BetterSqlite3.prototype, 'prepare').mockImplementation(function (
+      this: Database,
+      source: string,
+    ) {
+      return prepare.call(this, source === 'SELECT sqlite_version()' ? "SELECT '3.51.2'" : source);
+    });
+    expect(() => openDatabase(file)).toThrow(UnsafeEngineError);
+  });
+
+  it.each([
+    ['synchronous = FULL', 'synchronous = NORMAL'],
+    ['foreign_keys = ON', 'foreign_keys = OFF'],
+    ['recursive_triggers = ON', 'recursive_triggers = OFF'],
+  ])('refuses a connection where "%s" did not take effect', (wanted, actual) => {
+    const pragma: (
+      this: Database,
+      source: string,
+      options?: BetterSqlite3.PragmaOptions,
+    ) => unknown = Reflect.get(BetterSqlite3.prototype, 'pragma');
+    vi.spyOn(BetterSqlite3.prototype, 'pragma').mockImplementation(function (
+      this: Database,
+      source: string,
+      options?: BetterSqlite3.PragmaOptions,
+    ) {
+      return pragma.call(this, source === wanted ? actual : source, options);
+    });
+    expect(() => openDatabase(file)).toThrow(ConnectionSettingError);
+  });
+});
+
 describe('migrations', () => {
+  it('takes the write lock before reading the ledger', () => {
+    const other = openDatabase(file);
+    other.exec('BEGIN IMMEDIATE');
+    try {
+      expect(() => applyMigrations(db)).toThrow(/locked/);
+    } finally {
+      other.exec('ROLLBACK');
+      other.close();
+    }
+  });
+
+  it.each([
+    ['accounts_by_name', ['name', 'id']],
+    ['policy_history_by_subject', ['subject_kind', 'subject_id', 'id']],
+  ])('creates the %s index', (name, columns) => {
+    const found = db
+      .prepare('SELECT name FROM pragma_index_info(?) ORDER BY seqno')
+      .pluck()
+      .all(name);
+    expect(found).toStrictEqual(columns);
+  });
+
   it('creates the six STRICT domain tables and the ledger, once', () => {
     applyMigrations(db);
     const tables = db
@@ -133,6 +193,9 @@ describe('migrations', () => {
 });
 
 const BAD_VALUES: (string | null)[] = [
+  '5\u0000garbage',
+  '"gold"\u0000',
+  'true\u0000',
   'false',
   'null',
   '-1',
@@ -150,7 +213,15 @@ const BAD_VALUES: (string | null)[] = [
   '5\n',
   '',
 ];
-const GOOD_VALUES = ['true', '0', '5', String(MAX), '"gold"', JSON.stringify('é "quoted" 😀\n')];
+const GOOD_VALUES = [
+  JSON.stringify('escaped \u0000 text'),
+  'true',
+  '0',
+  '5',
+  String(MAX),
+  '"gold"',
+  JSON.stringify('é "quoted" 😀\n'),
+];
 
 describe('stored values', () => {
   it.each(BAD_VALUES)('rejects %j in a plan grant and an override grant', (value) => {
@@ -200,6 +271,12 @@ describe('stored values', () => {
     "INSERT INTO capabilities VALUES ('a', 'boolean', '[\"x\"]', NULL)",
     "INSERT INTO accounts VALUES ('a', 'A', 'missing')",
     "INSERT INTO plan_grants VALUES ('pro', 'missing', 'true', 0)",
+    "INSERT INTO plan_grants VALUES ('missing', 'portfolios.max', '1', 0)",
+    "INSERT INTO account_overrides VALUES ('missing', 'portfolios.max', 'revoke', NULL, 0)",
+    "INSERT INTO account_overrides VALUES ('acct_000001', 'missing', 'revoke', NULL, 0)",
+    "INSERT INTO policy_history VALUES (1, 'x', NULL, 'plan', 'pro', 'missing', 'create', NULL, '{}', NULL)",
+    "INSERT INTO policy_history VALUES (1, 'x', NULL, 'user', 'pro', 'portfolios.max', 'create', NULL, '{}', NULL)",
+    "INSERT INTO capabilities VALUES ('a', 'enum', '[\"x\"]' || char(0) || 'junk', NULL)",
     "DELETE FROM plans WHERE id = 'pro'",
   ])('rejects %s', (sql) => {
     expect(() => db.exec(sql)).toThrow(/constraint/i);
@@ -225,6 +302,9 @@ describe('history', () => {
     ['delete', null, null],
     ['create', null, '1'],
     ['create', null, '[]'],
+    ['create', null, '{}\u0000junk'],
+    ['update', '1', snapshot],
+    ['update', '{}\u0000', snapshot],
     ['create', null, 'not json'],
     ['replace', snapshot, snapshot],
   ])('rejects %s with before=%s after=%s', (operation, before, after) => {
@@ -244,6 +324,22 @@ describe('history', () => {
       expect(() => db.exec(sql)).toThrow(/append-only/);
     }
     expect(db.prepare('SELECT * FROM policy_history').all()).toStrictEqual(before);
+  });
+
+  it.each([3, '7'])('refuses a supplied ID %j below the latest', (id) => {
+    history('create', null, snapshot);
+    db.prepare("UPDATE sqlite_sequence SET seq = 99 WHERE name = 'policy_history'").run();
+    history('create', null, snapshot);
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO policy_history
+             (id, at, subject_kind, subject_id, capability_key, operation, "after")
+           VALUES (?, 'x', 'plan', 'pro', 'portfolios.max', 'create', '{}')`,
+        )
+        .run(id),
+    ).toThrow(/must increase/);
+    expect(historyCount()).toBe(2);
   });
 
   it('refuses the ID after the safe bound, and the whole transaction rolls back', () => {

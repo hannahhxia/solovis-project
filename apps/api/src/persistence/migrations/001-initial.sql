@@ -1,4 +1,6 @@
--- D13 schema: six STRICT domain tables. The migration ledger is created by the
+-- D13 schema: six STRICT domain tables. SQLite's JSON functions stop at an
+-- embedded NUL, so every JSON column rejects a raw NUL first.
+-- The migration ledger is created by the
 -- migration runner. Capability-specific typing and enum membership are domain
 -- rules; the database enforces shape, scalar range and presence.
 
@@ -16,6 +18,7 @@ CREATE TABLE capabilities (
     CASE
       WHEN type <> 'enum' THEN enum_options IS NULL
       WHEN enum_options IS NULL THEN 0
+      WHEN instr(enum_options, char(0)) > 0 THEN 0
       WHEN NOT json_valid(enum_options) THEN 0
       WHEN json_type(enum_options) <> 'array' THEN 0
       ELSE json_array_length(enum_options) > 0
@@ -38,6 +41,7 @@ CREATE TABLE plan_grants (
     REFERENCES capabilities (key) ON UPDATE RESTRICT ON DELETE RESTRICT,
   value TEXT NOT NULL CHECK (
     CASE
+      WHEN instr(value, char(0)) > 0 THEN 0
       WHEN NOT json_valid(value) THEN 0
       WHEN value <> trim(value, char(9, 10, 13, 32)) THEN 0
       WHEN json_type(value) = 'true' THEN 1
@@ -63,6 +67,7 @@ CREATE TABLE account_overrides (
     CASE
       WHEN effect = 'revoke' THEN value IS NULL
       WHEN value IS NULL THEN 0
+      WHEN instr(value, char(0)) > 0 THEN 0
       WHEN NOT json_valid(value) THEN 0
       WHEN value <> trim(value, char(9, 10, 13, 32)) THEN 0
       WHEN json_type(value) = 'true' THEN 1
@@ -87,6 +92,7 @@ CREATE TABLE policy_history (
   "before" TEXT CHECK (
     CASE
       WHEN "before" IS NULL THEN 1
+      WHEN instr("before", char(0)) > 0 THEN 0
       WHEN NOT json_valid("before") THEN 0
       ELSE json_type("before") = 'object'
     END
@@ -94,6 +100,7 @@ CREATE TABLE policy_history (
   "after" TEXT CHECK (
     CASE
       WHEN "after" IS NULL THEN 1
+      WHEN instr("after", char(0)) > 0 THEN 0
       WHEN NOT json_valid("after") THEN 0
       ELSE json_type("after") = 'object'
     END
@@ -122,3 +129,12 @@ CREATE TRIGGER policy_history_no_delete BEFORE DELETE ON policy_history
 BEGIN
   SELECT RAISE(ABORT, 'policy_history is append-only');
 END;
+
+-- I3: IDs only grow. The application never supplies one; this also refuses a
+-- hand-written ID below the latest.
+CREATE TRIGGER policy_history_ids_increase AFTER INSERT ON policy_history
+WHEN NEW.id < (SELECT max(id) FROM policy_history)
+BEGIN
+  SELECT RAISE(ABORT, 'policy_history IDs must increase');
+END;
+
