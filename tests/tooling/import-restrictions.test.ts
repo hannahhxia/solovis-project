@@ -214,3 +214,26 @@ describe('module boundaries', () => {
     ).toEqual([]);
   });
 });
+
+describe('browser tests', () => {
+  const lint = (code: string) =>
+    restrictedImportMessages(
+      'tests/browser/any.spec.ts',
+      `import { expect, test } from '@playwright/test';\n${code}\n`,
+    );
+
+  it.each([
+    "test.skip('x', () => {});",
+    "test.fixme('x', () => {});",
+    "test.only('x', () => {});",
+    "test.fail('x', () => { expect(1).toBe(2); });",
+    "test.describe.skip('x', () => {});",
+    "test.describe.fixme('x', () => {});",
+  ])('may not skip, focus or expect failure: %s', async (code) => {
+    expect(await lint(code)).toHaveLength(1);
+  });
+
+  it('may group and run tests', async () => {
+    expect(await lint("test.describe('x', () => { test('y', () => {}); });")).toEqual([]);
+  });
+});

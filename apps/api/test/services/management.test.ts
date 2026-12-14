@@ -405,3 +405,26 @@ describe('guards on the write itself', () => {
     expect(policyState(demo.db)).toStrictEqual(before);
   });
 });
+
+describe('a full disk', () => {
+  it('is reported as not committed once SQLite has already ended the transaction', () => {
+    const pages = demo.db.pragma('page_count', { simple: true }) as number;
+    demo.db.pragma(`max_page_count = ${String(pages)}`);
+    // Each change appends history, so one of them soon needs a new page.
+    let token = 0;
+    for (let k = 0; k < 500; k += 1) {
+      const before = history();
+      const outcome = service().edit({ ...planEdit(100 + k, token), reason: 'x'.repeat(500) });
+      if (outcome.status === 'committed') {
+        token = outcome.policyRevision;
+        continue;
+      }
+      expect(outcome).toMatchObject({ status: 'rejected', code: 'storage_unavailable' });
+      expect((outcome as { error: { code: string } }).error.code).toBe('SQLITE_FULL');
+      expect(history()).toEqual(before);
+      expect(demo.db.inTransaction).toBe(false);
+      return;
+    }
+    throw new Error('the database never filled');
+  });
+});

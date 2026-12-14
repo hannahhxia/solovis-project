@@ -518,8 +518,14 @@ the limits above accepted. No push or merge was authorized.
 
 At `e6b9004` (E1, macOS arm64): `npm run verify` now runs README line,
 formatting, types, lint (including the oracle import rules), 2,049 tests, probes,
-build and 18 Chromium tests; `verify:negative` shows each gate failing on its own
-violation, 8 of 8.
+build and 18 Chromium tests. `verify:negative` has 8 cases: the clean tree
+passes, and 7 deliberate violations (README line, formatting, types, lint, oracle
+import, unit test, browser test) each fail at their step; probes and build have
+no case of their own.
+
+After the T07 review: lint now refuses skipped, focused or expected-to-fail
+browser tests, which Playwright would otherwise let pass, and a full-disk test
+covers the case where SQLite has already ended the transaction.
 
 **CI, Linux x64 (`ubuntu-24.04`):**
 [run 49393468200](https://github.com/hannahhxia/solovis-project/actions/runs/49393468200)
@@ -528,27 +534,51 @@ passed, **as reported by the owner** on 2026-12-14; the lead could not open it
 `f5adec1`, with the owner's authorization. This is the first Linux run of M3 to M5
 work; `main` is unchanged.
 
-Coverage (`npm run test:coverage`): 95.0% of statements, 91.9% of branches, with
-no percentage gate. `main.ts`, `metrics.ts` and `cli/db-init.ts` show 0% because
-they are exercised only as separate processes (`tests/init`, launcher, browser
-and load tests), which the tool does not instrument. Uncovered branches on the
-write path are defensive ones a request cannot reach: a wrong edit shape the
-schema rejects first, a removal with no entry, and a connection closed during a
-transaction.
+Coverage (`npm run test:coverage`, at `e6b9004`): 95.0% of statements, 91.9% of
+branches, with no percentage gate. `main.ts`, `metrics.ts` and `cli/db-init.ts`
+show 0% because they are exercised only as separate processes, which the tool
+does not instrument. Uncovered write-path branches then included the full-disk
+case (now tested); a wrong edit shape the schema rejects first and a removal with
+no entry, which a request cannot reach; and, still open, the
+`storage_unavailable` answer of the edit routes' last-resort error handler.
+
+Results: every test named here passes in `npm run verify` or `test:e2e` at the
+T07 commit; benchmark rows are from `69bbbea`.
 
 | Requirement | Runnable evidence or artifact |
 |---|---|
 | R1 plan grants and overrides, isolation | `apps/api/test/domain/resolver.test.ts`, `tests/domain/resolver.property.test.ts`, `apps/api/test/http/evaluation.test.ts`, `mutation.test.ts` ("without touching anyone else") |
 | R2 performance while editing | `npm run benchmark`; `docs/evidence/m5-t06/` (M5-T06) |
 | R2 every decision and explanation checked | `benchmarks/checker/`, `tests/checker/`; the M5-T06 run and its audit |
-| R4 typed values | resolver and evaluation tests for boolean, integer and enum; `tests/browser/pages.spec.ts` |
+| R4 typed values | resolver and evaluation tests for boolean, integer and enum; `tests/browser/pages.spec.ts` (integer), `recovery.spec.ts` (boolean and enum) |
 | R5 explainable evaluation | `apps/api/test/http/evaluation.test.ts`, `packages/shared/test/` |
 | R6 safe edits, visibility, no partial writes | `apps/api/test/http/mutation.test.ts`, `remove.test.ts`, `edit-refusals.test.ts`, `history.test.ts`, `tests/concurrency/`, `tests/failure/` |
 | R7 admin interface | `npm run test:e2e` (`tests/browser/`), `apps/web/test/`, `tests/web/` |
 | Q1 tests and runnable claims | this table; `npm run test:coverage`, `test:concurrency`, `benchmark` |
 | Q2 enforced quality | `npm run verify`, `verify:negative`, `.github/workflows/ci.yml` |
-| R3 submission documents | **Open:** reviewer README, two-page `DECISIONS.md`, time spent and the repository link are M6 and M8 |
+| R3.4 first README line | `npm run check:readme`, `tests/tooling/readme-first-line.test.ts` |
+| R3, rest | **Open:** reviewer README, two-page `DECISIONS.md`, time spent and the repository link are M6 and M8 |
+| Q1.1 what the tests cover and why | Files above and each file's header comment; **open:** a written test strategy (M6-T01) |
+| Q2.2 another person can run and release | **Open:** M6-T01 and M6-T03 |
+| Q2.3 definition of done | `TASKS.md` section 11; **open:** the release checklist (M6, M8) |
 | S1 to S3, B1 | Not selected; no claim |
+
+The selected design guarantees that `TASKS.md` asks this index to keep (test
+paths without a prefix are under `apps/api/test/`):
+
+| Design claim | Test names or artifacts | Open |
+|---|---|---|
+| D1 to D4: redundant override, default deny, removal inherits, zero, exact enum, unknown ID is not a denial | `domain/resolver.test.ts` ("keeps a redundant override as the source", "inherits the plan, or denies by default", boundaries, invalid values), `tests/domain/resolver.property.test.ts`, `http/evaluation.test.ts`, `tests/checker/` | |
+| D5/D13 I1 to I4: constraints, IDs not reused, seed revision zero, no-op and token rules, absent entries, immutable history | `persistence/schema.test.ts`, `services/management.test.ts`, `tests/domain/edit-model.test.ts`, `http/mutation.test.ts`, `remove.test.ts`, `tests/concurrency/processes.test.ts`, `tests/checker/history.test.ts` | |
+| D6/D10 I5/I6: one snapshot, pure resolver, no cache, order under load | resolver and property tests, `tests/domain/evaluation-query.test.ts`, "show a change to the other process as soon as it is acknowledged", "one edit seen from both sides", `tests/checker/check.test.ts`, the M5-T06 run | Absence of a cache is by inspection; one serialized writer in the benchmark |
+| D12/D13: raw numeric tokens, no coercion, poisoned keys, exact integers | `http/mutation.test.ts` ("numbers must be written as non-negative safe integers", duplicate keys, `__proto__`), `packages/shared/test/`, `scripts/probes/json-source-parser.ts` | |
+| D14: lists and pages, error precedence, no-store, what is exposed, response validation | `http/reads.test.ts`, `history.test.ts`, `edit-refusals.test.ts`, `security.test.ts`, `evaluation.test.ts` | |
+| D15: initialization without replacement, lifecycle, static UI | `tests/init/`, `apps/api/test/lifecycle.test.ts`, `http/pages.test.ts`, `tests/browser/shell.spec.ts` | Clean checkout (M6-T03) |
+| D16: confirmed rollback or unknown, quarantine, contention, no blind retry | `services/management.test.ts`, `tests/failure/faults.test.ts`, `persistence/quarantine.test.ts`, `tests/browser/recovery.spec.ts` | |
+| D17: local-only safeguards, bounds, logs, readiness, backup and checkpoint | `http/security.test.ts`, `logging.test.ts`, `health.test.ts`, `reads.test.ts`, `docs/evidence/m5-t06/checkpoint-report.md` | Backup and maintenance instructions (M6-T01) |
+| D18 O23 to O26: workload, accounting, independent checking | `tests/load/`, `tests/checker/`, `docs/evidence/m5-t06/` with `recount.py`, the auditor's own recount | Raw trace is kept only locally; its hashes are recorded |
+| D18 O28: quality gates, real environments | `npm run verify`, `verify:negative`, the CI run above | Branch protection not checked |
+| D19: real history, honest scope | Git history; this file | README, decisions, release and hand-back (M6, M8) |
 
 Open gaps: browser tests in Chromium only; no screen-reader trial; performance
 measured on the reference Mac only; branch protection not checked (it needs repository access).

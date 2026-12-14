@@ -14,6 +14,8 @@ import { ORACLE_DIRS } from './scripts/lib/oracle-dirs.ts';
 const TS_FILES = ['**/*.{ts,tsx,mts,cts}'];
 const JS_FILES = ['**/*.{js,mjs,cjs}'];
 const TEST_FILES = ['**/*.test.{ts,tsx,mts,cts}'];
+// Playwright's own `forbidOnly` catches `.only` but lets a skipped test pass.
+const BROWSER_TEST_FILES = ['**/*.spec.ts'];
 
 /** Independent reference model and checker (M1-T02, M2-T04, M5-T03/T04, O26). Every source extension. */
 export const ORACLE_FILES = ORACLE_DIRS.map((dir) => `${dir}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`);
@@ -127,6 +129,20 @@ export default defineConfig([
   {
     files: TEST_FILES,
     rules: { 'no-restricted-properties': ['error', ...FOCUSED_TEST_RESTRICTIONS] },
+  },
+
+  {
+    files: BROWSER_TEST_FILES,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "MemberExpression[property.name=/^(only|skip|fixme|fail)$/]:matches([object.name='test'], [object.property.name='describe'])",
+          message: 'Do not commit focused, skipped or expected-to-fail browser tests.',
+        },
+      ],
+    },
   },
 
   // Application source: structured logging only, no console output.
