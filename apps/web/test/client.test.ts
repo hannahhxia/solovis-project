@@ -63,7 +63,8 @@ describe('an edit', () => {
     ['an extra field', 200, { ...saved, extra: 1 }],
     ['another capability', 200, { ...saved, entry: { ...entry, capabilityKey: 'other' } }],
     ['a removal answered to a change', 200, { ...saved, entry: null }],
-    ['a success under another status', 201, saved],
+    ['a success under another status', 202, saved],
+    ['a creation that changed nothing', 201, { ...saved, changed: false }],
     ['an unrecognized error', 500, { error: 'boom' }],
     ['a status that does not fit the code', 400, refusal('forbidden', notCommitted)],
     ['an unknown outcome', 503, refusal('storage_unavailable', { outcome: 'unknown' })],
@@ -71,6 +72,29 @@ describe('an edit', () => {
     ['a timeout that did not cancel', 408, refusal('request_timeout', { outcome: 'unknown' })],
   ])('is unknown after %s', async (_name, status, body) => {
     expect(await outcome(status, body)).toEqual({ kind: 'unknown' });
+  });
+
+  it('takes 201 as the answer to a creation', async () => {
+    expect(await outcome(201, saved)).toEqual({ kind: 'saved', ...saved });
+  });
+
+  it.each([
+    ['nothing', 200, {}],
+    ['a change to nothing', 200, { changed: false, entry: null, policyRevision: 8 }],
+    ['an entry', 200, saved],
+    ['201', 201, { changed: true, entry: null, policyRevision: 8 }],
+  ])('leaves a removal unknown when answered with %s', async (_name, status, body) => {
+    expect(await outcome(status, body, REMOVE)).toEqual({ kind: 'unknown' });
+  });
+
+  it('gives up after five seconds, even once an answer has started', async () => {
+    expect(REQUEST_TIMEOUT_MS).toBe(5_000);
+    vi.useFakeTimers();
+    const server = fakeServer();
+    const result = send(PUT);
+    server.last().stall(200);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    expect(await result).toEqual({ kind: 'unknown' });
   });
 
   it('is unknown after a dropped connection, an unreadable body or the time limit', async () => {
@@ -136,6 +160,12 @@ describe('a read', () => {
     expect(await answered(200, plans)).toEqual({ ok: true, data: plans });
     for (const body of [{ items: [{ id: 'pro' }] }, {}, null]) {
       expect(await answered(200, body)).toEqual({ ok: false, failure: { kind: 'unavailable' } });
+    }
+  });
+
+  it('takes data only from a 200', async () => {
+    for (const status of [201, 500]) {
+      expect(await answered(status, plans)).toMatchObject({ failure: { kind: 'unavailable' } });
     }
   });
 

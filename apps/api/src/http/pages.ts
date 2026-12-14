@@ -10,7 +10,9 @@ import { sendError } from './errors.js';
 export const PAGE_ROUTE = '/*';
 
 /** Whether a path, without its leading slash, belongs to the API and so is never a page. */
-export const isApiPath = (path: string): boolean => /^(v1|health)(\/|$)/.test(path);
+export const isApiPath = (path: string): boolean =>
+  // Leading slashes and dot segments are how a client spells the same address badly.
+  /^(?:\.{0,2}\/)*(v1|health)(\/|$)/.test(path);
 
 export const pageRoutes: FastifyPluginCallback<{ root: string }> = (app, { root }, done) => {
   // Only for `sendFile`. `no-store` stays on: its own caching headers are off.

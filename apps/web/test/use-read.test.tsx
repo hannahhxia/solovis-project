@@ -43,6 +43,56 @@ describe('a page read', () => {
     expect(result.current).toMatchObject({ data: null, loading: true, failure: null });
   });
 
+  it('ignores a reload asked for by a selection that has been left', async () => {
+    const { server, result, rerender } = reading();
+    server.last().answer(200, plan('pro'));
+    await settle();
+    const reloadPro = result.current.reload;
+    rerender({ id: 'enterprise' });
+    let late: unknown;
+    await act(async () => {
+      late = await reloadPro();
+    });
+    expect(late).toEqual({ ok: false, failure: { kind: 'aborted' } });
+    expect(server.sent).toHaveLength(2);
+    server.last().answer(200, plan('enterprise'));
+    await settle();
+    expect(result.current.data).toEqual(plan('enterprise'));
+  });
+
+  it('reads nothing once the page is gone, and aborts what it was reading', async () => {
+    const { server, result, unmount } = reading();
+    const { reload } = result.current;
+    unmount();
+    expect(server.last().aborted()).toBe(true);
+    await reload();
+    expect(server.sent).toHaveLength(1);
+  });
+
+  it('starts from nothing on returning to an address', async () => {
+    const { server, result, rerender } = reading();
+    server.last().answer(200, plan('pro'));
+    await settle();
+    rerender({ id: 'enterprise' });
+    rerender({ id: 'pro' });
+    expect(result.current).toMatchObject({ data: null, loading: true });
+  });
+
+  it('aborts the read it replaces, and says it is loading', async () => {
+    const { server, result } = reading();
+    server.last().answer(200, plan('pro'));
+    await settle();
+    act(() => {
+      void result.current.reload();
+    });
+    expect(result.current).toMatchObject({ data: plan('pro'), loading: true });
+    const second = server.last();
+    act(() => {
+      void result.current.reload();
+    });
+    expect(second.aborted()).toBe(true);
+  });
+
   it('keeps the last good data when a reload fails', async () => {
     const { server, result } = reading();
     server.last().answer(200, plan('pro'));

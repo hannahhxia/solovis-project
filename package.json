@@ -17,7 +17,7 @@
   "scripts": {
     "dev": "npm run dev -w @solovis/web",
     "start": "node apps/api/dist/main.js",
-    "dev:api": "ENTITLEMENTS_DEV_UI_PORT=5173 node apps/api/dist/main.js",
+    "dev:api": "ENTITLEMENTS_DEV_UI_PORT=${ENTITLEMENTS_DEV_UI_PORT:-5173} node apps/api/dist/main.js",
     "build": "npm run build -w @solovis/shared && npm run build -w @solovis/api && npm run build -w @solovis/web",
     "db:init": "npm run build -w @solovis/shared && npm run build -w @solovis/api && node apps/api/dist/cli/db-init.js",
     "typecheck": "tsc -p packages/shared && tsc -p apps/api && tsc -p apps/web && tsc -p apps/web/tsconfig.node.json && tsc -p tsconfig.json",

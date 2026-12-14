@@ -10,6 +10,8 @@ export interface Sent {
   readonly answer: (status: number, body: unknown) => void;
   readonly garble: (status: number) => void;
   readonly drop: () => void;
+  /** Headers arrive; the body never does. */
+  readonly stall: (status: number) => void;
 }
 
 export function fakeServer({ honourAbort = true } = {}) {
@@ -36,6 +38,16 @@ export function fakeServer({ honourAbort = true } = {}) {
         },
         drop: () => {
           fail(new TypeError('connection reset'));
+        },
+        stall: (status) => {
+          const body = new ReadableStream({
+            start: (controller) => {
+              signal?.addEventListener('abort', () => {
+                controller.error(new DOMException('aborted', 'AbortError'));
+              });
+            },
+          });
+          settle(new Response(body, { status }));
         },
       });
     });

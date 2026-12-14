@@ -4,7 +4,7 @@
  * nothing is ever sent again without them asking.
  */
 import { HistoryListResponse, paths, type Capability, type HistoryEntry } from '@solovis/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { read, send, type EditResult, type Entry } from '../api/client';
 import { useIdentity } from '../identity';
 import { usePolicyChanges } from '../policy-changes';
@@ -38,6 +38,17 @@ export type Phase =
     }
   | { readonly name: 'conflict'; readonly draft: Draft; readonly current: Entry | null }
   | { readonly name: 'unknown'; readonly draft: Draft; readonly latest: Latest };
+
+/**
+ * What is known to differ from the page's copy. It holds until a read succeeds
+ * or the page passes a different entry than `over`.
+ */
+interface Held {
+  readonly over: Entry | null;
+  readonly entry: Entry | null;
+  /** False when an edit may have changed it and no read has said. */
+  readonly certain: boolean;
+}
 
 const HISTORY_LOOKBACK = 20;
 
@@ -81,11 +92,37 @@ export function useEntryEditor(
   // State updates are not immediate, so a second click is stopped here.
   const sending = useRef(false);
   const saves = useRef(0);
+  const [held, setHeld] = useState<Held | null>(null);
+  const holds = useRef(0);
+  const passed = useRef(entry);
+  useEffect(() => {
+    passed.current = entry;
+  }, [entry]);
 
-  const shown = phase.name === 'saved' && phase.refresh !== 'done' ? phase.entry : entry;
+  const applies = held !== null && held.over === entry;
+  const shown = applies ? held.entry : entry;
+
+  function hold(known: Entry | null, certain: boolean) {
+    holds.current += 1;
+    setHeld({ over: passed.current, entry: known, certain });
+  }
+
+  /** Reads the parent again. A success replaces anything held here. */
+  async function reread(): ReturnType<Refresh> {
+    const before = holds.current;
+    let result: Awaited<ReturnType<Refresh>>;
+    try {
+      result = await refresh();
+    } catch {
+      // A page that fails to make sense of its data must not strand the row.
+      result = { ok: false };
+    }
+    if (result.ok && holds.current === before) setHeld(null);
+    return result;
+  }
 
   async function refreshSaved(save: number) {
-    const result = await refresh();
+    const result = await reread();
     setPhase((now) =>
       now.name === 'saved' && now.save === save
         ? { ...now, refresh: result.ok ? 'done' : 'failed' }
@@ -95,10 +132,7 @@ export function useEntryEditor(
 
   async function reconcile(draft: Draft) {
     setPhase({ name: 'unknown', draft, latest: { status: 'checking' } });
-    const [current, changes] = await Promise.all([
-      refresh(),
-      recentChanges(target, capability.key),
-    ]);
+    const [current, changes] = await Promise.all([reread(), recentChanges(target, capability.key)]);
     const latest: Latest = current.ok
       ? { status: 'read', entry: current.entry, changes }
       : { status: 'failed' };
@@ -122,6 +156,7 @@ export function useEntryEditor(
       case 'saved': {
         if (result.changed) announce(result.policyRevision);
         const number = ++saves.current;
+        hold(result.entry, true);
         setPhase({
           name: 'saved',
           save: number,
@@ -135,14 +170,16 @@ export function useEntryEditor(
       case 'conflict':
         // Someone else changed policy.
         announce(null);
+        hold(result.current, true);
         setPhase({ name: 'conflict', draft, current: result.current });
-        await refresh();
+        await reread();
         break;
       case 'rejected':
         setPhase({ name: 'editing', draft, problem: refusal(result) });
         break;
       case 'unknown':
         announce(null);
+        hold(shown, false);
         await reconcile(draft);
         break;
     }
@@ -152,6 +189,11 @@ export function useEntryEditor(
     phase,
     /** The entry to display. */
     shown,
+    /** The shown entry may no longer be the server's. */
+    doubtful: applies && !held.certain,
+    readAgain: async () => {
+      await reread();
+    },
     start: (action?: 'remove') => {
       if (phase.name !== 'viewing' && phase.name !== 'saved') return;
       setPhase({ name: 'editing', draft: draftFrom(shown, action), problem: null });

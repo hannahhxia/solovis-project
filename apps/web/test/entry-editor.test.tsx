@@ -49,6 +49,9 @@ function Signal() {
 interface Parent {
   current: { entry: Entry | null } | null;
   reads: number;
+  /** When set, a read throws, or waits to be released. */
+  broken?: boolean;
+  held?: (() => void)[];
 }
 
 function setUp(
@@ -59,11 +62,18 @@ function setUp(
   const parent: Parent = { current: { entry }, reads: 0 };
   const refresh = () => {
     parent.reads += 1;
-    return Promise.resolve(
+    if (parent.broken === true) return Promise.reject(new Error('cannot map'));
+    const now = () =>
       parent.current === null
         ? ({ ok: false } as const)
-        : ({ ok: true, entry: parent.current.entry } as const),
-    );
+        : ({ ok: true, entry: parent.current.entry } as const);
+    const { held } = parent;
+    if (held === undefined) return Promise.resolve(now());
+    return new Promise<ReturnType<typeof now>>((done) => {
+      held.push(() => {
+        done(now());
+      });
+    });
   };
   const tree = (shown: Entry | null, at: Target) => (
     <IdentityProvider>
@@ -98,7 +108,7 @@ const answer = async (run: () => void) => {
 };
 const shows = (text: RegExp) => screen.getByText(text, { exact: false });
 const absent = (text: RegExp) => screen.queryByText(text, { exact: false }) === null;
-const current = () => screen.getByText('Current:', { exact: false }).textContent;
+const current = () => screen.getByText(/^(Current|Last read):/).textContent;
 const signal = () => screen.getByTestId('signal').textContent;
 
 describe('typed values', () => {
@@ -315,6 +325,170 @@ describe('saving', () => {
     press('Edit');
     press('Save');
     expect(server.last().headers['x-acting-as']).toBe('demo-admin-1');
+  });
+});
+
+describe('when the page cannot be read again', () => {
+  it('goes on showing the confirmed value after another edit is cancelled', async () => {
+    const { server, parent } = setUp(grant(3, 1));
+    press('Edit');
+    type('Value', '8');
+    press('Save');
+    parent.current = null;
+    await answer(() => {
+      server.last().answer(200, saved(grant(8, 2)));
+    });
+    press('Edit');
+    expect(current()).toBe('Current: 8');
+    press('Cancel');
+    expect(current()).toBe('Current: 8');
+  });
+
+  it('does not bring back a removed entry', async () => {
+    const { server, parent } = setUp(grant(3, 1));
+    press('Remove grant');
+    press('Confirm removal');
+    parent.current = null;
+    await answer(() => {
+      server.last().answer(200, saved(null));
+    });
+    press('Add grant');
+    press('Cancel');
+    expect(current()).toBe('Current: Not granted');
+  });
+
+  it('yields to a newer entry from the page', async () => {
+    const { server, parent, show } = setUp(grant(3, 1));
+    press('Edit');
+    type('Value', '8');
+    press('Save');
+    parent.current = null;
+    await answer(() => {
+      server.last().answer(200, saved(grant(8, 2)));
+    });
+    show(grant(9, 3));
+    expect(current()).toBe('Current: 9');
+  });
+
+  it('shows what a conflict reported, also after discarding', async () => {
+    const { server, parent } = setUp(grant(3, 1));
+    press('Edit');
+    press('Save');
+    parent.current = null;
+    await answer(() => {
+      const details = { ...notCommitted, currentEntry: grant(5, 4) };
+      server.last().answer(409, refusal('revision_conflict', details));
+    });
+    press('Discard draft');
+    expect(current()).toBe('Current: 5');
+  });
+
+  it('calls the value doubtful after an unknown outcome, until it is read', async () => {
+    const { server, parent } = setUp(grant(3, 1));
+    press('Edit');
+    press('Save');
+    parent.current = null;
+    await answer(() => {
+      server.last().drop();
+    });
+    await answer(() => {
+      server.last().drop();
+    });
+    press('Discard draft');
+    expect(current()).toBe('Last read: 3 (may be out of date)');
+    parent.current = { entry: grant(3, 1) };
+    await answer(() => {
+      press('Read again');
+    });
+    expect(current()).toBe('Current: 3');
+    expect(server.edits()).toHaveLength(1);
+  });
+
+  it('is not stranded by a read that throws', async () => {
+    const { server, parent } = setUp(grant(3, 1));
+    press('Edit');
+    press('Save');
+    parent.broken = true;
+    await answer(() => {
+      server.last().drop();
+    });
+    await answer(() => {
+      server.last().drop();
+    });
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+  });
+
+  it('does not let an earlier save’s read speak for a later one', async () => {
+    const { server, parent } = setUp(grant(3, 1));
+    const held: (() => void)[] = [];
+    parent.held = held;
+    press('Edit');
+    type('Value', '8');
+    press('Save');
+    await answer(() => {
+      server.last().answer(200, saved(grant(8, 2)));
+    });
+    press('Edit');
+    type('Value', '9');
+    press('Save');
+    await answer(() => {
+      server.last().answer(200, saved(grant(9, 3)));
+    });
+    await answer(() => {
+      held[0]?.();
+    });
+    expect(current()).toBe('Current: 9');
+    parent.current = null;
+    await answer(() => {
+      held[1]?.();
+    });
+    expect(current()).toBe('Current: 9');
+    expect(shows(/could not be refreshed/)).toBeTruthy();
+  });
+
+  it('keeps a later save’s failed refresh when an earlier read then succeeds', async () => {
+    const { server, parent } = setUp(grant(3, 1));
+    const held: (() => void)[] = [];
+    parent.held = held;
+    for (const value of [8, 9]) {
+      press('Edit');
+      type('Value', String(value));
+      press('Save');
+      await answer(() => {
+        server.last().answer(200, saved(grant(value, value)));
+      });
+    }
+    parent.current = null;
+    await answer(() => {
+      held[1]?.();
+    });
+    parent.current = { entry: grant(8, 8) };
+    await answer(() => {
+      held[0]?.();
+    });
+    expect(shows(/could not be refreshed/)).toBeTruthy();
+  });
+
+  it('keeps a removal’s reason', () => {
+    const { server } = setUp(grant(3, 4));
+    press('Remove grant');
+    type('Reason (optional)', 'no longer sold');
+    press('Confirm removal');
+    expect(server.last().body).toEqual({ expectedRevision: 4, reason: 'no longer sold' });
+  });
+});
+
+describe('the change signal', () => {
+  it('never goes back to an older revision', async () => {
+    const { server } = setUp(grant(3, 1));
+    for (const revision of [9, 7]) {
+      press('Edit');
+      press('Save');
+      await answer(() => {
+        server.last().answer(200, { ...saved(grant(3, 1)), policyRevision: revision });
+      });
+    }
+    expect(signal()).toBe('2:9');
   });
 });
 

@@ -66,7 +66,9 @@ function Row({ capability, target, entry, refresh }: EntryEditorProps) {
         <p className="text-sm text-slate-600">{capability.description}</p>
       )}
       <p>
-        Current: <strong>{describeEntry(target, editor.shown)}</strong>
+        {editor.doubtful ? 'Last read' : 'Current'}:{' '}
+        <strong>{describeEntry(target, editor.shown)}</strong>
+        {editor.doubtful ? ' (may be out of date)' : ''}
       </p>
       <div ref={area} className="mt-2 space-y-2" onFocus={onFocus}>
         <Controls capability={capability} target={target} editor={editor} />
@@ -90,6 +92,11 @@ function Controls({ capability, target, editor }: ControlsProps) {
         <>
           {phase.name === 'saved' ? <Saved editor={editor} /> : null}
           <div className="flex gap-2">
+            {editor.doubtful ? (
+              <button type="button" className={BUTTON} onClick={() => void editor.readAgain()}>
+                Read again
+              </button>
+            ) : null}
             <button
               type="button"
               className={BUTTON}

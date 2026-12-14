@@ -104,12 +104,16 @@ export type EditResult =
 
 const UNKNOWN: EditResult = { kind: 'unknown' };
 
-function savedIn(edit: Edit, body: unknown): EditResult {
+/** 200 for an update, removal or no-op; 201 only for a change that created (D14). */
+function savedIn(edit: Edit, { status, body }: Reply): EditResult {
   if (edit.method === 'POST') {
-    return Check(RemoveMutationResponse, body) ? { kind: 'saved', ...body } : UNKNOWN;
+    return status === 200 && Check(RemoveMutationResponse, body)
+      ? { kind: 'saved', ...body }
+      : UNKNOWN;
   }
   const schema = edit.subject === 'plan' ? PlanGrantMutationResponse : OverrideMutationResponse;
   if (!Check(schema, body) || body.entry.capabilityKey !== edit.capabilityKey) return UNKNOWN;
+  if (status !== 200 && !(status === 201 && body.changed)) return UNKNOWN;
   return { kind: 'saved', ...body };
 }
 
@@ -139,5 +143,5 @@ export async function send(edit: Edit): Promise<EditResult> {
     body: JSON.stringify(edit.body),
   });
   if (reply === null) return UNKNOWN;
-  return reply.status === 200 ? savedIn(edit, reply.body) : refusalIn(edit, reply);
+  return reply.status < 300 ? savedIn(edit, reply) : refusalIn(edit, reply);
 }

@@ -22,6 +22,7 @@ beforeAll(async () => {
   writeFileSync(path.join(root, 'index.html'), '<!doctype html><title>shell</title>');
   writeFileSync(path.join(root, 'assets', 'app.js'), 'export {};');
   writeFileSync(path.join(dir, 'outside.txt'), 'SECRET-outside');
+  writeFileSync(path.join(root, 'stray.map'), 'SECRET-stray');
   app = createApp({
     evaluation: createEvaluationService(createEvaluationRepository(demo.db)),
     webRoot: root,
@@ -79,14 +80,23 @@ describe('the built UI', () => {
     expect([missing.status, missing.text.includes('route_not_found')]).toEqual([404, true]);
   });
 
-  it.each(['/v1', '/v1/', '/v1/nope', '/v1/plans/pro/nope', '/health', '/health/nope', '/v%31/x'])(
-    'never answers the API address %s with a page',
-    async (url) => {
-      const reply = await send(url);
-      expect([reply.status, reply.text.includes('route_not_found')]).toEqual([404, true]);
-      expect(reply.text).not.toContain('shell');
-    },
-  );
+  it.each([
+    '/v1',
+    '/v1/',
+    '/v1/nope',
+    '/v1/plans/pro/nope',
+    '/health',
+    '/health/nope',
+    '/v%31/x',
+    '//v1/plans',
+    '//health/ready',
+    '/./v1/nope',
+    '/../v1/nope',
+  ])('never answers the API address %s with a page', async (url) => {
+    const reply = await send(url);
+    expect([reply.status, reply.text.includes('route_not_found')]).toEqual([404, true]);
+    expect(reply.text).not.toContain('shell');
+  });
 
   it.each([
     '/assets/../../outside.txt',
@@ -96,6 +106,10 @@ describe('the built UI', () => {
     '/../outside.txt',
   ])('serves nothing outside its directory for %s', async (url) => {
     expect((await send(url)).text).not.toContain('SECRET');
+  });
+
+  it('serves no other file from the build directory', async () => {
+    expect((await send('/stray.map')).text).toContain('<title>shell</title>');
   });
 
   it('answers an edit method on a page address as an unknown route', async () => {
@@ -110,6 +124,7 @@ describe('the built UI', () => {
     const crossSite = { 'sec-fetch-site': 'cross-site' };
     expect((await send('/plans', crossSite)).status).toBe(200);
     expect((await send('/v1/nope', crossSite)).status).toBe(403);
+    expect((await send('//v1/nope', crossSite)).status).toBe(403);
     const evaluation = '/v1/accounts/acct_000001/entitlements/portfolios.max';
     expect((await send(evaluation, crossSite)).status).toBe(403);
     expect((await send(evaluation)).status).toBe(200);

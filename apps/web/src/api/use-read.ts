@@ -25,12 +25,25 @@ export function useRead<S extends TSchema>(url: string, schema: S): Read<Static<
   const latest = useRef<{ controller: AbortController; answer: Promise<ReadResult<T>> } | null>(
     null,
   );
+  // The address on screen now; `null` once the page is gone.
+  const wanted = useRef<string | null>(url);
+  const [seen, setSeen] = useState(url);
+  // Another address starts from nothing, even one that was read before.
+  if (seen !== url) {
+    setSeen(url);
+    setHeld(null);
+    setPending(true);
+  }
 
   const load = useCallback((): Promise<ReadResult<T>> => {
+    const unwanted: ReadResult<T> = { ok: false, failure: { kind: 'aborted' } };
+    // A save that finishes late must not read an address the page has left.
+    if (wanted.current !== url) return Promise.resolve(unwanted);
     latest.current?.controller.abort();
     const controller = new AbortController();
     const answer = read(url, schema, controller.signal).then(
       (result): Promise<ReadResult<T>> | ReadResult<T> => {
+        if (wanted.current !== url) return unwanted;
         const newest = latest.current;
         // Overtaken: the sequence guard holds even if the abort came too late.
         if (newest !== null && newest.controller !== controller) return newest.answer;
@@ -59,11 +72,13 @@ export function useRead<S extends TSchema>(url: string, schema: S): Read<Static<
   }, [load]);
 
   useEffect(() => {
+    wanted.current = url;
     void load();
     return () => {
+      wanted.current = null;
       latest.current?.controller.abort();
     };
-  }, [load]);
+  }, [load, url]);
 
   // What was read for another address is never shown under this one.
   const current = held?.url === url ? held : null;
