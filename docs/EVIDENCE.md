@@ -202,6 +202,19 @@ Ready for verification.
 - Not checked: a real browser, the real Vite proxy, the built UI under the content security policy (all M4).
 - These checks do not identify anyone: any program on the same machine can call the API.
 
+### M3 milestone review and corrections
+
+A second assistant reviewed all of M3 from `ca9907f`; its report reached the lead through the owner. The lead then checked its three commits.
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| History refuses unsafe stored IDs and unconfigured actors; management reads are logged; OpenAPI cut recorded | `npm run verify`; `npm run verify:negative` | E1 | As reported by the reviewer: 1562 tests and 7 of 7 negative checks. Reviewer recommends accepting the corrected work | `apps/api/test/http/{history,logging}.test.ts` | `992ed1f`, `8fe6a57`, `b9a4614` | Second assistant wrote these |
+| Cross-check of those commits | the same, `node tests/checker/live-capture.ts`, faults injected into a copy | E1 | Code matches the design. Two test gaps found and closed: the server's actor list, and logging of six of the seven reads. 1569 tests; 11 of 11 faults caught | `tests/init/server.test.ts`, `apps/api/test/http/logging.test.ts` | `ff5a137` | Lead; the added tests were not independently reviewed |
+
+M3-T02 and M3-T04 changed after they were marked Verified; passing the gate accepts them as they now are.
+
+**Limitation:** a stored actor outside the configured list now fails the history page that holds it. History cannot be edited, so removing or renaming a configured actor would need a plan for older entries.
+
 ## M3 gate
 
 Awaiting the owner. M3-T01 to T04 are Verified; T05 is ready for verification.
@@ -226,4 +239,4 @@ M1 batch 1A: under half an hour of elapsed session time on 13 December 2026, end
 M1 batch 1B (T03, T05), including independent review and corrections: under 20 minutes of elapsed session time on 13 December 2026, ending about 20:40 EST.
 M1 batch 1C (T06, T07), including review, corrections and gate record: about 21:18 to 21:30 EST on 13 December 2026, elapsed session time.
 M2 batch 2A (T01, T02), including three review rounds and corrections: about 21:50 to 22:25 EST on 13 December 2026, elapsed session time.
-M3 (T01 to T05), including reviews and corrections: commits from 00:06 to about 09:00 EST on 14 December 2026, including waits for the owner; working time was not measured separately.
+M3 (T01 to T05), including reviews and corrections: commits from 00:06 to about 10:00 EST on 14 December 2026, including waits for the owner; working time was not measured separately.
