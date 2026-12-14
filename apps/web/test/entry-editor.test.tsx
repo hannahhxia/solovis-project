@@ -37,7 +37,11 @@ const grant = (value: number, revision: number): Entry => ({
   value,
   revision,
 });
-const saved = (entry: Entry | null, changed = true) => ({ changed, entry, policyRevision: 9 });
+const saved = (entry: Entry | null, changed = true) => ({
+  changed,
+  entry,
+  policyRevision: changed ? (entry?.revision ?? 9) : 9,
+});
 const notCommitted = { outcome: 'not_committed' };
 
 function Signal() {
@@ -242,7 +246,7 @@ describe('saving', () => {
     expect(shows(/Saved\./)).toBeTruthy();
     expect(current()).toBe('Current: 8');
     expect(parent.reads).toBe(1);
-    expect(signal()).toBe('1:9');
+    expect(signal()).toBe('1:2');
   });
 
   it('announces nothing when nothing changed', async () => {
@@ -280,12 +284,13 @@ describe('saving', () => {
   it('retries only the read when asked to refresh', async () => {
     const { server, parent } = setUp(grant(3, 1));
     press('Edit');
+    type('Value', '4');
     press('Save');
     parent.current = null;
     await answer(() => {
-      server.last().answer(200, saved(grant(3, 2)));
+      server.last().answer(200, saved(grant(4, 2)));
     });
-    parent.current = { entry: grant(3, 2) };
+    parent.current = { entry: grant(4, 2) };
     await answer(() => {
       press('Refresh');
     });
@@ -462,6 +467,7 @@ describe('when the page cannot be read again', () => {
   it('is not stranded by a read that throws', async () => {
     const { server, parent } = setUp(grant(3, 1));
     press('Edit');
+    screen.getByRole('button', { name: 'Save' }).focus();
     press('Save');
     parent.broken = true;
     await answer(() => {
@@ -470,7 +476,7 @@ describe('when the page cannot be read again', () => {
     await answer(() => {
       server.last().drop();
     });
-    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Check again' }));
   });
 
   it('does not let an earlier save’s read speak for a later one', async () => {
@@ -535,12 +541,15 @@ describe('when the page cannot be read again', () => {
 
 describe('the change signal', () => {
   it('never goes back to an older revision', async () => {
-    const { server } = setUp(grant(3, 1));
+    const { server, show } = setUp(grant(3, 1));
     for (const revision of [9, 7]) {
+      // Different entries can receive acknowledgements in the opposite order.
+      show(grant(3, 1));
       press('Edit');
+      type('Value', String(revision));
       press('Save');
       await answer(() => {
-        server.last().answer(200, { ...saved(grant(3, 1)), policyRevision: revision });
+        server.last().answer(200, saved(grant(revision, revision)));
       });
     }
     expect(signal()).toBe('2:9');
@@ -561,6 +570,7 @@ describe('a conflict', () => {
       const details = { ...notCommitted, currentEntry };
       set.server.last().answer(409, refusal('revision_conflict', details));
     });
+    set.show(currentEntry);
     return set;
   }
 

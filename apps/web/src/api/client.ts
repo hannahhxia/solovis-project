@@ -106,15 +106,30 @@ const UNKNOWN: EditResult = { kind: 'unknown' };
 
 /** 200 for an update, removal or no-op; 201 only for a change that created (D14). */
 function savedIn(edit: Edit, { status, body }: Reply): EditResult {
+  const token = 'expectedRevision' in edit.body ? edit.body.expectedRevision : undefined;
+  if (token !== null && typeof token !== 'number') return UNKNOWN;
   if (edit.method === 'POST') {
-    return status === 200 && Check(RemoveMutationResponse, body)
+    return status === 200 &&
+      typeof token === 'number' &&
+      Check(RemoveMutationResponse, body) &&
+      body.policyRevision > token
       ? { kind: 'saved', ...body }
       : UNKNOWN;
   }
   const schema = edit.subject === 'plan' ? PlanGrantMutationResponse : OverrideMutationResponse;
   if (!Check(schema, body) || body.entry.capabilityKey !== edit.capabilityKey) return UNKNOWN;
-  if (status !== 200 && !(status === 201 && body.changed)) return UNKNOWN;
-  return { kind: 'saved', ...body };
+  const effect = 'effect' in edit.body ? edit.body.effect : undefined;
+  const entryEffect = 'effect' in body.entry ? body.entry.effect : undefined;
+  const value = 'value' in edit.body ? edit.body.value : undefined;
+  const entryValue = 'value' in body.entry ? body.entry.value : undefined;
+  if (effect !== entryEffect || value !== entryValue || status !== (token === null ? 201 : 200)) {
+    return UNKNOWN;
+  }
+  const revision = body.entry.revision;
+  const validRevision = body.changed
+    ? revision > (token ?? 0) && revision === body.policyRevision
+    : token !== null && revision === token && body.policyRevision >= token;
+  return validRevision ? { kind: 'saved', ...body } : UNKNOWN;
 }
 
 function refusalIn(edit: Edit, reply: Reply): EditResult {
@@ -126,7 +141,9 @@ function refusalIn(edit: Edit, reply: Reply): EditResult {
     return UNKNOWN;
   }
   if (error.code === 'already_exists' || error.code === 'revision_conflict') {
-    return { kind: 'conflict', current: error.details.currentEntry };
+    const current = error.details.currentEntry;
+    if (current !== null && current.capabilityKey !== edit.capabilityKey) return UNKNOWN;
+    return { kind: 'conflict', current };
   }
   const issues = error.code === 'validation_failed' ? error.details.issues : [];
   return { kind: 'rejected', code: error.code, issues };
@@ -136,6 +153,7 @@ function refusalIn(edit: Edit, reply: Reply): EditResult {
 export async function send(edit: Edit): Promise<EditResult> {
   const reply = await exchange(edit.url, {
     method: edit.method,
+    redirect: 'error',
     headers: {
       'content-type': 'application/json',
       ...(edit.actor === null ? {} : { [ACTING_AS_HEADER]: edit.actor }),

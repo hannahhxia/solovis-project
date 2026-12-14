@@ -304,7 +304,7 @@ describe('after a conflict or a lost answer', () => {
     const reread = withGrants(entryOf('api.access', true, 1), entryOf('portfolios.max', 6, 9));
     await serve(server, { [PLAN]: [200, reread] }, before);
     expect(current('portfolios.max')).toBe('Current: 6');
-    expect(row('portfolios.max').getByRole('alert').textContent).toContain('Now on the server: 5');
+    expect(row('portfolios.max').getByRole('alert').textContent).toContain('Now on the server: 6');
     // A later good read replaces it again.
     fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Discard draft' }));
     fireEvent.click(row('api.access').getByRole('button', { name: 'Edit' }));

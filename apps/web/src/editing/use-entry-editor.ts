@@ -36,7 +36,7 @@ export type Phase =
       readonly entry: Entry | null;
       readonly refresh: 'pending' | 'done' | 'failed';
     }
-  | { readonly name: 'conflict'; readonly draft: Draft; readonly current: Entry | null }
+  | { readonly name: 'conflict'; readonly draft: Draft }
   | { readonly name: 'unknown'; readonly draft: Draft; readonly latest: Latest };
 
 /**
@@ -185,7 +185,7 @@ export function useEntryEditor(
         // Someone else changed policy.
         announce(null);
         hold(result.current);
-        setPhase({ name: 'conflict', draft, current: result.current });
+        setPhase({ name: 'conflict', draft });
         await reread();
         break;
       case 'rejected':

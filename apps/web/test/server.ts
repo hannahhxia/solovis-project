@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 export interface Sent {
   readonly url: string;
   readonly method: string;
+  readonly redirect: RequestRedirect | undefined;
   readonly headers: Record<string, string>;
   readonly body: unknown;
   readonly aborted: () => boolean;
@@ -27,6 +28,7 @@ export function fakeServer({ honourAbort = true } = {}) {
       sent.push({
         url,
         method: init.method ?? 'GET',
+        redirect: init.redirect,
         headers: (init.headers ?? {}) as Record<string, string>,
         body: typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
         aborted: () => signal?.aborted === true,

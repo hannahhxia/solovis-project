@@ -32,20 +32,21 @@ export function EntryEditor(props: EntryEditorProps) {
 }
 
 /** Keeps the keyboard in this row when the control it was on goes away. */
-function useKeepFocus(phase: string, doubtful: boolean) {
+function useKeepFocus(phase: EntryEditorState['phase'], doubtful: boolean) {
   const area = useRef<HTMLDivElement>(null);
-  const controls = `${phase} ${String(doubtful)}`;
+  const recovery = phase.name === 'unknown' ? phase.latest.status : '';
+  const controls = `${phase.name} ${recovery} ${String(doubtful)}`;
   const previous = useRef(controls);
   const held = useRef(false);
   useEffect(() => {
     if (previous.current === controls) return;
     previous.current = controls;
     const within = area.current;
-    if (within === null || !held.current || phase === 'saving') return;
+    if (within === null || !held.current || phase.name === 'saving') return;
     const active = document.activeElement;
     if (active !== null && active !== document.body && !within.contains(active)) return;
     within.querySelector<HTMLElement>('input,select,button:not(:disabled)')?.focus();
-  }, [controls, phase]);
+  }, [controls, phase.name]);
   const onFocus = () => {
     held.current = true;
   };
@@ -55,7 +56,7 @@ function useKeepFocus(phase: string, doubtful: boolean) {
 function Row({ capability, target, entry, version, refresh, note }: EntryEditorProps) {
   const editor = useEntryEditor(capability, target, entry, version, refresh);
   const heading = useId();
-  const { area, onFocus } = useKeepFocus(editor.phase.name, editor.doubtful);
+  const { area, onFocus } = useKeepFocus(editor.phase, editor.doubtful);
   return (
     <section aria-labelledby={heading} className="rounded border border-slate-300 bg-white p-3">
       <h2 id={heading} className="font-semibold">
@@ -132,10 +133,10 @@ function Controls({ capability, target, editor }: ControlsProps) {
         <Notice tone="alert">
           <p>Not saved: this entry changed since you started.</p>
           <p>
-            Now on the server: <strong>{describeEntry(target, phase.current)}</strong>. Your draft:{' '}
+            Now on the server: <strong>{describeEntry(target, shown)}</strong>. Your draft:{' '}
             <strong>{describeDraft(target, phase.draft)}</strong>.
           </p>
-          <Choices target={target} draft={phase.draft} current={phase.current} editor={editor} />
+          <Choices target={target} draft={phase.draft} current={shown} editor={editor} />
         </Notice>
       );
     case 'unknown':

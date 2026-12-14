@@ -17,9 +17,14 @@ const PUT: Edit = {
   body: { value: 5, expectedRevision: 1 },
   actor: 'demo-admin-1',
 };
-const REMOVE: Edit = { ...PUT, method: 'POST', url: `${PUT.url}/remove` };
+const REMOVE: Edit = {
+  ...PUT,
+  method: 'POST',
+  url: `${PUT.url}/remove`,
+  body: { expectedRevision: 1 },
+};
 const entry = { capabilityKey: 'portfolios.max', value: 5, revision: 2 };
-const saved = { changed: true, entry, policyRevision: 7 };
+const saved = { changed: true, entry, policyRevision: 2 };
 const notCommitted = { outcome: 'not_committed' };
 
 async function outcome(status: number, body: unknown, edit = PUT) {
@@ -35,6 +40,7 @@ describe('an edit', () => {
     const result = send(PUT);
     expect(server.last()).toMatchObject({
       method: 'PUT',
+      redirect: 'error',
       url: PUT.url,
       headers: { 'content-type': 'application/json', 'x-acting-as': 'demo-admin-1' },
       body: PUT.body,
@@ -61,6 +67,9 @@ describe('an edit', () => {
   it.each([
     ['a missing revision', 200, { changed: true, entry }],
     ['an extra field', 200, { ...saved, extra: 1 }],
+    ['the wrong value', 200, { ...saved, entry: { ...entry, value: 777 } }],
+    ['a mismatched policy revision', 200, { ...saved, policyRevision: 7 }],
+    ['the old entry token', 200, { ...saved, entry: { ...entry, revision: 1 }, policyRevision: 1 }],
     ['another capability', 200, { ...saved, entry: { ...entry, capabilityKey: 'other' } }],
     ['a removal answered to a change', 200, { ...saved, entry: null }],
     ['a success under another status', 202, saved],
@@ -75,7 +84,9 @@ describe('an edit', () => {
   });
 
   it('takes 201 as the answer to a creation', async () => {
-    expect(await outcome(201, saved)).toEqual({ kind: 'saved', ...saved });
+    expect(
+      await outcome(201, saved, { ...PUT, body: { value: 5, expectedRevision: null } }),
+    ).toEqual({ kind: 'saved', ...saved });
   });
 
   it.each([
