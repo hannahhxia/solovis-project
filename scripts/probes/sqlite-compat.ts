@@ -11,7 +11,10 @@
  * snapshot reads, busy-timeout contention errors and TRUNCATE checkpoints.
  *
  * It is a capability probe, not the production schema (M1-T04) or the
- * startup safety check (M1-T04/M3-T04), which will reuse MIN_SAFE_SQLITE.
+ * startup safety check (M1-T04/M3-T04). That check belongs in
+ * apps/api/src/persistence and must enforce the same minimum version recorded
+ * in docs/evidence/m0-t03-native-sqlite.md; this file runs on import, so it is
+ * not a module to import from.
  *
  * Run: node scripts/probes/sqlite-compat.ts   (exit 0 = all checks passed)
  */
@@ -24,7 +27,8 @@ import { join } from 'node:path';
 // (https://sqlite.org/wal.html#walresetbug); 3.54.0 fixed the most recent CVEs
 // listed at https://sqlite.org/cves.html (checked 2026-12-13); 3.54.1 is the
 // version embedded in the pinned better-sqlite3 13.2.0.
-export const MIN_SAFE_SQLITE = '3.54.1';
+const MIN_SAFE_SQLITE = '3.54.1';
+const BUSY_TIMEOUT_MS = 25;
 
 let failures = 0;
 function check(label: string, ok: boolean, detail = ''): void {
@@ -64,7 +68,7 @@ function openConfigured(path: string): Database.Database {
   db.pragma('synchronous = FULL');
   db.pragma('foreign_keys = ON');
   db.pragma('recursive_triggers = ON');
-  db.pragma('busy_timeout = 25');
+  db.pragma(`busy_timeout = ${String(BUSY_TIMEOUT_MS)}`);
   db.pragma('wal_autocheckpoint = 1000');
   return db;
 }
@@ -97,7 +101,35 @@ try {
   check('synchronous = FULL (2)', a.pragma('synchronous', { simple: true }) === 2);
   check('foreign_keys = ON', a.pragma('foreign_keys', { simple: true }) === 1);
   check('recursive_triggers = ON', a.pragma('recursive_triggers', { simple: true }) === 1);
-  check('busy_timeout = 25', a.pragma('busy_timeout', { simple: true }) === 25);
+  // This build defaults foreign_keys and recursive_triggers to ON and WAL
+  // synchronous to NORMAL, so a readback after setting alone cannot show the
+  // PRAGMA works. Toggle each on a fresh connection and read it back.
+  {
+    const fresh = new Database(dbPath);
+    const read = (name: string) => fresh.pragma(name, { simple: true });
+    info(
+      'build defaults on a fresh connection',
+      `foreign_keys=${String(read('foreign_keys'))} recursive_triggers=${String(read('recursive_triggers'))} synchronous=${String(read('synchronous'))}`,
+    );
+    for (const name of ['foreign_keys', 'recursive_triggers']) {
+      fresh.pragma(`${name} = OFF`);
+      const off = read(name);
+      fresh.pragma(`${name} = ON`);
+      check(`${name} PRAGMA takes effect (OFF then ON)`, off === 0 && read(name) === 1);
+    }
+    fresh.pragma('synchronous = NORMAL');
+    const normal = read('synchronous');
+    fresh.pragma('synchronous = FULL');
+    check(
+      'synchronous PRAGMA takes effect (NORMAL then FULL)',
+      normal === 1 && read('synchronous') === 2,
+    );
+    fresh.close();
+  }
+  check(
+    `busy_timeout = ${String(BUSY_TIMEOUT_MS)}`,
+    a.pragma('busy_timeout', { simple: true }) === BUSY_TIMEOUT_MS,
+  );
   check('wal_autocheckpoint = 1000', a.pragma('wal_autocheckpoint', { simple: true }) === 1000);
   const fullfsync = a.pragma('fullfsync', { simple: true });
   const checkpointFullfsync = a.pragma('checkpoint_fullfsync', { simple: true });
@@ -238,10 +270,12 @@ try {
   const started = process.hrtime.bigint();
   const busy = errorCode(() => b.exec('BEGIN IMMEDIATE'));
   const waitedMs = Number(process.hrtime.bigint() - started) / 1e6;
+  check('second writer gets SQLITE_BUSY', busy === 'SQLITE_BUSY');
+  // The busy handler must actually wait out the timeout, and not hang.
   check(
-    'second writer gets SQLITE_BUSY after busy_timeout',
-    busy === 'SQLITE_BUSY',
-    `waited ${waitedMs.toFixed(1)} ms (busy_timeout 25 ms)`,
+    `second writer waited at least busy_timeout (${String(BUSY_TIMEOUT_MS)} ms) and under 1 s`,
+    waitedMs >= BUSY_TIMEOUT_MS && waitedMs < 1000,
+    `waited ${waitedMs.toFixed(1)} ms`,
   );
   a.exec('COMMIT');
   check('WAL reader sees the write after commit', countHistory(b) === committedCount + 1);

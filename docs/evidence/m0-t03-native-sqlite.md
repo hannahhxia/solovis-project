@@ -8,7 +8,7 @@
 
 | Environment | Install | Native load | Feature probe | Status |
 |---|---|---|---|---|
-| E1 macOS 14.4.1 arm64, Node 26.15.0 | clean `npm ci` (M0-T02); better-sqlite3 13.2.0 loads its bundled `prebuilds/darwin-arm64.node`, no compilation | PASS | 30/30 PASS, exit 0 | **Verified locally** (implementer check) |
+| E1 macOS 14.4.1 arm64, Node 26.15.0 | clean `npm ci` (M0-T02); better-sqlite3 13.2.0 loads its bundled `prebuilds/darwin-arm64.node`, no compilation | PASS | 30/30 PASS, exit 0 (original run); 33/33 PASS after the review correction below | **Verified locally** (implementer check) |
 | E2 Linux x64 (GitHub Actions `ubuntu`) | — | — | — | **Unavailable: pending private hosting and CI.** No Docker or Linux host on E1. The probe runs in `npm run verify` (M0-T04), so the first CI run on the hosted repository will execute it on Linux x64. better-sqlite3 13.2.0 ships `prebuilds/linux-x64.node`, but whether it loads is **not yet observed**. |
 
 ## Engine version and safety
@@ -19,7 +19,7 @@
 | WAL-reset corruption bug | Fixed in 3.51.3 and later (backports 3.44.6 and 3.50.7); **3.54.1 includes the fix** | https://sqlite.org/wal.html §11, checked 2026-12-13 |
 | Known CVEs | The latest entries on the SQLite CVE page are fixed in 3.54.0, and 3.54.1 adds a 32-bit-only heap overflow fix. No listed CVE affects 3.54.1. Several fixed CVEs concern FTS3/FTS5, R-Tree and session extensions, which this build compiles in but the design never uses; the application only runs its own parameterized SQL. | https://sqlite.org/cves.html and https://sqlite.org/changes.html, checked 2026-12-13 |
 | Newer upstream | SQLite 3.55.0 (2026-12-07) adds DoS hardening (`SQLITE_LIMIT_CTES`) and CLI features. It is not in better-sqlite3 13.2.0 and lists no CVE fix. Revisit at the M8-T01 dependency review. | changes.html |
-| Minimum accepted version | `MIN_SAFE_SQLITE = '3.54.1'`, exported by the probe for the startup check that M1-T04/M3-T04 implement (O18: unsafe engine means exit before listening) | routine decision |
+| Minimum accepted version | **3.54.1**. The probe checks it. The startup check that M1-T04/M3-T04 implement (O18: unsafe engine means exit before listening) must enforce the same minimum from `apps/api/src/persistence`; the probe runs on import, so it is not a module to import from (review finding F6, deferred to M1-T04) | routine decision |
 | Build options of note | `DQS=0`, `THREADSAFE=2`, `DEFAULT_FOREIGN_KEYS`, `DEFAULT_RECURSIVE_TRIGGERS`, `DEFAULT_SYNCHRONOUS=2`, `DEFAULT_WAL_SYNCHRONOUS=1`, `DEFAULT_WAL_AUTOCHECKPOINT=1000`. The design sets and checks every runtime setting explicitly rather than relying on these defaults. | probe |
 | Defensive mode | Modifying `sqlite_schema` via `writable_schema` was blocked (`SQLITE_ERROR`) | probe (informational) |
 
@@ -86,3 +86,24 @@ RESULT: SQLite compatibility probe passed
 ## Conclusion
 
 On macOS ARM64 the selected driver installs without compilation. Its embedded SQLite 3.54.1 includes the WAL-reset fix and every listed CVE fix, and it supports every engine feature the design relies on. Linux x64 remains **unverified** until CI runs on the private repository. No `node:sqlite` fallback reassessment is warranted.
+
+## Review corrections (F6, 2026-12-13)
+
+The independent M0 review found that some PASS lines claimed more than they tested. Corrections to `scripts/probes/sqlite-compat.ts`:
+
+- **Busy timeout.** The old check asserted only the `SQLITE_BUSY` code and printed the wait. It is now two checks: the code, and a wait of at least `busy_timeout` and under 1 s.
+- **PRAGMAs take effect.** Reading a setting back after setting it cannot show the PRAGMA works when the build default already has that value. Observed defaults on a fresh connection to the WAL database: `foreign_keys=1`, `recursive_triggers=0`, `synchronous=1`. An in-memory database gives `synchronous=2`. `DEFAULT_RECURSIVE_TRIGGERS` appears in `compile_options`, but its effective default is OFF.
+  - The probe now toggles `foreign_keys` and `recursive_triggers` OFF then ON, and `synchronous` NORMAL then FULL, on a fresh connection, reading each back.
+  - Because WAL defaults to NORMAL in this build, M1-T04 must set and verify `synchronous=FULL` on every connection (D16/O15).
+- **`MIN_SAFE_SQLITE`.** It is no longer exported; see the table above.
+
+Result after correction (E1): `node scripts/probes/sqlite-compat.ts` exit 0, **33/33 PASS**. The new lines:
+
+```
+INFO  build defaults on a fresh connection  foreign_keys=1 recursive_triggers=0 synchronous=1
+PASS  foreign_keys PRAGMA takes effect (OFF then ON)
+PASS  recursive_triggers PRAGMA takes effect (OFF then ON)
+PASS  synchronous PRAGMA takes effect (NORMAL then FULL)
+PASS  second writer gets SQLITE_BUSY
+PASS  second writer waited at least busy_timeout (25 ms) and under 1 s  waited 34.8 ms
+```
