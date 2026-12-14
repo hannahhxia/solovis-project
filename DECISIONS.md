@@ -125,7 +125,7 @@ Short plan for the Large tasks (AGENTS.md §2.2). Not an owner decision.
 Routine choices within O25, not an owner decision.
 
 - **Where it runs:** the real app in its own process with automatic checkpointing off, so the WAL accumulates; one `PASSIVE` checkpoint, the kind SQLite runs automatically, is then requested on the server's own connection half way through 4 s of reads at 2,050 a second.
-- **Sizes:** 240 edits (about the 1,000 pages at which an automatic checkpoint would run) and 1,200 edits (about five times that), five trials each, interleaved with controls that skip the checkpoint.
+- **Sizes and patterns (corrected after audit):** 240 and 1,200 edits, each to one row and spread over many accounts, five trials each, interleaved with controls that skip the checkpoint. An automatic checkpoint runs at 1,000 WAL frames (about 240 one-row edits), but writes each changed page only once, so the report gives the distinct pages too.
 
 ## M4 gate (owner approved, 14 December 2026)
 

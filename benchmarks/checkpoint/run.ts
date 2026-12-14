@@ -38,16 +38,25 @@ try {
   const cell = (value: number | null) => value?.toFixed(2) ?? '—';
   const rows = result.groups.map(
     (g) =>
-      `| ${g.group} | ${String(g.trials)} | ${cell(g.checkpointMs.p50)} | ${cell(g.checkpointMs.max)} | ` +
+      `| ${g.group} | ${String(g.trials)} | ${String(g.distinctPages.p50 ?? '—')} | ${cell(g.checkpointMs.p50)} | ${cell(g.checkpointMs.max)} | ` +
       `${cell(g.nearTrigger.p99)} | ${cell(g.nearTrigger.max)} | ${cell(g.wholeTrial.p99)} | ${String(g.failedReads)} |`,
   );
   const summary = `# Checkpoint cost
 
 ${result.complete ? 'Every trial completed.' : 'INCOMPLETE: a read or checkpoint failed.'} Times in milliseconds; read latency is from due time.
 
-| Trials of | n | checkpoint p50 | checkpoint max | reads near p99 | reads near max | all reads p99 | failed |
-|---|---|---|---|---|---|---|---|
+| Trials of | n | distinct pages | checkpoint p50 | checkpoint max | reads near p99 | reads near max | all reads p99 | failed |
+|---|---|---|---|---|---|---|---|---|
 ${rows.join('\n')}
+
+What this does and does not show:
+
+- The checkpoint is one synchronous call on the server's only thread, so its duration is the time
+  nothing else is served. Event-loop delay is not sampled separately.
+- It is requested between writes. An automatic checkpoint does the same work inside a commit, so
+  that edit would also wait; no such edit is timed here.
+- Compare a group with its control only where the difference exceeds the spread of single trials.
+- The server runs the API from its TypeScript sources, with automatic checkpointing off.
 
 \`\`\`json
 ${JSON.stringify({ environment: result.environment, options: result.options, settings: result.settings }, null, 2)}

@@ -40,7 +40,7 @@ Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci
 | `npm run db:init` | Create and seed a new database (below) | Implemented (M1-T06) |
 | `npm run test:concurrency` | Competing writers in separate server processes, and injected faults | Implemented (M5-T01) |
 | `npm run benchmark` | Build, then the sustained benchmark with every answer checked (about two minutes; keep the machine otherwise idle). `-- --correctness-only` checks answers at a low rate. Exit 0 pass, 2 targets missed, 1 wrong answer, 3 invalid evidence | Implemented (M5-T05); acceptance run is M5-T06 |
-| `npm run benchmark:checkpoint` | Cost of one WAL checkpoint to the reads around it, measured apart from the benchmark (about three minutes) | Implemented (M5-T06) |
+| `npm run benchmark:checkpoint` | Cost of one WAL checkpoint to the reads around it, measured apart from the benchmark (about five minutes) | Implemented (M5-T06) |
 
 ## Local access only
 

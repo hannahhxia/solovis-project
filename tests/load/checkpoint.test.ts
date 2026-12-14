@@ -19,12 +19,19 @@ describe('the checkpoint experiment', () => {
       wal_autocheckpoint: 0,
     });
     expect(result.complete).toBe(true);
-    const [measured, control] = result.trials;
-    expect(measured).toMatchObject({ checkpoint: true, reads: 100, failed: 0 });
-    expect(measured?.walBytes).toBeGreaterThan(20 * 4096);
-    expect(measured?.pages?.checkpointed).toBeGreaterThan(20);
-    expect(measured?.checkpointMs).toBeGreaterThan(0);
-    expect(measured?.nearTrigger.count).toBeGreaterThan(0);
-    expect(control).toMatchObject({ checkpoint: false, pages: null, checkpointMs: null });
+    expect(result.trials.map((t) => [t.pattern, t.checkpoint, t.reads, t.failed])).toEqual([
+      ['one row', true, 100, 0],
+      ['one row', false, 100, 0],
+      ['spread', true, 100, 0],
+      ['spread', false, 100, 0],
+    ]);
+    const [hot, control, spread] = result.trials;
+    expect(hot?.walBytes).toBeGreaterThan(20 * 4096);
+    expect(hot?.checkpointMs).toBeGreaterThan(0);
+    expect(hot?.nearTrigger.count).toBeGreaterThan(0);
+    expect(control).toMatchObject({ pages: null, checkpointMs: null });
+    // The same number of edits changes more pages when spread out, even here.
+    expect(spread?.distinctPages).toBeGreaterThan(hot?.distinctPages ?? 0);
+    expect(hot?.distinctPages).toBeLessThan(20);
   }, 60_000);
 });
