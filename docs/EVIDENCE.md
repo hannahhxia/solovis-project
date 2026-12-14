@@ -285,6 +285,15 @@ Ready for verification.
 
 Not covered: history on these pages (M4-T06); recovery from a lost response in a real browser (M4-T07); catalogs or plan lists large enough to need paging.
 
+### M4-T03 to T05 independent review
+
+| Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
+|---|---|---|---|---|---|---|
+| Review of `5daf5c8` | code reading, a real browser, injected faults | E1 | Accept after fixes, each task: a stale plan grant on the account page, focus lost and announcements unreliable on the check page and search, no retry for one failed read, an old value on a page opened mid-save; several safeguards untested | none saved | `5daf5c8` | Independent agent |
+| Fixes | `npm run verify`, `verify:negative`, `test:browser`; 17 faults in the fixes | E1 | 1731 tests, 7 of 7, 9 browser tests, 17 of 17 caught after adding tests for three that first survived | `apps/web/test/pages.test.tsx` | `c77f600` | Re-check pending |
+
+**Limitation:** a conflict or unknown result from a save whose page was left is still never shown; the page reads the server again, and history has any committed change. Announcements were checked by the test tools, not with a screen reader.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
