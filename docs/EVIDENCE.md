@@ -139,7 +139,7 @@ Ready for verification, not Verified. Built under the M2 verification-order exce
 |---|---|---|---|---|---|---|
 | M2-T04 trace checker prototype | `npx vitest run tests/checker`; `node tests/checker/live-capture.ts`; faults injected into a copy | E1 | Overlapping live traces pass; stale, future, regression and mixed-explanation counterexamples rejected; 9 of 9 deliberate faults caught | `benchmarks/checker/`, `tests/checker/` | `596cac3` | Written by a separate agent; lead review |
 | M2-T05 HTTP feasibility and SQLite probes | `node benchmarks/load/run.ts --edits on`/`off`; `benchmarks/feasibility/sqlite.ts` | E1, battery | 12 of 12 runs met the predeclared criteria | [m2-feasibility.md](evidence/m2-feasibility.md) | `365e35a`, `a9cee15` | Independent review: figures accepted, corrections required to reporting and evidence; corrected |
-| M2-T06 gate decision | none | — | Go proposed; D7 amendment awaits the owner | [m2-gate.md](evidence/m2-gate.md) | this commit | Pending |
+| M2-T06 gate decision | none | — | Go proposed; D7 amendment awaits the owner | [m2-gate.md](evidence/m2-gate.md) | `f6e1ff1` and the commit after it | Same reviewer: corrections required (documents) at `f6e1ff1`; corrected, not re-reviewed. It accepted T04 and the T03 leftovers, and the corrections to T05 apart from one wrong probe claim, since fixed |
 
 ## Actual time
 

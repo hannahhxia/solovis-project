@@ -1,6 +1,6 @@
 # M2 feasibility results (M2-T05)
 
-Criteria: [m2-feasibility-plan.md](m2-feasibility-plan.md), committed (`f9373b1`) before any measurement. Code measured: `365e35a`, built. Reference machine as in the plan, **on battery power for every run**. 13 December 2026.
+Criteria: [m2-feasibility-plan.md](m2-feasibility-plan.md), committed (`f9373b1`) before any measurement. Code measured, built: `365e35a` for set 1 and the SQLite probes, `a9cee15` for set 2 and the headroom probes. Reference machine as in the plan, **on battery power for every run**. 13 December 2026.
 
 These are 15 s feasibility runs, not R2 acceptance.
 
@@ -44,14 +44,14 @@ Counted only over reads an edit could change (set 2; set 1 traces, recounted the
 | 5 | 7 / 4 of 8 | 8 / 2 of 7 |
 | 6 | 10 / 2 of 8 | 9 / 2 of 7 |
 
-Every edit had at least 89 affected reads in the second before it and in the second after it. All 12 combinations of value type, determining source and outcome were read, the rarest 7 times. **Overlap is thin:** during a plan edit no run had reads on both sides of the new revision, and override edits had that once per run. This load test is weak evidence for visibility *during* an edit; the process tests in M5 have to carry that.
+Every edit had at least 89 affected reads in the second before it and in the second after it. All 12 combinations of value type, determining source and outcome were read, the rarest 7 times. **Overlap is thin:** in set 2, no run had reads on both sides of the new revision during a plan edit, and override edits had that once per run. This load test is weak evidence for visibility *during* an edit; the process tests in M5 have to carry that.
 
 ## Where the time goes
 
 - **Generator, about half of due-time latency at the median.** From due time is 0.9 ms above from dispatch at p50, and scheduling lateness p50 is 0.76–0.78 ms. Queue wait is small (p99 under 0.5 ms).
-- **Server headroom.** A separate probe, not acceptance evidence, offered 4,000 and 8,000 reads/s with edits for 15 s: all reads succeeded, from-due p99 6.19 and 6.89 ms, checker pass. No saturation was found, so the first limit under higher load is unidentified.
+- **Server headroom.** Two separate probes, not acceptance evidence, offered 4,000 and 8,000 reads/s with edits (10 s warm-up, 15 s window). At 4,000/s everything succeeded (from-due p99 6.19 ms). At 8,000/s the measured window succeeded in full (6.89 ms) but 223 of 80,000 warm-up reads failed, all before reaching the server (it answered nothing but 200 and 201), so that probe **does not meet the criteria**. The client's limits (128 in flight, 256 queued) were evidently exceeded during warm-up; whether a cold server or the generator caused it was not established.
 - **Server CPU.** 11.6 s at 4,000/s and 14.1 s at 8,000/s against about 10 s at 2,050/s, so roughly 30 µs for each extra request: the same order as the 35 µs query measured below. All requests run on one thread.
-- **Unexplained:** every run has one server loop stall of 19–28 ms. It did not move p99 and its cause was not traced.
+- **Unexplained:** the largest server loop delay was 19–28 ms in every measured run. It did not move p99; only the maximum is recorded and its cause was not traced.
 
 ## SQLite probes
 
