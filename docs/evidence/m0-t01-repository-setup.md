@@ -53,3 +53,12 @@ The selected coding tool is Claude Code (desktop app, bundled CLI 2.1.345): one 
 ## 5. Hosting
 
 Private GitHub hosting with Actions is the owner's approved strategy (DECISIONS.md, 13 December 2026). The repository has **no remote**. Owner actions pending: create the private repository, enable Actions, add the remote or authorize the agent to add it, and authorize the first push. Agents do not create remotes, change visibility or grant access. The GitHub CLI is not installed on E1.
+
+## 6. Review corrections (independent review, 2026-12-13)
+
+- **F5 (Low, fixed): ignore gaps.**
+  - Added `*.sqlite3-wal`, `*.sqlite3-shm`, `*.sqlite3-journal`, `*.pfx`, `id_rsa*`, `id_ecdsa*`, `id_ed25519*`, `credentials.json`, `.npmrc.local` and `.claude/settings.local.json`.
+  - Re-checked with `git check-ignore --no-index` on 52 representative paths: 41 that must be ignored and 11 that must stay trackable, including `.env.example`, `.npmrc`, `.nvmrc` and `.claude/settings.json`. Result: **52/52 as expected**.
+- **F7 (Low, fixed): actual time.** Recorded in `docs/EVIDENCE.md` under "Actual time".
+- **F9 (Info, owner decision): commit author identity.** Commits so far use the owner's own git identity, including their personal email. Whether to switch to a GitHub noreply address before the first push is the owner's choice. History is not rewritten without that decision.
+

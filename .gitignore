@@ -24,6 +24,9 @@ var/
 *.sqlite-wal
 *.sqlite-shm
 *.sqlite-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
 *.log
 npm-debug.log*
 
@@ -34,6 +37,15 @@ npm-debug.log*
 *.pem
 *.key
 *.p12
+*.pfx
+id_rsa*
+id_ecdsa*
+id_ed25519*
+credentials.json
+.npmrc.local
+
+# Local agent and tool settings (may hold personal permissions or tokens)
+.claude/settings.local.json
 
 # OS and editor files
 .DS_Store
