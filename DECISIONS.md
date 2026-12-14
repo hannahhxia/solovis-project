@@ -99,3 +99,7 @@ Routine choices within D17, not owner decisions.
 ## M3 OpenAPI disposition
 
 The owner approved cutting optional M3-T06. The shared schemas and HTTP response tests remain the API contract.
+
+## M3 gate (owner approved, 14 December 2026)
+
+- **M3 is passed** and M3-T06 (OpenAPI) is cut. It has had no Linux x64 run; the branch is not pushed.

@@ -190,7 +190,7 @@ Verified below.
 
 ### M3-T05 local transport and browser safeguards
 
-Ready for verification.
+Verified at the M3 gate below.
 
 | Task / claim | Command | Env | Actual result | Artifact | Commit | Review |
 |---|---|---|---|---|---|---|
@@ -217,7 +217,7 @@ M3-T02 and M3-T04 changed after they were marked Verified; passing the gate acce
 
 ## M3 gate
 
-Awaiting the owner. M3-T01 to T04 are Verified; T05 is ready for verification.
+**Approved by the owner on 2026-12-14, at `5f2c564`:** M3-T05 is Verified, the cut of M3-T06 is confirmed and the M3 gate is passed. M3-T02 and T04 are accepted as changed after their earlier approval. The limitations recorded above are accepted. No push or merge was authorized.
 
 | Criterion (TASKS.md) | Evidence |
 |---|---|
