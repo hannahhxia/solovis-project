@@ -415,6 +415,13 @@ unknown edit outcome as invalid evidence; it does not judge the 2 s deadline,
 coverage minima or catalog tables (the report judges the first two); the load
 client is `node:http`, not the `fetch` that O23 names (see DECISIONS).
 
+## M5-T01 to T05 decision
+
+**Approved by the owner on 2026-12-14, at `f68d6bc`:** M5-T01 to T05 are
+Verified, with the limits, the unreviewed last fixes and the two readings above
+(load client; where the coverage minima apply) accepted. No push or merge was
+authorized.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
