@@ -8,8 +8,8 @@
  * - `unknown`: commit or rollback could not be established; reconcile by reading
  *   the entry and its history, never by blind retry.
  */
-import { Type, type Static } from 'typebox';
-import { PolicyEntry } from './policy.js';
+import { Type, type Static, type TSchema } from 'typebox';
+import { GrantEntry, OverrideEntry } from './policy.js';
 import { strictObject } from './primitives.js';
 
 /** D14 application error codes. */
@@ -77,73 +77,107 @@ export const ValidationIssue = strictObject({
 export type ValidationIssue = Static<typeof ValidationIssue>;
 
 const message = Type.String({ minLength: 1 });
+const issues = Type.Array(ValidationIssue, { minItems: 1 });
+const NotFoundCode = Type.Union([
+  Type.Literal('account_not_found'),
+  Type.Literal('capability_not_found'),
+  Type.Literal('plan_not_found'),
+]);
+const ServiceCode = Type.Union([
+  Type.Literal('storage_unavailable'),
+  Type.Literal('internal_error'),
+]);
+const ProtocolCode = Type.Union([
+  Type.Literal('route_not_found'),
+  Type.Literal('forbidden'),
+  Type.Literal('request_timeout'),
+  Type.Literal('payload_too_large'),
+  Type.Literal('unsupported_media_type'),
+]);
 
-export const ValidationFailedError = strictObject({
-  code: Type.Literal('validation_failed'),
-  message,
-  details: strictObject({
-    issues: Type.Array(ValidationIssue, { minItems: 1 }),
-    outcome: Type.Optional(NotCommitted),
+// ---------------------------------------------------------------------------
+// Read errors (evaluation and management GETs): no `outcome`, because nothing
+// was attempted that could commit.
+// ---------------------------------------------------------------------------
+
+export const ReadErrorBody = Type.Union([
+  strictObject({
+    code: Type.Literal('validation_failed'),
+    message,
+    details: strictObject({ issues }),
   }),
-});
+  strictObject({ code: NotFoundCode, message, details: strictObject({}) }),
+  strictObject({ code: ServiceCode, message, details: strictObject({}) }),
+  strictObject({ code: ProtocolCode, message, details: strictObject({}) }),
+]);
+export type ReadErrorBody = Static<typeof ReadErrorBody>;
 
-export const NotFoundError = strictObject({
-  code: Type.Union([
-    Type.Literal('account_not_found'),
-    Type.Literal('capability_not_found'),
-    Type.Literal('plan_not_found'),
-  ]),
-  message,
-  details: strictObject({ outcome: Type.Optional(NotCommitted) }),
-});
+/** Error response for evaluation and management reads. */
+export const ReadErrorResponse = strictObject({ error: ReadErrorBody });
+export type ReadErrorResponse = Static<typeof ReadErrorResponse>;
 
-/** Conditional create found an entry: `currentEntry` is that entry. */
-export const AlreadyExistsError = strictObject({
-  code: Type.Literal('already_exists'),
-  message,
-  details: strictObject({ currentEntry: PolicyEntry, outcome: NotCommitted }),
-});
+// ---------------------------------------------------------------------------
+// Mutation errors (PUT and remove): `outcome` is always present (D14, D16 O16).
+// Known rejections are `not_committed`; only storage and internal failures may
+// be `unknown`. Conflict details carry the route's own entry type.
+// ---------------------------------------------------------------------------
 
-/** Expected entry missing or stale: `currentEntry` is the authoritative entry, or `null` when absent. */
-export const RevisionConflictError = strictObject({
-  code: Type.Literal('revision_conflict'),
-  message,
-  details: strictObject({
-    currentEntry: Type.Union([PolicyEntry, Type.Null()]),
-    outcome: NotCommitted,
-  }),
-});
+function mutationErrorBody<const E extends TSchema>(entry: E) {
+  return Type.Union([
+    strictObject({
+      code: Type.Literal('validation_failed'),
+      message,
+      details: strictObject({ issues, outcome: NotCommitted }),
+    }),
+    strictObject({ code: NotFoundCode, message, details: strictObject({ outcome: NotCommitted }) }),
+    /** Conditional create found an entry: `currentEntry` is that entry. */
+    strictObject({
+      code: Type.Literal('already_exists'),
+      message,
+      details: strictObject({ currentEntry: entry, outcome: NotCommitted }),
+    }),
+    /** Expected entry missing or stale: the authoritative entry, or `null` when absent. */
+    strictObject({
+      code: Type.Literal('revision_conflict'),
+      message,
+      details: strictObject({
+        currentEntry: Type.Union([entry, Type.Null()]),
+        outcome: NotCommitted,
+      }),
+    }),
+    strictObject({
+      code: ServiceCode,
+      message,
+      details: strictObject({ outcome: MutationOutcome }),
+    }),
+    strictObject({ code: ProtocolCode, message, details: strictObject({ outcome: NotCommitted }) }),
+  ]);
+}
 
-/** Storage or internal failure. On mutations `outcome` says whether rollback was confirmed. */
-export const ServiceError = strictObject({
-  code: Type.Union([Type.Literal('storage_unavailable'), Type.Literal('internal_error')]),
-  message,
-  details: strictObject({ outcome: Type.Optional(MutationOutcome) }),
-});
+export const PlanGrantMutationErrorBody = mutationErrorBody(GrantEntry);
+export type PlanGrantMutationErrorBody = Static<typeof PlanGrantMutationErrorBody>;
+/** Error response for plan grant PUT and remove. Remove never returns `already_exists`. */
+export const PlanGrantMutationErrorResponse = strictObject({ error: PlanGrantMutationErrorBody });
+export type PlanGrantMutationErrorResponse = Static<typeof PlanGrantMutationErrorResponse>;
 
-/** Known protocol rejection before any handler ran. */
-export const ProtocolError = strictObject({
-  code: Type.Union([
-    Type.Literal('route_not_found'),
-    Type.Literal('forbidden'),
-    Type.Literal('request_timeout'),
-    Type.Literal('payload_too_large'),
-    Type.Literal('unsupported_media_type'),
-  ]),
-  message,
-  details: strictObject({ outcome: Type.Optional(NotCommitted) }),
-});
+export const OverrideMutationErrorBody = mutationErrorBody(OverrideEntry);
+export type OverrideMutationErrorBody = Static<typeof OverrideMutationErrorBody>;
+/** Error response for override PUT and remove. Remove never returns `already_exists`. */
+export const OverrideMutationErrorResponse = strictObject({ error: OverrideMutationErrorBody });
+export type OverrideMutationErrorResponse = Static<typeof OverrideMutationErrorResponse>;
+
+// ---------------------------------------------------------------------------
+// Any error the API can return, for clients that handle the envelope generically.
+// Routes declare the specific read or mutation schema above.
+// ---------------------------------------------------------------------------
 
 export const ErrorBody = Type.Union([
-  ValidationFailedError,
-  NotFoundError,
-  AlreadyExistsError,
-  RevisionConflictError,
-  ServiceError,
-  ProtocolError,
+  ReadErrorBody,
+  PlanGrantMutationErrorBody,
+  OverrideMutationErrorBody,
 ]);
 export type ErrorBody = Static<typeof ErrorBody>;
 
-/** D14 error response body. */
+/** D14 error envelope `{error: {code, message, details}}`. */
 export const ErrorResponse = strictObject({ error: ErrorBody });
 export type ErrorResponse = Static<typeof ErrorResponse>;

@@ -8,6 +8,9 @@ import {
   ActorListResponse,
   Capability,
   ErrorResponse,
+  OverrideMutationErrorResponse,
+  PlanGrantMutationErrorResponse,
+  ReadErrorResponse,
   EvaluationResponse,
   GrantEntry,
   HistoryEntry,
@@ -92,6 +95,13 @@ const revoke = {
 };
 
 const astral = '\u{1F600}'; // one code point, two UTF-16 units
+
+const err = (code: string, details: Record<string, unknown>, message = 'x') => ({
+  error: { code, message, details },
+});
+const issue = (path: string) => ({ path, message: 'is invalid' });
+const grantEntry = { capabilityKey: 'a', value: 3, revision: 5 };
+const overrideEntry = { capabilityKey: 'a', effect: 'revoke', revision: 5 };
 
 const historyBase = {
   id: 1,
@@ -190,6 +200,12 @@ export const SUITES: Suite[] = [
         key: 'a',
         type: 'enum',
         enumOptions: ['x', 'x'],
+        description: null,
+      }),
+      bad('enum option of 129 code points', {
+        key: 'a',
+        type: 'enum',
+        enumOptions: ['e'.repeat(129)],
         description: null,
       }),
       bad('enum with blank option', {
@@ -339,6 +355,11 @@ export const SUITES: Suite[] = [
       ok('boolean true with reason', { value: true, expectedRevision: 3, reason: 'Raise limit' }),
       ok('enum value', { value: 'premium', expectedRevision: MAX }),
       ok('max safe value', { value: MAX, expectedRevision: null }),
+      ok('enum value of 128 astral code points', {
+        value: astral.repeat(128),
+        expectedRevision: null,
+      }),
+      bad('enum value of 129 code points', { value: 'e'.repeat(129), expectedRevision: null }),
       ok('reason with surrounding whitespace (trimmed later)', {
         value: 1,
         expectedRevision: null,
@@ -458,6 +479,7 @@ export const SUITES: Suite[] = [
         entry: { capabilityKey: 'a', value: 1, revision: 10 },
         policyRevision: 10,
       }),
+      bad('null entry', { changed: true, entry: null, policyRevision: 10 }),
     ],
   },
   {
@@ -501,6 +523,30 @@ export const SUITES: Suite[] = [
         subjectId: 'acct_000123',
         operation: 'update',
         before: { effect: 'grant', value: 1 },
+        after: { effect: 'revoke' },
+      }),
+      bad('account update missing before', {
+        ...historyBase,
+        subjectKind: 'account',
+        subjectId: 'acct_000123',
+        operation: 'update',
+        before: null,
+        after: { effect: 'revoke' },
+      }),
+      bad('account create with before', {
+        ...historyBase,
+        subjectKind: 'account',
+        subjectId: 'acct_000123',
+        operation: 'create',
+        before: { effect: 'revoke' },
+        after: { effect: 'revoke' },
+      }),
+      bad('account delete with after', {
+        ...historyBase,
+        subjectKind: 'account',
+        subjectId: 'acct_000123',
+        operation: 'delete',
+        before: { effect: 'revoke' },
         after: { effect: 'revoke' },
       }),
       ok('account delete of revoke', {
@@ -651,105 +697,139 @@ export const SUITES: Suite[] = [
   {
     name: 'ActorListResponse',
     schema: ActorListResponse,
-    cases: [ok('two actors', { items: ['alice', 'bob'] }), bad('null actor', { items: [null] })],
+    cases: [
+      ok('two actors', { items: ['alice', 'bob'] }),
+      bad('null actor', { items: [null] }),
+      bad('actor outside the identifier grammar', { items: ['Alice Smith'] }),
+    ],
   },
   {
-    name: 'ErrorResponse',
-    schema: ErrorResponse,
+    name: 'ReadErrorResponse',
+    schema: ReadErrorResponse,
     cases: [
-      ok('evaluation 404 with empty details', {
-        error: { code: 'account_not_found', message: 'Account not found', details: {} },
-      }),
-      ok('mutation validation failure', {
-        error: {
-          code: 'validation_failed',
-          message: 'Invalid request',
-          details: {
-            issues: [{ path: '/body/value', message: 'must be a benefit value' }],
-            outcome: 'not_committed',
-          },
-        },
-      }),
-      ok('revision conflict, entry gone', {
-        error: {
-          code: 'revision_conflict',
-          message: 'Entry changed',
-          details: { currentEntry: null, outcome: 'not_committed' },
-        },
-      }),
-      ok('revision conflict with override entry', {
-        error: {
-          code: 'revision_conflict',
-          message: 'Entry changed',
-          details: {
-            currentEntry: { capabilityKey: 'a', effect: 'revoke', revision: 5 },
-            outcome: 'not_committed',
-          },
-        },
-      }),
-      ok('already exists with plan entry', {
-        error: {
-          code: 'already_exists',
-          message: 'Entry exists',
-          details: {
-            currentEntry: { capabilityKey: 'a', value: 3, revision: 5 },
-            outcome: 'not_committed',
-          },
-        },
-      }),
-      ok('storage unavailable, unknown outcome', {
-        error: {
-          code: 'storage_unavailable',
-          message: 'Storage unavailable',
-          details: { outcome: 'unknown' },
-        },
-      }),
-      ok('evaluation storage unavailable', {
-        error: { code: 'storage_unavailable', message: 'Storage unavailable', details: {} },
-      }),
-      ok('unsupported media type', {
-        error: {
-          code: 'unsupported_media_type',
-          message: 'Content-Type must be application/json',
-          details: { outcome: 'not_committed' },
-        },
-      }),
-      bad('validation failure with no issues', {
-        error: { code: 'validation_failed', message: 'Invalid', details: { issues: [] } },
-      }),
-      bad('validation failure with unknown outcome', {
-        error: {
-          code: 'validation_failed',
-          message: 'Invalid',
-          details: { issues: [{ path: '', message: 'x' }], outcome: 'unknown' },
-        },
-      }),
-      bad('not found with unknown outcome', {
-        error: { code: 'plan_not_found', message: 'x', details: { outcome: 'unknown' } },
-      }),
-      bad('conflict missing outcome', {
-        error: { code: 'revision_conflict', message: 'x', details: { currentEntry: null } },
-      }),
-      bad('already exists with null entry', {
-        error: {
-          code: 'already_exists',
-          message: 'x',
-          details: { currentEntry: null, outcome: 'not_committed' },
-        },
-      }),
-      bad('conflict details on a 404', {
-        error: { code: 'plan_not_found', message: 'x', details: { currentEntry: null } },
-      }),
+      ok('evaluation 404 with empty details', err('account_not_found', {}, 'Account not found')),
+      ok('query validation failure', err('validation_failed', { issues: [issue('/query/limit')] })),
+      ok('evaluation storage unavailable', err('storage_unavailable', {})),
+      ok('unknown route', err('route_not_found', {})),
+      bad('outcome on a read error', err('storage_unavailable', { outcome: 'unknown' })),
+      bad('not_committed on a read 404', err('plan_not_found', { outcome: 'not_committed' })),
+      bad('conflict code on a read', err('revision_conflict', { currentEntry: null })),
+      bad('validation failure with no issues', err('validation_failed', { issues: [] })),
+      bad(
+        'issue with empty message',
+        err('validation_failed', { issues: [{ path: '', message: '' }] }),
+      ),
+      bad('issue missing path', err('validation_failed', { issues: [{ message: 'x' }] })),
+      bad('conflict details on a 404', err('plan_not_found', { currentEntry: null })),
       bad('missing details', { error: { code: 'internal_error', message: 'x' } }),
-      bad('empty message', { error: { code: 'internal_error', message: '', details: {} } }),
-      bad('unknown code', { error: { code: 'teapot', message: 'x', details: {} } }),
+      bad('empty message', err('internal_error', {}, '')),
+      bad('unknown code', err('teapot', {})),
       bad('stack leaked', {
         error: { code: 'internal_error', message: 'x', details: {}, stack: 'Error: ...' },
       }),
-      bad('top-level extra field', {
-        error: { code: 'internal_error', message: 'x', details: {} },
-        policyRevision: 1,
-      }),
+      bad('top-level extra field', { ...err('internal_error', {}), policyRevision: 1 }),
+    ],
+  },
+  {
+    name: 'PlanGrantMutationErrorResponse',
+    schema: PlanGrantMutationErrorResponse,
+    cases: [
+      ok(
+        'validation failure',
+        err('validation_failed', { issues: [issue('/body/value')], outcome: 'not_committed' }),
+      ),
+      ok('unknown plan', err('plan_not_found', { outcome: 'not_committed' })),
+      ok(
+        'already exists with plan entry',
+        err('already_exists', { currentEntry: grantEntry, outcome: 'not_committed' }),
+      ),
+      ok(
+        'revision conflict with plan entry',
+        err('revision_conflict', { currentEntry: grantEntry, outcome: 'not_committed' }),
+      ),
+      ok(
+        'revision conflict, entry gone',
+        err('revision_conflict', { currentEntry: null, outcome: 'not_committed' }),
+      ),
+      ok(
+        'storage unavailable, unknown outcome',
+        err('storage_unavailable', { outcome: 'unknown' }),
+      ),
+      ok('internal error, rollback confirmed', err('internal_error', { outcome: 'not_committed' })),
+      ok('unsupported media type', err('unsupported_media_type', { outcome: 'not_committed' })),
+      bad(
+        'validation failure without outcome',
+        err('validation_failed', { issues: [issue('/body')] }),
+      ),
+      bad('404 without outcome', err('plan_not_found', {})),
+      bad('storage failure without outcome', err('storage_unavailable', {})),
+      bad('internal error without outcome', err('internal_error', {})),
+      bad('protocol error without outcome', err('payload_too_large', {})),
+      bad('already exists without outcome', err('already_exists', { currentEntry: grantEntry })),
+      bad('conflict without outcome', err('revision_conflict', { currentEntry: null })),
+      bad(
+        'validation failure with unknown outcome',
+        err('validation_failed', { issues: [issue('/body')], outcome: 'unknown' }),
+      ),
+      bad('404 with unknown outcome', err('plan_not_found', { outcome: 'unknown' })),
+      bad(
+        'conflict with unknown outcome',
+        err('revision_conflict', { currentEntry: null, outcome: 'unknown' }),
+      ),
+      bad('protocol error with unknown outcome', err('forbidden', { outcome: 'unknown' })),
+      bad(
+        'already exists with null entry',
+        err('already_exists', { currentEntry: null, outcome: 'not_committed' }),
+      ),
+      bad(
+        'override entry on the plan route',
+        err('revision_conflict', { currentEntry: overrideEntry, outcome: 'not_committed' }),
+      ),
+      bad(
+        'already exists with override entry on the plan route',
+        err('already_exists', { currentEntry: overrideEntry, outcome: 'not_committed' }),
+      ),
+    ],
+  },
+  {
+    name: 'OverrideMutationErrorResponse',
+    schema: OverrideMutationErrorResponse,
+    cases: [
+      ok(
+        'revision conflict with override entry',
+        err('revision_conflict', { currentEntry: overrideEntry, outcome: 'not_committed' }),
+      ),
+      ok(
+        'already exists with override grant',
+        err('already_exists', {
+          currentEntry: { capabilityKey: 'a', effect: 'grant', value: 0, revision: 5 },
+          outcome: 'not_committed',
+        }),
+      ),
+      ok('unknown account', err('account_not_found', { outcome: 'not_committed' })),
+      ok('internal error, unknown outcome', err('internal_error', { outcome: 'unknown' })),
+      bad(
+        'plan entry on the override route',
+        err('revision_conflict', { currentEntry: grantEntry, outcome: 'not_committed' }),
+      ),
+      bad('internal error without outcome', err('internal_error', {})),
+    ],
+  },
+  {
+    name: 'ErrorResponse (generic envelope)',
+    schema: ErrorResponse,
+    cases: [
+      ok('read error', err('capability_not_found', {})),
+      ok(
+        'plan mutation conflict',
+        err('revision_conflict', { currentEntry: grantEntry, outcome: 'not_committed' }),
+      ),
+      ok(
+        'override mutation conflict',
+        err('revision_conflict', { currentEntry: overrideEntry, outcome: 'not_committed' }),
+      ),
+      bad('conflict without outcome', err('revision_conflict', { currentEntry: null })),
+      bad('unknown code', err('teapot', {})),
     ],
   },
   {

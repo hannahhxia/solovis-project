@@ -16,6 +16,7 @@ import {
   CapabilityKey,
   DEFAULT_PAGE_LIMIT,
   Identifier,
+  IDENTIFIER_PATTERN,
   MAX_PAGE_LIMIT,
   NO_NUL_PATTERN,
   PlanId,
@@ -48,9 +49,21 @@ export const ROUTES = {
   actors: '/v1/actors',
 } as const;
 
-const seg = encodeURIComponent;
+const IDENTIFIER_RE = new RegExp(IDENTIFIER_PATTERN);
 
-/** Concrete request paths, with each identifier percent-encoded as a path segment. */
+/**
+ * A path segment from an identifier. Anything outside the identifier grammar
+ * throws: percent-encoding alone cannot stop `.`/`..` (or `%2e%2e`, which URL
+ * parsers decode) from changing the route.
+ */
+function seg(identifier: string): string {
+  if (!IDENTIFIER_RE.test(identifier)) {
+    throw new TypeError('Path segment must match the identifier grammar (D13).');
+  }
+  return identifier;
+}
+
+/** Concrete request paths. Each argument must be a valid identifier, or the builder throws. */
 export const paths = {
   evaluation: (accountId: string, capabilityKey: string) =>
     `${API_PREFIX}/accounts/${seg(accountId)}/entitlements/${seg(capabilityKey)}`,

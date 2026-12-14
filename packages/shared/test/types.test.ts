@@ -9,6 +9,9 @@ import type {
   ExpectedRevision,
   GrantEntry,
   HistoryEntry,
+  OverrideMutationErrorBody,
+  PlanGrantMutationErrorBody,
+  ReadErrorBody,
   OverrideEntry,
   OverridePutRequest,
   PlanGrantPutRequest,
@@ -103,6 +106,24 @@ describe('inferred types', () => {
     expectTypeOf<PlanCreate['after']>().toEqualTypeOf<{ readonly value: BenefitValue }>();
     type AccountDelete = Extract<HistoryEntry, { subjectKind: 'account'; operation: 'delete' }>;
     expectTypeOf<AccountDelete['after']>().toEqualTypeOf<null>();
+  });
+
+  it('mutation errors always carry an outcome; read errors never do', () => {
+    type Service = { code: 'storage_unavailable' | 'internal_error' };
+    expectTypeOf<Extract<PlanGrantMutationErrorBody, Service>['details']>().toEqualTypeOf<{
+      readonly outcome: 'not_committed' | 'unknown';
+    }>();
+    expectTypeOf<keyof Extract<ReadErrorBody, Service>['details']>().toEqualTypeOf<never>();
+    type Conflict = { code: 'revision_conflict' };
+    expectTypeOf<
+      Extract<PlanGrantMutationErrorBody, Conflict>['details']['currentEntry']
+    >().toEqualTypeOf<GrantEntry | null>();
+    expectTypeOf<
+      Extract<OverrideMutationErrorBody, Conflict>['details']['currentEntry']
+    >().toEqualTypeOf<OverrideEntry | null>();
+    expectTypeOf<
+      Extract<PlanGrantMutationErrorBody, Conflict>['details']['outcome']
+    >().toEqualTypeOf<'not_committed'>();
   });
 
   it('error codes are a closed set', () => {

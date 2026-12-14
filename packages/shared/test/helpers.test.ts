@@ -128,6 +128,12 @@ describe('normalizeSearch', () => {
     expect(normalizeSearch(` ${'a'.repeat(200)} `).ok).toBe(true);
     expect(normalizeSearch('a'.repeat(201)).ok).toBe(false);
   });
+  it.each([
+    ['lone surrogate', 'acme\ud800'],
+    ['NUL', 'ac\u0000me'],
+  ])('rejects %s', (_, raw) => {
+    expect(normalizeSearch(raw).ok).toBe(false);
+  });
 });
 
 describe('parseAccountListQuery', () => {
@@ -214,8 +220,8 @@ describe('HTTP contract constants', () => {
     expect(CACHE_CONTROL_NO_STORE).toBe('no-store');
   });
 
-  it('maps D14 error codes to their statuses', () => {
-    expect(ERROR_STATUS).toMatchObject({
+  it('maps every error code to its status', () => {
+    expect(ERROR_STATUS).toEqual({
       validation_failed: 400,
       account_not_found: 404,
       capability_not_found: 404,
@@ -224,6 +230,11 @@ describe('HTTP contract constants', () => {
       revision_conflict: 409,
       storage_unavailable: 503,
       internal_error: 500,
+      route_not_found: 404,
+      forbidden: 403,
+      request_timeout: 408,
+      payload_too_large: 413,
+      unsupported_media_type: 415,
     });
   });
 
@@ -246,7 +257,25 @@ describe('HTTP contract constants', () => {
     );
   });
 
-  it('percent-encodes path segments so malformed input cannot change the route', () => {
-    expect(paths.plan('../admin')).toBe('/v1/plans/..%2Fadmin');
+  // Review finding F3: dot segments must not change the route.
+  it.each(['.', '..', '%2e%2e', '%2E%2E', '../admin', 'a/b', '', 'Pro', 'acct 1'])(
+    'rejects the non-identifier segment %j in every builder',
+    (bad) => {
+      const builders: Array<() => string> = [
+        () => paths.evaluation('acct_000001', bad),
+        () => paths.evaluation(bad, 'a'),
+        () => paths.plan(bad),
+        () => paths.planGrant('pro', bad),
+        () => paths.planGrantRemove(bad, 'a'),
+        () => paths.account(bad),
+        () => paths.override(bad, 'a'),
+        () => paths.overrideRemove('acct_000001', bad),
+      ];
+      for (const build of builders) expect(build).toThrow(TypeError);
+    },
+  );
+
+  it('keeps identifiers with inner dots, which are not dot segments', () => {
+    expect(paths.planGrant('pro', 'a..b')).toBe('/v1/plans/pro/grants/a..b');
   });
 });

@@ -16,8 +16,8 @@
 | `policy.ts` | Plan and override snapshots; `GrantEntry`; `OverrideEntry` (grant with value / revoke without value); `HistoryEntry` discriminated by subject kind × operation, so `before`/`after` presence and snapshot shape are structural | D1, D2, D13 O09, D14 |
 | `evaluation.ts` | `EvaluationResponse` as a union of the four resolution paths (override grant, override revoke, plan grant, default deny) | D1, D4, D14, O24 |
 | `management.ts` | All D14 list/detail responses; `PlanGrantPutRequest`; `OverridePutRequest` (strict grant/revoke union); `RemoveRequest`; route-specific mutation responses | D5, D14, O08–O11 |
-| `errors.ts` | `{error: {code, message, details}}` with per-code details, `details.outcome` (`not_committed`/`unknown`), `ValidationIssue`, `ERROR_STATUS` map | D14, D16 O16–O18 |
-| `http.ts` | `/v1` route templates and percent-encoding path builders; path-parameter schemas; string-typed query schemas plus `parseAccountListQuery`/`parseHistoryListQuery` (defaults, ranges, subject pairing, every issue reported); `no-store`; `x-acting-as` header name | D14, O03, O11 |
+| `errors.ts` | `{error: {code, message, details}}`: `ReadErrorResponse` (no `outcome`), `PlanGrantMutationErrorResponse` and `OverrideMutationErrorResponse` (`outcome` always present; route-specific `currentEntry`), the generic `ErrorResponse` union, `ValidationIssue`, `ERROR_STATUS` map | D14, D16 O16–O18 |
+| `http.ts` | `/v1` route templates and path builders that throw on any argument outside the identifier grammar; path-parameter schemas; string-typed query schemas plus `parseAccountListQuery`/`parseHistoryListQuery` (defaults, ranges, subject pairing, every issue reported); `no-store`; `x-acting-as` header name | D14, O03, O11 |
 
 Every object schema, including every union branch, sets `additionalProperties: false`. A meta-test checks this over all exported schemas.
 
@@ -27,14 +27,19 @@ These choices fill in detail that D14 leaves open. None changes a selected decis
 
 1. **Evaluation response is a four-branch union.** It ties `source`, `override`, `plan.grant`, `allowed` and `value` together, so impossible combinations cannot be represented (for example: allowed with `null`, default deny with `0`, or source `plan` with an override present). The D14 example validates unchanged. Two rules stay non-structural, for the resolver and its tests: the value equals the winning grant's value, and the value matches `type`.
 2. **Protocol error codes.** D14 says standard HTTP protocol errors use "the corresponding status with consistent safe envelope", but does not name codes. Added: `route_not_found` (404), `forbidden` (403), `request_timeout` (408), `payload_too_large` (413), `unsupported_media_type` (415). Malformed JSON remains `validation_failed`. M3-T05 may refine the guard status through a recorded contract change.
-3. **Per-code error details.**
-   - `validation_failed`: `{issues: [≥1], outcome?: "not_committed"}`.
-   - `*_not_found`: `{outcome?: "not_committed"}`.
-   - `already_exists`: `{currentEntry: entry, outcome: "not_committed"}`, where the entry is never `null`.
-   - `revision_conflict`: `{currentEntry: entry | null, outcome: "not_committed"}`.
-   - `storage_unavailable` / `internal_error`: `{outcome?: "not_committed" | "unknown"}`.
-   - Protocol codes: `{outcome?: "not_committed"}`.
-   - `outcome` is omitted on non-mutation requests, so details stay empty when there is nothing to add.
+3. **Read and mutation error schemas.** D14 requires mutation errors to add `outcome`, and D16/O16 says the response "explicitly indicates" it. So routes declare one of three error schemas (review finding F2):
+   - **Reads** (`ReadErrorResponse`) carry no `outcome`:
+     - `validation_failed` has `{issues: [≥1]}`;
+     - not-found, storage, internal and protocol codes have `{}`.
+   - **Mutations** (`PlanGrantMutationErrorResponse`, `OverrideMutationErrorResponse`) always carry `outcome`:
+     - `validation_failed` has `{issues, outcome: "not_committed"}`;
+     - `*_not_found` has `{outcome: "not_committed"}`;
+     - `already_exists` has `{currentEntry: entry, outcome: "not_committed"}`, where the entry is never `null`;
+     - `revision_conflict` has `{currentEntry: entry | null, outcome: "not_committed"}`;
+     - `storage_unavailable` / `internal_error` have `{outcome: "not_committed" | "unknown"}`;
+     - protocol codes have `{outcome: "not_committed"}`.
+   - `currentEntry` is the route's own entry type: `GrantEntry` on plan routes, `OverrideEntry` on override routes. Remove never returns `already_exists`.
+   - `ErrorResponse` is the union of all three, for generic client handling.
 4. **Route-specific mutation responses** within D14's common shape:
    - Plan PUT has `entry: GrantEntry`.
    - Override PUT has `entry: OverrideEntry`.
@@ -58,31 +63,48 @@ These choices fill in detail that D14 leaves open. None changes a selected decis
 
 | Check | Command | Result |
 |---|---|---|
-| Positive/negative schema fixtures, two validators | `npx vitest run packages/shared` (`contracts.test.ts`) | 213 cases across 23 schemas (70 accepted, 143 rejected), plus a coverage check. Ajv 8.20.0 configured per O03 with `strict: true` and TypeBox `Value.Check` both agree on every case. Covers mixed grant/revoke union fields, extra fields, null vs zero (`expectedRevision` `null` vs `0`, denied `null` vs allowed `0`), and max tokens (identifier 128, integer 2^53−1, name 200 and reason 500 astral code points). |
+| Positive/negative schema fixtures, two validators | `npx vitest run packages/shared` (`contracts.test.ts`) | 251 cases across 25 schemas (82 accepted, 169 rejected), plus a coverage check. Ajv 8.20.0 configured per O03 with `strict: true` and TypeBox `Value.Check` both agree on every case. Covers mixed grant/revoke union fields, extra fields, null vs zero (`expectedRevision` `null` vs `0`, denied `null` vs allowed `0`), max tokens (identifier 128, integer 2^53−1, name 200, enum option 128 and reason 500 astral code points), required/forbidden `outcome`, and route-specific conflict entries. |
 | Structural meta-tests | `structure.test.ts` | 342 tests. Every exported schema rejects unknown properties at every object node, uses only plain JSON Schema keywords (no defaults, formats or refs), compiles under Ajv strict mode and is plain JSON. Literal lists match their unions. Every error code has a status and is accepted by the envelope. Two Fastify-default negative controls. |
-| Helpers and properties | `helpers.test.ts` | 48 tests. Canonical token accept/reject lists. fast-check properties: every safe integer round-trips exactly; every integer above 2^53−1 is rejected without rounding; an accepted token is always the canonical spelling of its value; `normalizeReason` never yields text outside the stored-reason rule. Query parsing covers defaults, ranges, subject pairing and issue paths. Path builders match route templates and percent-encode. |
-| Type inference | `types.test.ts` and `tsc -p packages/shared` | 7 tests. Inferred types equal the D14 shapes. Optional `reason` is absent rather than `undefined` (`exactOptionalPropertyTypes`). `EvaluationResponse` narrows `value` on `allowed` and `plan.grant` on `source`. Capability options follow `type`. History snapshots follow subject and operation. Error codes are a closed set. |
-| Source resolution without `dist` | `rm -rf packages/shared/dist`, then `npx vitest run packages/shared` and `npm run typecheck` | 611/611 passed; typecheck exit 0. Tests and typecheck use `src` through the `source` condition. |
+| Helpers and properties | `helpers.test.ts` | 59 tests. Canonical token accept/reject lists. fast-check properties: every safe integer round-trips exactly; every integer above 2^53−1 is rejected without rounding; an accepted token is always the canonical spelling of its value; `normalizeReason` never yields text outside the stored-reason rule. Search rejects NUL and lone surrogates. Query parsing covers defaults, ranges, subject pairing and issue paths. Every path builder throws on `.`, `..`, `%2e%2e`, slashes, uppercase and empty input. The full `ERROR_STATUS` map is checked. |
+| Type inference | `types.test.ts` and `tsc -p packages/shared` | 8 tests. Inferred types equal the D14 shapes. Optional `reason` is absent rather than `undefined` (`exactOptionalPropertyTypes`). `EvaluationResponse` narrows `value` on `allowed` and `plan.grant` on `source`. Capability options follow `type`. History snapshots follow subject and operation. Mutation errors require `outcome`, read errors have none, and conflict entries are route-specific. Error codes are a closed set. |
+| Source resolution without `dist` | `rm -rf packages/shared/dist`, then `npx vitest run packages/shared` and `npm run typecheck` | After corrections: 669/669 passed and typecheck exit 0, with `dist` confirmed absent. Before corrections: 611/611 passed. Tests and typecheck use `src` through the `source` condition. |
 | Contract mutation check | Temporarily loosen `src`, run the shared tests, restore (scratch script) | Each loosening was caught: objects accept extra properties → 78 failures; revoke snapshot accepts a value → 1 failure (a history fixture was then added, so it is now caught in two places); integer upper bound removed → 4 failures; default deny accepts `0` → 1 failure. Sources restored, and `git status` was confirmed afterwards. |
-| Full gate | `npm run verify` | **exit 0**: README, Prettier, typecheck ×5, ESLint 0 problems, Vitest 6 files / 638 tests, probes, build (shared `dist` emitted). |
-| Lint | `npx eslint packages/shared --max-warnings=0` | 0 problems. |
+| Full gate | `npm run verify` | **exit 0** after review corrections: README, Prettier, typecheck ×5, ESLint 0 problems, Vitest 8 files / 730 tests, probes, build. (Original M0-T05 run: 6 files / 638 tests.) |
+| Serialization | `serialization.test.ts` with fast-json-stringify 7.4.1 (Fastify's serializer) | 8 tests: the four evaluation branches and a zero-value no-op round-trip exactly; a response with extra `reason`/`actor` fields and impossible decisions throw instead of emitting anything; a mutation conflict keeps `outcome` and a `null` entry. |
+| Lint | `npx eslint . --max-warnings=0` | 0 problems. |
 
 ## Downstream finding for M2-T01: serializing the evaluation union
 
-This was an exploratory probe in the ignored `var/probes/`, not application code. A Fastify 5.12.9 route with `response: {200: EvaluationResponse}` and the default serializer gave:
+`serialization.test.ts` reproduces this; it replaced an earlier scratch probe. fast-json-stringify picks a branch of the evaluation union by validating against the strict branches. As a result:
 
-- **Four valid branches:** 200, and the parsed body equals the input exactly. A zero value survives.
-- **Response object with an extra `reason`/`actor` field:** 500. fast-json-stringify picks a union branch by validating against strict branches, so nothing leaks, but the response fails instead of being stripped. The service must return exactly shaped objects.
-- **Impossible state** (allowed with `null` value): 500.
-- **Cost:** about 0.8 µs per serialization, against about 0.2 µs for plain `JSON.stringify`. This was a single warm loop and is indicative only.
+- a response object with an extra field, or an impossible decision, throws (Fastify returns 500) instead of being emitted, so nothing leaks;
+- the service must return exactly shaped objects;
+- M2-T01 must map serializer failures into the safe error envelope, since Fastify's default 500 body is not our envelope.
 
-M2-T01 should:
+**Cost.** The scratch probe measured about 0.8 µs per serialization, against about 0.2 µs for plain `JSON.stringify`. That was a single warm loop and is indicative only; M2-T01 and M2-T05 measure it in the real latency budget.
 
-1. map serializer failures into the safe error envelope, since Fastify's default 500 body is not our envelope;
-2. confirm this cost is negligible in the evaluation latency budget.
-
-O03's "no extra response-validation pass on the hot path" still holds, because the branch check is part of serialization. Without it, the alternative would be a hand-flattened duplicate schema, which O03 rules out.
+**O03 question.** Whether this branch check counts as the per-response validation O03 defers is an M2-T01 decision. The alternative, a hand-flattened duplicate schema, is ruled out by O03.
 
 ## Not done here
 
 No HTTP wiring, resolver, persistence or browser code (TASKS out of scope). No OpenAPI generation. Linux x64 has not been run; it is pending CI, as for M0-T03 and M0-T04.
+
+## Review corrections (independent review, 2026-12-13)
+
+The independent M0 review recommended corrections. Findings and dispositions for this task:
+
+| Finding | Disposition | Change |
+|---|---|---|
+| F2: mutation errors not required to carry `outcome`; conflict entries not route-specific | Fixed | Read and per-route mutation error schemas, with negative fixtures and type tests (see item 3 above) |
+| F3: path builders let `.`/`..` change the route | Fixed | Builders validate every argument against the identifier grammar and throw `TypeError`; regression tests for `.`, `..`, `%2e%2e` and others |
+| F4: ten weakenings survived the tests | Fixed | Negative fixtures or assertions for each: `already_exists` outcome, protocol `unknown` outcome, empty issue message, account-history update/create/delete presence, actor grammar, override PUT `entry: null`, search lone surrogates, full status map, enum 128/129 boundary, route-specific conflict entry |
+| F8: contract additions need owner decision | Escalated | Protocol codes (including 403 `forbidden`), actor grammar, well-formed Unicode rule, and whether the union branch check is acceptable on the hot path (M2-T01) |
+| Serialization probe not reproducible | Fixed | Committed as `serialization.test.ts` |
+
+**Mutation re-check after corrections.** The check ran in a throwaway copy, with a scratch script applying one change at a time. All 19 weakenings were caught:
+
+- the reviewer's 10 survivors, adapted to the corrected code;
+- 2 for the F2 outcome rules;
+- 1 for F3;
+- 6 for the M0-T04 import enforcement.
+
