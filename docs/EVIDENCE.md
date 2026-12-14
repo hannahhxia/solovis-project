@@ -534,6 +534,11 @@ passed, **as reported by the owner** on 2026-12-14; the lead could not open it
 `f5adec1`, with the owner's authorization. This is the first Linux run of M3 to M5
 work; `main` is unchanged.
 
+A second push at `37b72e7`, with the review's fixes, passed in
+[run 49400043214](https://github.com/hannahhxia/solovis-project/actions/runs/49400043214),
+again **as reported by the owner** and not opened by the lead. This is the run
+that covers the gates as they now are.
+
 Coverage (`npm run test:coverage`, at `e6b9004`): 95.0% of statements, 91.9% of
 branches, with no percentage gate. `main.ts`, `metrics.ts` and `cli/db-init.ts`
 show 0% because they are exercised only as separate processes, which the tool
