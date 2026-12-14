@@ -29,6 +29,10 @@ export interface ErrorDetails {
   readonly outcome?: MutationOutcome;
 }
 
+/** The methods that edit policy. Their errors say whether anything was committed. */
+export const isEdit = (method: string | undefined): boolean =>
+  method === 'PUT' || method === 'POST';
+
 export function errorBody(code: ErrorCode, details: ErrorDetails = {}) {
   return { error: { code, message: MESSAGES[code], details } };
 }

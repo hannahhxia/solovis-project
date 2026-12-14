@@ -8,14 +8,19 @@
 import { CACHE_CONTROL_NO_STORE, type ErrorCode } from '@solovis/shared';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
-import { errorBody } from './errors.js';
+import { errorBody, isEdit } from './errors.js';
 
-function envelope(code: ErrorCode): string {
+/**
+ * `unacted` is the method of a rejected request that is known not to have run.
+ * Without one, an edit's outcome is left unsaid: the client treats it as unknown.
+ */
+function envelope(code: ErrorCode, unacted?: string): string {
   const details =
     code === 'validation_failed'
       ? { issues: [{ path: '/headers', message: 'could not be read' }] }
       : {};
-  return JSON.stringify(errorBody(code, details));
+  const outcome = isEdit(unacted) ? ({ outcome: 'not_committed' } as const) : {};
+  return JSON.stringify(errorBody(code, { ...details, ...outcome }));
 }
 
 interface Connection {
@@ -68,23 +73,28 @@ export function createConnectionGuard() {
         'cache-control': CACHE_CONTROL_NO_STORE,
         connection: 'close',
       });
-      response.end(envelope('validation_failed'));
+      response.end(envelope('validation_failed', request.method));
     },
 
     reject(error: NodeJS.ErrnoException, socket: Socket): void {
+      const connection = connections.get(socket);
       if (
         !terminal.has(socket) &&
         error.code !== 'ECONNRESET' &&
         socket.writable &&
-        canAnswer(connections.get(socket))
+        canAnswer(connection)
       ) {
+        // An incomplete body never reached a handler. A failure after a complete
+        // request is in bytes whose method is not known.
+        const latest = connection?.latest.request;
+        const unacted = latest?.complete === false ? latest.method : undefined;
         const [status, code]: [string, ErrorCode] =
           error.code === 'ERR_HTTP_REQUEST_TIMEOUT'
             ? ['408 Request Timeout', 'request_timeout']
             : error.code === 'HPE_HEADER_OVERFLOW'
               ? ['431 Request Header Fields Too Large', 'payload_too_large']
               : ['400 Bad Request', 'validation_failed'];
-        const body = envelope(code);
+        const body = envelope(code, unacted);
         socket.write(
           `HTTP/1.1 ${status}\r\n` +
             'content-type: application/json; charset=utf-8\r\n' +

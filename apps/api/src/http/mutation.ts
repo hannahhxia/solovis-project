@@ -1,5 +1,5 @@
 /**
- * Plan grant and override PUT (D14). Every error says whether the edit was
+ * Plan grant and override PUT and remove (D14). Every error says whether the edit was
  * `not_committed`, or that this is `unknown` (D16 O16). Anything unexpected is
  * unknown: it may have happened after the commit.
  */
@@ -14,6 +14,8 @@ import {
   PlanGrantParams,
   PlanGrantPutRequest,
   ROUTES,
+  RemoveMutationResponse,
+  RemoveRequest,
   strictObject,
 } from '@solovis/shared';
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
@@ -169,6 +171,66 @@ export const mutationRoutes: FastifyPluginCallbackTypebox<{ service: ManagementS
         expectedRevision: body.expectedRevision,
         actor: actorOf(request),
         reason: body.reason ?? null,
+      });
+      answer(outcome, request, reply);
+    },
+  );
+
+  app.post(
+    ROUTES.planGrantRemove,
+    {
+      schema: {
+        params: PlanGrantParams,
+        querystring: strictObject({}),
+        body: RemoveRequest,
+        response: {
+          200: RemoveMutationResponse,
+          ...errorSchemas(PlanGrantMutationErrorResponse),
+        },
+      },
+    },
+    (request, reply) => {
+      const { planId, capabilityKey } = request.params;
+      const { expectedRevision, reason } = request.body;
+      attempted.add(request);
+      const outcome = service.edit({
+        subjectKind: 'plan',
+        subjectId: planId,
+        capabilityKey,
+        after: null,
+        expectedRevision,
+        actor: actorOf(request),
+        reason: reason ?? null,
+      });
+      answer(outcome, request, reply);
+    },
+  );
+
+  app.post(
+    ROUTES.overrideRemove,
+    {
+      schema: {
+        params: OverrideParams,
+        querystring: strictObject({}),
+        body: RemoveRequest,
+        response: {
+          200: RemoveMutationResponse,
+          ...errorSchemas(OverrideMutationErrorResponse),
+        },
+      },
+    },
+    (request, reply) => {
+      const { accountId, capabilityKey } = request.params;
+      const { expectedRevision, reason } = request.body;
+      attempted.add(request);
+      const outcome = service.edit({
+        subjectKind: 'account',
+        subjectId: accountId,
+        capabilityKey,
+        after: null,
+        expectedRevision,
+        actor: actorOf(request),
+        reason: reason ?? null,
       });
       answer(outcome, request, reply);
     },

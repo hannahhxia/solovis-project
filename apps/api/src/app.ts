@@ -5,7 +5,7 @@
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { CACHE_CONTROL_NO_STORE, IDENTIFIER_MAX_LENGTH } from '@solovis/shared';
 import Fastify, { type FastifyServerOptions } from 'fastify';
-import { handleError, sendError } from './http/errors.js';
+import { handleError, isEdit, sendError } from './http/errors.js';
 import { createConnectionGuard } from './http/protocol.js';
 import { evaluationRoutes } from './http/evaluation.js';
 import { mutationRoutes, type ManagementService } from './http/mutation.js';
@@ -64,7 +64,8 @@ export function createApp({
       }
       reply.header('cache-control', CACHE_CONTROL_NO_STORE);
       const issues = [{ path: '/params', message: 'could not be read' }];
-      void sendError(reply, 'validation_failed', { issues });
+      const outcome = isEdit(request.method) ? ({ outcome: 'not_committed' } as const) : {};
+      void sendError(reply, 'validation_failed', { issues, ...outcome });
     },
   }).withTypeProvider<TypeBoxTypeProvider>();
   app.server.headersTimeout = receiveTimeoutMs;
