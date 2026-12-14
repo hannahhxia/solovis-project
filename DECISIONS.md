@@ -32,7 +32,7 @@ Human owner retains material decisions, scope cuts, verification/gate approval a
 - Plan and override routes return their own entry types.
 - Actors are fixed simulated identifiers, not names or authenticated identities. Besides identifier syntax, M2/M3 enforce the configured allowlist and reject empty, invalid or ambiguous values; an omitted header maps to null.
 - Text rejects unpaired surrogates, keeps all other Unicode, applies code-point limits and is never silently normalized. M2 must also reject invalid UTF-8 request bytes rather than let decoding replace them.
-- **Open for M2-T01:** Fastify's serializer checks which union shape applies on each response (about 0.8 µs against 0.2 µs in a rough probe). No separate validation pass is to be added on the evaluation path; M2-T01 measures this and maps serializer failures to the safe error envelope.
+- **Union serialization (settled in M2-T01):** Fastify's schema serializer costs about 0.55 µs per evaluation response against 0.24 µs for `JSON.stringify` (E1, 300,000 iterations), negligible at 2,000 responses/s. Kept: it also refuses a body with unexpected fields, which the error handler turns into the safe 500 envelope. No separate response validation pass.
 
 ## Seed fixtures sit beside the manifest (M1-T05, 13 December 2026)
 
@@ -46,3 +46,8 @@ The accounts that tests, the demo and the benchmark aim at (hot grant, its share
 - **`db:init` builds first**, then runs the compiled command, so it works on a fresh checkout after `npm ci`.
 - **A failed run may leave the optional manifest.** Deleting it by path could remove another process's file, so cleanup is limited to the private build directory.
 - **Startup requires the pinned seed identity.** The manifest digests for generator version 1 are constants; changing the generator means updating them and the version.
+
+## M2 API and edit choices (13 December 2026)
+
+- **A connection that cannot roll back is closed** by the edit transaction, so uncommitted policy is never read through it. Later requests then fail closed. Readiness reporting and recovery remain M3-T04.
+- **Simulated actors** are `demo-admin-1` and `demo-admin-2`. The API port defaults to 3000; the host is fixed to `127.0.0.1`.

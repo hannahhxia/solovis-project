@@ -1,0 +1,84 @@
+// M2-T01: the real server process: startup checks, real HTTP and shutdown.
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { demoDatabase } from '../support/policy-db.ts';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+let demo: ReturnType<typeof demoDatabase>;
+beforeEach(() => {
+  demo = demoDatabase();
+});
+afterEach(() => {
+  demo.close();
+});
+
+function server(env: Record<string, string>) {
+  const child = spawn(
+    process.execPath,
+    [
+      '--conditions=source',
+      '--import',
+      path.join(root, 'tests', 'support', 'ts-resolve.mjs'),
+      path.join(root, 'apps', 'api', 'src', 'main.ts'),
+    ],
+    { env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  let output = '';
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  }
+  const exited = new Promise<number | null>((settle) => child.on('close', settle));
+  const listening = async (): Promise<string> => {
+    for (;;) {
+      const address = /http:\/\/127\.0\.0\.1:\d+/.exec(output)?.[0];
+      if (address !== undefined) return address;
+      if (child.exitCode !== null) throw new Error(output);
+      await new Promise((settle) => setTimeout(settle, 20));
+    }
+  };
+  return { child, exited, listening, output: () => output };
+}
+
+describe('server process', () => {
+  it('serves evaluations on loopback and shuts down cleanly on SIGTERM', async () => {
+    const running = server({ ENTITLEMENTS_DB_PATH: demo.file, ENTITLEMENTS_PORT: '0' });
+    try {
+      const base = await running.listening();
+      const response = await fetch(`${base}/v1/accounts/acct_000001/entitlements/portfolios.max`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(await response.json()).toMatchObject({ allowed: true, value: 25, policyRevision: 0 });
+      running.child.kill('SIGTERM');
+      expect(await running.exited).toBe(0);
+    } finally {
+      running.child.kill('SIGKILL');
+    }
+  }, 30_000);
+
+  it.each<[string, () => Record<string, string>, RegExp]>([
+    [
+      'a missing database',
+      () => ({ ENTITLEMENTS_DB_PATH: `${demo.file}.missing`, ENTITLEMENTS_PORT: '0' }),
+      /DatabaseNotReadyError/,
+    ],
+    [
+      'a bad port',
+      () => ({ ENTITLEMENTS_DB_PATH: demo.file, ENTITLEMENTS_PORT: '1e3' }),
+      /ConfigurationError/,
+    ],
+  ])(
+    'exits before listening with %s',
+    async (_, env, message) => {
+      const failing = server(env());
+      expect(await failing.exited).toBe(1);
+      expect(failing.output()).toMatch(message);
+      expect(failing.output()).not.toContain('listening');
+      expect(existsSync(`${demo.file}.missing`)).toBe(false);
+    },
+    30_000,
+  );
+});
