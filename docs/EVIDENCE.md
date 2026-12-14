@@ -588,6 +588,11 @@ paths without a prefix are under `apps/api/test/`):
 Open gaps: browser tests in Chromium only; no screen-reader trial; performance
 measured on the reference Mac only; branch protection not checked (it needs repository access).
 
+## M5-T07 decision
+
+**Approved by the owner on 2026-12-14, at `4502199`:** M5-T07 is Verified, with
+the open items above accepted.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
