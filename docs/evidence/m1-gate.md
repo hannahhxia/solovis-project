@@ -1,6 +1,6 @@
 # M1 gate evidence
 
-Branch `m1-data-resolver`, code at `26a0a4d`. Environment E1 (see `docs/EVIDENCE.md`). **Linux x64 has not run for any commit after `75106af`.**
+Branch `m1-data-resolver`, code at `e883859`. Environment E1 (see `docs/EVIDENCE.md`). **Linux x64 has not run for any commit after `75106af`.**
 
 ## Gate items (TASKS §6)
 
@@ -8,7 +8,7 @@ Branch `m1-data-resolver`, code at `26a0a4d`. Environment E1 (see `docs/EVIDENCE
 |---|---|
 | Unit, property and independent reference tests | `apps/api/test/domain/`, `tests/domain/resolver.property.test.ts`, `tests/reference/` |
 | Real database constraints and triggers | `apps/api/test/persistence/schema.test.ts` |
-| No-clobber initialization | `tests/init/initialize.test.ts`, including two concurrent processes and a killed one |
+| No-clobber initialization | `tests/init/initialize.test.ts`, including two concurrent processes and a killed one. A failed run can leave the optional manifest |
 | Deterministic seed counts and identity | `apps/api/test/persistence/seed.test.ts` (below) |
 | Safe integer round trips | 0, 1 and 9007199254740991 as values and revision: `tests/domain/evaluation-query.test.ts` |
 | Indexed coherent read and baseline revision | One statement; query plan below; seeded revision 0 |

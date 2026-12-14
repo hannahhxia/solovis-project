@@ -44,3 +44,5 @@ The accounts that tests, the demo and the benchmark aim at (hot grant, its share
 - **Seed identity is a second migration** (`seed_metadata`, one row, written in the seeding transaction), leaving the approved first migration unchanged.
 - **Startup compares the whole stored schema** (tables, indexes, triggers) with one built from this build's migrations, on a read-only connection, before opening for use.
 - **`db:init` builds first**, then runs the compiled command, so it works on a fresh checkout after `npm ci`.
+- **A failed run may leave the optional manifest.** Deleting it by path could remove another process's file, so cleanup is limited to the private build directory.
+- **Startup requires the pinned seed identity.** The manifest digests for generator version 1 are constants; changing the generator means updating them and the version.
