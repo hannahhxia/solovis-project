@@ -684,8 +684,11 @@ Verified.
 | Clean checkout following the README | Pass on the reference Mac: setup, `curl`, five checks, edit, override and conflict walkthroughs, stopped-server backup and restore, integrity command, refused second `db:init`, `npm run verify` (2,059 and 18 browser tests), no uncommitted file: [log](evidence/m6-t03/clean-checkout.log) |
 | Benchmark provenance | The `69bbbea` run still applies: since then no change to application, shared, load, checker or report code, the lockfile or Node version; only test scripts in `package.json` and one test comment |
 | No secrets or databases tracked | No tracked database, `var/` file or `.env` |
-| CI on the candidate | **Pending** |
-| Tag of the core baseline | **Pending** CI |
+| CI on the candidate | Passed on `9494076`, **as reported by the owner** on 2026-12-14; no run link was given and the lead did not open the run |
+| Tag of the core baseline | `core-baseline-m6` on `9494076`, local only, not pushed |
+
+The candidate's own `README.md` names `8b85267` as the latest Linux run, which
+was true when it was committed; refresh that section with the final results (M8).
 
 Still pending for submission: the optional-scope disposition (M7), a benchmark on
 the exact final commit, final CI, tag, reviewer access, and sending the link
