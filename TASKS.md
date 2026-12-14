@@ -36,11 +36,11 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 
 | ID | Title | Direct dependencies | Complexity | Priority | Status |
 |---|---|---|---|---|---|
-| M0-T01 | Repository steering and initial history | — | Small | Supporting | [ ] In progress (ready for verification) |
-| M0-T02 | Pin workspace and runtime | M0-T01 | Medium | Supporting | [ ] In progress (ready for verification) |
-| M0-T03 | Validate native SQLite compatibility | M0-T02 | Medium | Supporting | [ ] In progress (ready for verification) |
-| M0-T04 | Enforce base quality gates and CI | M0-T02 | Medium | Supporting | [ ] In progress (ready for verification) |
-| M0-T05 | Define shared wire/domain contracts | M0-T02 | Medium | Core | [ ] In progress (ready for verification) |
+| M0-T01 | Repository steering and initial history | — | Small | Supporting | [x] Verified |
+| M0-T02 | Pin workspace and runtime | M0-T01 | Medium | Supporting | [x] Verified |
+| M0-T03 | Validate native SQLite compatibility | M0-T02 | Medium | Supporting | [x] Verified |
+| M0-T04 | Enforce base quality gates and CI | M0-T02 | Medium | Supporting | [x] Verified |
+| M0-T05 | Define shared wire/domain contracts | M0-T02 | Medium | Core | [x] Verified |
 | M1-T01 | Implement pure resolver and value rules | M0-T05 | Medium | Core | [ ] Not started |
 | M1-T02 | Build independent reference model | M0-T05 | Medium | Supporting | [ ] Not started |
 | M1-T03 | Property-test domain and isolation | M1-T01, M1-T02 | Medium | Supporting | [ ] Not started |

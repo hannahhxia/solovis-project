@@ -22,7 +22,7 @@ Human owner retains material decisions, scope cuts, verification/gate approval a
 
 - **TypeScript 6.0.3**, the newest version inside the typescript-eslint peer range.
 - **Dependency install scripts stay blocked** (owner approved). `allowScripts` denies better-sqlite3 and fsevents, and `strict-allow-scripts=true` fails an install that meets an unreviewed script. better-sqlite3 ships prebuilt binaries. Linux x64 counts as compatible only after a clean `npm ci` and the SQLite probe run there.
-- **Batch branch:** M0 is on `m0-foundation`; `main` stays unborn until the owner approves the gate.
+- **Batch branch:** M0 is on `m0-foundation`; the owner approved the M0 gate on 13 December 2026. Creating or merging into `main` still needs explicit authorization.
 
 ## Contract refinements to D14 (owner approved, 13 December 2026)
 
