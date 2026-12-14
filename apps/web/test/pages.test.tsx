@@ -34,6 +34,13 @@ const page = (items: object[], nextOffset: number | null = null) => ({ items, ne
 
 type Server = ReturnType<typeof fakeServer>;
 
+/** Everything currently in an announcement region. */
+const spoken = () =>
+  screen
+    .getAllByRole('status')
+    .map((region) => region.textContent)
+    .join(' | ');
+
 const flush = async (run?: () => void) => {
   await act(async () => {
     run?.();
@@ -235,7 +242,215 @@ describe('account search', () => {
     await wait(250);
     expect(urls(server).at(-1)).toBe('/v1/accounts?search=a%26b%3Dc&limit=20&offset=0');
     await answer(page([]));
-    expect(text(/No accounts match/)).not.toBeNull();
+    expect(text(/No accounts match\./)).not.toBeNull();
+    expect(spoken()).toContain('No accounts match for a&b=c');
+  });
+
+  it('announces each page of results in a region that was already there', async () => {
+    const server = fakeServer();
+    render(
+      <MemoryRouter initialEntries={['/accounts']}>
+        <App />
+      </MemoryRouter>,
+    );
+    const [region] = screen.getAllByRole('status').filter((r) => r.textContent === '');
+    await serve(server, { ...DATA, '/v1/accounts': [200, page([ACCOUNT], 20)] });
+    expect(region?.textContent).toBe('Accounts 1 to 1 shown, more available');
+    const before = server.sent.length;
+    click('Next page');
+    await serve(server, DATA, before);
+    expect(spoken()).toContain('Accounts 21 to 21 shown');
+  });
+});
+
+const current = (key: string) => row(key).getByText(/^(Current|Last read):/).textContent;
+const entryOf = (key: string, value: unknown, revision: number) => ({
+  capabilityKey: key,
+  value,
+  revision,
+});
+
+describe('after a conflict or a lost answer', () => {
+  const PLAN = '/v1/plans/pro';
+  const withGrants = (...grants: object[]) => ({ ...planDetail(), grants });
+
+  async function conflicting() {
+    const server = await open(PLAN.slice(3), {
+      ...DATA,
+      [PLAN]: [200, withGrants(entryOf('api.access', true, 1), entryOf('portfolios.max', 3, 3))],
+    });
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Edit' }));
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Save' }));
+    return server;
+  }
+  const conflict = async (server: Server) => {
+    await flush(() => {
+      const currentEntry = entryOf('portfolios.max', 5, 8);
+      const details = { outcome: 'not_committed', currentEntry };
+      server.last().answer(409, refusal('revision_conflict', details));
+    });
+  };
+  const lost = async (server: Server) => {
+    await flush(() => {
+      server.last().drop();
+    });
+  };
+
+  it('shows the plan as read again, and follows later reads', async () => {
+    const server = await conflicting();
+    let before = server.sent.length;
+    await conflict(server);
+    const reread = withGrants(entryOf('api.access', true, 1), entryOf('portfolios.max', 6, 9));
+    await serve(server, { [PLAN]: [200, reread] }, before);
+    expect(current('portfolios.max')).toBe('Current: 6');
+    expect(row('portfolios.max').getByRole('alert').textContent).toContain('Now on the server: 5');
+    // A later good read replaces it again.
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Discard draft' }));
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Edit' }));
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Save' }));
+    before = server.sent.length;
+    await flush(() => {
+      const entry = entryOf('api.access', true, 1);
+      server.last().answer(200, { changed: false, entry, policyRevision: 9 });
+    });
+    await serve(server, { [PLAN]: [200, withGrants(entryOf('portfolios.max', 7, 10))] }, before);
+    expect(current('portfolios.max')).toBe('Current: 7');
+  });
+
+  it('invents nothing when the plan cannot be read again', async () => {
+    const server = await conflicting();
+    const before = server.sent.length;
+    await conflict(server);
+    await serve(server, { [PLAN]: [503, refusal('storage_unavailable')] }, before);
+    expect(current('portfolios.max')).toBe('Current: 5');
+    expect(text(/Not granted\. A matching/)).toBeNull();
+  });
+
+  /** Saves one row with nothing to change, then answers the re-read with `data`. */
+  async function otherRowReads(server: Server, button: string, save: string, data: typeof DATA) {
+    fireEvent.click(row('api.access').getByRole('button', { name: button }));
+    fireEvent.click(row('api.access').getByRole('button', { name: save }));
+    const before = server.sent.length;
+    const entry = { capabilityKey: 'api.access', effect: 'revoke', revision: 1 };
+    const plain = entryOf('api.access', true, 1);
+    await flush(() => {
+      const account = server.last().url.includes('/accounts/');
+      const body = { changed: false, entry: account ? entry : plain, policyRevision: 9 };
+      server.last().answer(200, body);
+    });
+    await serve(server, data, before);
+  }
+
+  it('lets a read made for another row replace a value held after a failed one', async () => {
+    const server = await conflicting();
+    const before = server.sent.length;
+    await conflict(server);
+    await serve(server, { [PLAN]: [503, refusal('storage_unavailable')] }, before);
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Discard draft' }));
+    expect(current('portfolios.max')).toBe('Current: 5');
+    const later = withGrants(entryOf('api.access', true, 1), entryOf('portfolios.max', 7, 10));
+    await otherRowReads(server, 'Edit', 'Save', { [PLAN]: [200, later] });
+    expect(current('portfolios.max')).toBe('Current: 7');
+  });
+
+  it('does the same on an account page', async () => {
+    const ACCOUNT_URL = '/v1/accounts/acct_1';
+    const revoked = { capabilityKey: 'api.access', effect: 'revoke', revision: 1 };
+    const held = { capabilityKey: 'portfolios.max', effect: 'grant', value: 2, revision: 4 };
+    const server = await open('/accounts/acct_1', {
+      ...DATA,
+      [ACCOUNT_URL]: [200, { ...accountDetail, overrides: [revoked, held] }],
+    });
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Edit' }));
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Save' }));
+    const before = server.sent.length;
+    await flush(() => {
+      const currentEntry = { ...held, value: 5, revision: 8 };
+      const details = { outcome: 'not_committed', currentEntry };
+      server.last().answer(409, refusal('revision_conflict', details));
+    });
+    const failed: typeof DATA = {
+      ...DATA,
+      [ACCOUNT_URL]: [503, refusal('storage_unavailable')],
+    };
+    await serve(server, failed, before);
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Discard draft' }));
+    expect(current('portfolios.max')).toBe('Current: Override: 5');
+    const later = { ...accountDetail, overrides: [revoked, { ...held, value: 7 }] };
+    await otherRowReads(server, 'Edit', 'Save', { ...DATA, [ACCOUNT_URL]: [200, later] });
+    expect(current('portfolios.max')).toBe('Current: Override: 7');
+  });
+
+  it('reports this capability’s own entry after a lost answer', async () => {
+    const server = await conflicting();
+    const before = server.sent.length;
+    await lost(server);
+    const fresh = withGrants(entryOf('api.access', true, 1), entryOf('portfolios.max', 4, 9));
+    await serve(
+      server,
+      { [PLAN]: [200, fresh], '/v1/history': [200, { items: [], nextBefore: null }] },
+      before,
+    );
+    expect(row('portfolios.max').getByRole('alert').textContent).toContain('Now on the server: 4');
+    expect(current('portfolios.max')).toBe('Current: 4');
+  });
+
+  it('reports the right override on an account with several', async () => {
+    const overrides = [
+      { capabilityKey: 'api.access', effect: 'revoke', revision: 1 },
+      { capabilityKey: 'portfolios.max', effect: 'grant', value: 2, revision: 4 },
+    ];
+    const ACCOUNT_URL = '/v1/accounts/acct_1';
+    const data: typeof DATA = {
+      ...DATA,
+      [ACCOUNT_URL]: [200, { ...accountDetail, overrides }],
+    };
+    const server = await open('/accounts/acct_1', data);
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Edit' }));
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Save' }));
+    const before = server.sent.length;
+    await lost(server);
+    await serve(server, { ...data, '/v1/history': [200, { items: [], nextBefore: null }] }, before);
+    expect(row('portfolios.max').getByRole('alert').textContent).toContain(
+      'Now on the server: Override: 2',
+    );
+  });
+
+  it('reads a plan again when a save from an earlier visit lands', async () => {
+    const server = await open('/plans/pro');
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Add grant' }));
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Create grant' }));
+    const [save] = server.edits();
+    let before = server.sent.length;
+    fireEvent.click(screen.getByRole('link', { name: 'Plans' }));
+    await serve(server, DATA, before);
+    before = server.sent.length;
+    fireEvent.click(screen.getByRole('link', { name: 'Professional' }));
+    await serve(server, DATA, before);
+    expect(current('api.access')).toBe('Current: Not granted');
+    before = server.sent.length;
+    const entry = entryOf('api.access', true, 5);
+    await flush(() => {
+      save?.answer(201, { changed: true, entry, policyRevision: 5 });
+    });
+    await serve(server, { [PLAN]: [200, withGrants(entry)] }, before);
+    expect(current('api.access')).toBe('Current: Granted');
+  });
+
+  it('shows and edits an enum grant on a plan', async () => {
+    const server = await open('/plans/pro', {
+      ...DATA,
+      [PLAN]: [200, withGrants(entryOf('support.tier', 'email', 2))],
+    });
+    expect(current('support.tier')).toBe('Current: email');
+    fireEvent.click(row('support.tier').getByRole('button', { name: 'Edit' }));
+    fireEvent.change(row('support.tier').getByLabelText('Value'), { target: { value: 'phone' } });
+    fireEvent.click(row('support.tier').getByRole('button', { name: 'Save' }));
+    expect(server.last()).toMatchObject({
+      url: '/v1/plans/pro/grants/support.tier',
+      body: { value: 'phone', expectedRevision: 2 },
+    });
+    expect(spoken()).toContain('Saving support.tier');
   });
 });
 
@@ -270,6 +485,52 @@ describe('the account page', () => {
       url: '/v1/accounts/acct_1/overrides/portfolios.max/remove',
       body: { expectedRevision: 4 },
     });
+  });
+
+  async function savingOverride() {
+    const server = await open('/accounts/acct_1');
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Add override' }));
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Create override' }));
+    const before = server.sent.length;
+    await flush(() => {
+      const entry = { capabilityKey: 'api.access', effect: 'grant', value: true, revision: 7 };
+      server.last().answer(201, { changed: true, entry, policyRevision: 7 });
+    });
+    return { server, before };
+  }
+  const planNote = () => row('portfolios.max').getByText(/^Plan grant/).textContent;
+
+  it('reads the plan again with the account, so its grant is not left behind', async () => {
+    const { server, before } = await savingOverride();
+    await serve(server, { ...DATA, '/v1/plans/pro': [200, planDetail(4242)] }, before);
+    expect(planNote()).toBe('Plan grant: 4242');
+    expect(spoken()).toContain('api.access was saved');
+  });
+
+  it('reads the plan again even when the save changed nothing', async () => {
+    const server = await open('/accounts/acct_1');
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Edit' }));
+    fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Save' }));
+    const before = server.sent.length;
+    await flush(() => {
+      const entry = { capabilityKey: 'portfolios.max', effect: 'revoke', revision: 4 };
+      server.last().answer(200, { changed: false, entry, policyRevision: 4 });
+    });
+    await serve(server, { ...DATA, '/v1/plans/pro': [200, planDetail(77)] }, before);
+    expect(planNote()).toBe('Plan grant: 77');
+  });
+
+  it('says so, and offers to retry, when the plan cannot be read again', async () => {
+    const { server, before } = await savingOverride();
+    await serve(
+      server,
+      { ...DATA, '/v1/plans/pro': [503, refusal('storage_unavailable')] },
+      before,
+    );
+    expect(planNote()).toBe('Plan grant (may be out of date): 0');
+    const retried = server.sent.length;
+    click('Try again');
+    expect(server.sent.slice(retried).map((request) => request.url)).toEqual(['/v1/plans/pro']);
   });
 
   it('still offers overrides when the plan cannot be read', async () => {
@@ -404,6 +665,56 @@ describe('the check page', () => {
     expect(result()).toContain('Out of date');
   });
 
+  it('moves focus on when selecting removes the control used', async () => {
+    const server = await chosen();
+    expect(document.activeElement).toBe(screen.getByLabelText('Capability'));
+    const before = server.sent.length;
+    click('Change account');
+    expect(document.activeElement).toBe(screen.getByLabelText('Search by name or account ID'));
+    await serve(server, DATA, before);
+  });
+
+  it('announces the progress and the decision in a region that was already there', async () => {
+    const server = await chosen();
+    const region = screen.getAllByRole('status')[0];
+    expect(region?.textContent).toBe('');
+    click('Check');
+    expect(region?.textContent).toBe('Checking…');
+    await answered(server, FROM_PLAN);
+    expect(region?.textContent).toBe('Allowed, value 0, acct_1, portfolios.max');
+    click('another edit');
+    expect(region?.textContent).toContain('Out of date');
+  });
+
+  it('shows no earlier result while checking again', async () => {
+    const server = await chosen();
+    click('Check');
+    await answered(server, FROM_PLAN);
+    click('Check');
+    expect(result()).toBe('');
+  });
+
+  it('lets an overtaken or cleared check say nothing at all', async () => {
+    const server = await chosen();
+    click('Check');
+    const first = server.last();
+    click('Check');
+    await answered(server, FROM_PLAN);
+    await flush(() => {
+      first.answer(200, REVOKED);
+    });
+    expect(result()).toContain('Allowed');
+    expect(screen.queryByRole('alert')).toBeNull();
+    click('Check');
+    const late = server.last();
+    choose('api.access');
+    await flush(() => {
+      late.answer(200, REVOKED);
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(result()).toBe('');
+  });
+
   it('clears the result on a new selection, and ignores its late answer', async () => {
     const server = await chosen();
     click('Check');
@@ -430,6 +741,7 @@ describe('the check page', () => {
 
   it.each([
     ['an answer about another account', 200, { ...FROM_PLAN, accountId: 'acct_2' }, 'reached'],
+    ['one about another capability', 200, { ...FROM_PLAN, capability: 'api.access' }, 'reached'],
     ['a malformed answer', 200, { allowed: true }, 'reached'],
     ['a missing account', 404, refusal('account_not_found'), 'No such account'],
   ])('shows no result for %s', async (_name, status, body, message) => {

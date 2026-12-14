@@ -36,6 +36,18 @@ function PageButton({
   );
 }
 
+/** Which results arrived, in words that differ from one page or search to the next. */
+function announcementOf(
+  data: AccountListResponse | null,
+  { search, offset }: { readonly search: string; readonly offset: number },
+): string {
+  if (data === null) return '';
+  const forWhat = search === '' ? '' : ` for ${search}`;
+  if (data.items.length === 0) return `No accounts match${forWhat}`;
+  const range = `${String(offset + 1)} to ${String(offset + data.items.length)}`;
+  return `Accounts ${range} shown${forWhat}${data.nextOffset === null ? '' : ', more available'}`;
+}
+
 export function AccountSearch({
   action,
 }: {
@@ -88,12 +100,13 @@ export function AccountSearch({
           }}
         />
       </p>
+      {/* Always present: a region that arrives already filled is often not read out. */}
+      <p role="status" className="sr-only">
+        {announcementOf(accounts.data, query)}
+      </p>
       <Loaded read={accounts} what="accounts">
-        {({ items, nextOffset }) => (
+        {({ items }) => (
           <>
-            <p role="status" className="sr-only">
-              {items.length} accounts shown{nextOffset === null ? '' : ', more available'}
-            </p>
             {items.length === 0 ? <Empty>No accounts match.</Empty> : null}
             <ul className="space-y-1">
               {items.map((account) => (

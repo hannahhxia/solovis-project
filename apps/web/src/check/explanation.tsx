@@ -42,7 +42,7 @@ export function Explanation({
           Out of date: policy has changed since this check. Check again.
         </p>
       ) : null}
-      <p role="status" className="text-lg font-semibold">
+      <p className="text-lg font-semibold">
         {stale ? 'Was: ' : ''}
         {result.allowed ? 'Allowed' : 'Denied'}
       </p>

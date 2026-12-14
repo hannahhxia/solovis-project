@@ -117,6 +117,29 @@ describe('a page read', () => {
     expect(second.aborted()).toBe(true);
   });
 
+  it('reads the same address again when asked to by a changed number', async () => {
+    const server = fakeServer();
+    const { result, rerender } = renderHook(
+      ({ again }) => useRead(paths.plan('pro'), PlanDetailResponse, again),
+      { initialProps: { again: 0 } },
+    );
+    server.last().answer(200, plan('pro'));
+    await settle();
+    rerender({ again: 0 });
+    expect(server.sent).toHaveLength(1);
+    rerender({ again: 1 });
+    expect(server.sent).toHaveLength(2);
+    expect(result.current.data).toEqual(plan('pro'));
+    let answered: unknown;
+    act(() => {
+      void result.current.reload().then((value) => (answered = value));
+    });
+    rerender({ again: 2 });
+    server.last().answer(200, plan('newest'));
+    await settle();
+    expect(answered).toEqual({ ok: true, data: plan('newest') });
+  });
+
   it('keeps the last good data when a reload fails', async () => {
     const { server, result } = reading();
     server.last().answer(200, plan('pro'));

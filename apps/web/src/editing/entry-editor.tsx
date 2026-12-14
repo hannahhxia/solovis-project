@@ -73,6 +73,10 @@ function Row({ capability, target, entry, version, refresh, note }: EntryEditorP
       <div ref={area} className="mt-2 space-y-2" onFocus={onFocus}>
         <Controls capability={capability} target={target} editor={editor} />
       </div>
+      {/* Always present: a region that arrives already filled is often not read out. */}
+      <p role="status" className="sr-only">
+        {announcementOf(capability.key, editor.phase)}
+      </p>
     </section>
   );
 }
@@ -181,6 +185,13 @@ function describeDraft(target: Target, draft: Draft): string {
   return draft.text === '' ? 'grant' : draft.text;
 }
 
+/** Progress and success; problems are alerts, which announce themselves. */
+function announcementOf(key: string, phase: EntryEditorState['phase']): string {
+  if (phase.name === 'saving') return `Saving ${key}`;
+  if (phase.name !== 'saved') return '';
+  return phase.changed ? `${key} was saved` : `${key}: nothing to change`;
+}
+
 function Notice({
   tone,
   children,
@@ -191,7 +202,10 @@ function Notice({
   const colours =
     tone === 'alert' ? 'border-amber-700 bg-amber-50' : 'border-green-700 bg-green-50';
   return (
-    <div role={tone} className={`space-y-2 rounded border p-2 ${colours}`}>
+    <div
+      role={tone === 'alert' ? 'alert' : undefined}
+      className={`space-y-2 rounded border p-2 ${colours}`}
+    >
       {children}
     </div>
   );
@@ -358,9 +372,6 @@ function Form({ capability, target, draft, editor }: ControlsProps & { readonly 
           Cancel
         </button>
       </div>
-      <p role="status" className="sr-only">
-        {saving ? 'Saving…' : ''}
-      </p>
     </form>
   );
 }

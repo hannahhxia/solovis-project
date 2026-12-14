@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import { useRead } from '../api/use-read';
 import { EntryEditor } from '../editing/entry-editor';
 import { refreshFrom } from '../editing/refresh';
+import { usePolicyChanges } from '../policy-changes';
 import { isIdentifier, Loaded } from '../reading';
 import { Failure } from '../states';
 
@@ -18,7 +19,9 @@ export function PlanPage() {
 }
 
 function Grants({ planId }: { readonly planId: string }) {
-  const plan = useRead(paths.plan(planId), PlanDetailResponse);
+  // A save left in flight by an earlier visit may land while this page is shown.
+  const { count } = usePolicyChanges();
+  const plan = useRead(paths.plan(planId), PlanDetailResponse, count);
   const capabilities = useRead(paths.capabilities(), CapabilityListResponse);
   return (
     <Loaded read={plan} what="the plan">

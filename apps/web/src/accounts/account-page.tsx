@@ -16,7 +16,8 @@ import { useRead, type Read } from '../api/use-read';
 import { describeEntry } from '../editing/describe';
 import { EntryEditor } from '../editing/entry-editor';
 import { refreshFrom } from '../editing/refresh';
-import { isIdentifier, Loaded } from '../reading';
+import { usePolicyChanges } from '../policy-changes';
+import { describeFailure, isIdentifier, Loaded } from '../reading';
 import { Failure } from '../states';
 
 export function AccountPage() {
@@ -34,7 +35,9 @@ export function AccountPage() {
 }
 
 function Account({ accountId }: { readonly accountId: string }) {
-  const account = useRead(paths.account(accountId), AccountDetailResponse);
+  // A save left in flight by an earlier visit may land while this page is shown.
+  const { count } = usePolicyChanges();
+  const account = useRead(paths.account(accountId), AccountDetailResponse, count);
   const capabilities = useRead(paths.capabilities(), CapabilityListResponse);
   return (
     <Loaded read={account} what="the account">
@@ -66,7 +69,8 @@ function Overrides({
   readonly planId: string;
   readonly capabilities: readonly Capability[];
 }) {
-  const plan = useRead(paths.plan(planId), PlanDetailResponse);
+  const { count } = usePolicyChanges();
+  const plan = useRead(paths.plan(planId), PlanDetailResponse, count);
   const detail = account.data;
   if (detail === null) return null;
 
@@ -75,10 +79,16 @@ function Overrides({
       return plan.failure === null ? 'Plan grant: loading…' : 'Plan grant: could not be read';
     }
     const grant = plan.data.grants.find((g) => g.capabilityKey === key) ?? null;
-    return `Plan grant: ${describeEntry({ kind: 'plan', id: planId }, grant)}`;
+    const stale = plan.failure === null ? '' : ' (may be out of date)';
+    return `Plan grant${stale}: ${describeEntry({ kind: 'plan', id: planId }, grant)}`;
+  };
+  // The plan is read again with the account, so the two are not shown far apart.
+  const reload = async () => {
+    const [result] = await Promise.all([account.reload(), plan.reload()]);
+    return result;
   };
 
-  return capabilities.map((capability) => (
+  const rows = capabilities.map((capability) => (
     <EntryEditor
       key={capability.key}
       capability={capability}
@@ -86,9 +96,19 @@ function Overrides({
       entry={detail.overrides.find((o) => o.capabilityKey === capability.key) ?? null}
       version={account.version}
       note={planGives(capability.key)}
-      refresh={refreshFrom(account.reload, (fresh) =>
+      refresh={refreshFrom(reload, (fresh) =>
         fresh.overrides.find((o) => o.capabilityKey === capability.key),
       )}
     />
   ));
+  return (
+    <>
+      {plan.failure === null ? null : (
+        <Failure retry={() => void plan.reload()}>
+          Could not read the plan’s grants. {describeFailure(plan.failure)}
+        </Failure>
+      )}
+      {rows}
+    </>
+  );
 }

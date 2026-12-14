@@ -1,14 +1,38 @@
 /** Ask the server whether one account has one capability, and why (M4-T05). */
 import { CapabilityListResponse, paths, type AccountSummary } from '@solovis/shared';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { AccountSearch } from '../accounts/account-search';
 import { useRead } from '../api/use-read';
 import { describeFailure, Loaded } from '../reading';
 import { Failure } from '../states';
 import { Explanation } from './explanation';
-import { useCheck } from './use-check';
+import { useCheck, type Check } from './use-check';
 
 const BUTTON = 'rounded border border-slate-500 bg-white px-3 py-1 disabled:opacity-50';
+
+/** What a screen reader is told as the check progresses. */
+function announcementOf(check: Check, stale: boolean): string {
+  if (check.status === 'checking') return 'Checking…';
+  if (check.status !== 'done') return '';
+  const { allowed, value, accountId, capability } = check.result;
+  const decision = allowed
+    ? `Allowed, value ${value === true ? 'granted' : String(value)}`
+    : 'Denied';
+  return `${stale ? 'Out of date. It was: ' : ''}${decision}, ${accountId}, ${capability}`;
+}
+
+/** Selecting an account removes the control that was used, so focus moves on. */
+function useFocusAfterSelecting(account: AccountSummary | null) {
+  const area = useRef<HTMLDivElement>(null);
+  const previous = useRef(account);
+  useEffect(() => {
+    if (previous.current === account) return;
+    previous.current = account;
+    const next = account === null ? 'input[type="search"]' : 'select';
+    area.current?.querySelector<HTMLElement>(next)?.focus();
+  }, [account]);
+  return area;
+}
 
 export function CheckPage() {
   const id = useId();
@@ -17,10 +41,15 @@ export function CheckPage() {
   const [capabilityKey, setCapabilityKey] = useState('');
   const { check, stale, clear, run } = useCheck();
   const ready = account !== null && capabilityKey !== '';
+  const area = useFocusAfterSelecting(account);
 
   return (
-    <>
+    <div ref={area} className="space-y-3">
       <h1 className="text-xl font-semibold">Check entitlement</h1>
+      {/* Always present: a region that arrives already filled is often not read out. */}
+      <p role="status" className="sr-only">
+        {announcementOf(check, stale)}
+      </p>
       {account === null ? (
         <AccountSearch
           action={(found) => (
@@ -85,9 +114,9 @@ export function CheckPage() {
           </form>
         )}
       </Loaded>
-      {check.status === 'checking' ? <p role="status">Checking…</p> : null}
+      {check.status === 'checking' ? <p aria-hidden="true">Checking…</p> : null}
       {check.status === 'failed' ? <Failure>{describeFailure(check.failure)}</Failure> : null}
       {check.status === 'done' ? <Explanation result={check.result} stale={stale} /> : null}
-    </>
+    </div>
   );
 }

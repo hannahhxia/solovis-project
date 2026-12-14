@@ -21,7 +21,12 @@ interface Held<T> {
   readonly failure: ReadFailure | null;
 }
 
-export function useRead<S extends TSchema>(url: string, schema: S): Read<Static<S>> {
+/** `rereadWhen` reads the same address again each time it changes. */
+export function useRead<S extends TSchema>(
+  url: string,
+  schema: S,
+  rereadWhen = 0,
+): Read<Static<S>> {
   type T = Static<S>;
   const [held, setHeld] = useState<Held<T> | null>(null);
   const [pending, setPending] = useState(true);
@@ -85,7 +90,7 @@ export function useRead<S extends TSchema>(url: string, schema: S): Read<Static<
       wanted.current = null;
       latest.current?.controller.abort();
     };
-  }, [load, url]);
+  }, [load, url, rereadWhen]);
 
   // What was read for another address is never shown under this one.
   const current = held?.url === url ? held : null;
