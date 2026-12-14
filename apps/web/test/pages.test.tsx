@@ -533,6 +533,57 @@ describe('the account page', () => {
     expect(server.sent.slice(retried).map((request) => request.url)).toEqual(['/v1/plans/pro']);
   });
 
+  it('keeps another row’s draft when the plan cannot be read again', async () => {
+    const server = await open('/accounts/acct_1');
+    fireEvent.click(row('support.tier').getByRole('button', { name: 'Add override' }));
+    fireEvent.change(row('support.tier').getByLabelText('Value'), { target: { value: 'phone' } });
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Add override' }));
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Create override' }));
+    const before = server.sent.length;
+    await flush(() => {
+      const entry = { capabilityKey: 'api.access', effect: 'grant', value: true, revision: 7 };
+      server.last().answer(201, { changed: true, entry, policyRevision: 7 });
+    });
+    const failed: typeof DATA = {
+      ...DATA,
+      '/v1/plans/pro': [503, refusal('storage_unavailable')],
+    };
+    await serve(server, failed, before);
+    expect(row('support.tier').getByLabelText('Value')).toHaveProperty('value', 'phone');
+  });
+
+  it('reads the account and its plan again when a save from an earlier visit lands', async () => {
+    const server = await open('/accounts/acct_1');
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Add override' }));
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Create override' }));
+    const [save] = server.edits();
+    let before = server.sent.length;
+    fireEvent.click(screen.getByRole('link', { name: 'Accounts' }));
+    await serve(server, DATA, before);
+    before = server.sent.length;
+    fireEvent.click(screen.getByRole('link', { name: 'Harbor' }));
+    await serve(server, DATA, before);
+    before = server.sent.length;
+    const entry = { capabilityKey: 'api.access', effect: 'grant', value: true, revision: 7 };
+    await flush(() => {
+      save?.answer(201, { changed: true, entry, policyRevision: 7 });
+    });
+    await serve(
+      server,
+      {
+        ...DATA,
+        '/v1/accounts/acct_1': [
+          200,
+          { ...accountDetail, overrides: [...accountDetail.overrides, entry] },
+        ],
+        '/v1/plans/pro': [200, planDetail(31)],
+      },
+      before,
+    );
+    expect(current('api.access')).toBe('Current: Override: Granted');
+    expect(planNote()).toBe('Plan grant: 31');
+  });
+
   it('still offers overrides when the plan cannot be read', async () => {
     await open('/accounts/acct_1', {
       ...DATA,
