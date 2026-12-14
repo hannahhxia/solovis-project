@@ -671,6 +671,9 @@ verification stated by commit, narrower guarantee, timeout and performance
 wording, a shorter `DECISIONS.md` with a trigger for leaving SQLite and one
 concrete example of directing the agents.
 
+**Approved by the owner on 2026-12-14, at `0c5e36f`:** M6-T01 and M6-T02 are
+Verified.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
@@ -684,4 +687,4 @@ M5-T01 to T05, including review and fixes: commits from 13:19 to 14:31 on 14 Dec
 M5-T06 to M6-T02: commits continue to the evening of 14 December 2026. Over the
 whole implementation, counting gaps of up to 45 minutes between commits, about 14
 hours of activity including agent runs and waits; planning before the first
-commit is not included. Not yet confirmed by the owner.
+commit is not included. Accepted by the owner with M6-T02.
