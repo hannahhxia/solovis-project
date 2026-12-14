@@ -337,6 +337,31 @@ database per run, so `--repeat-each` is not supported.
 | Verification of `59b78df` | 40 repeats of one test, injected faults, screenshots, teardown | E1 | Accept after fixes: the late-check test failed 5 of 40; several tests passed with the behaviour they name broken; teardown safe; no app defect seen | none saved | `59b78df` | Independent agent |
 | Fixes | `npm run test:e2e` five runs; late-check test 40 repeats; 9 faults | E1 | 18 passed each run, 40 of 40, 9 of 9 faults caught | `tests/browser/` | the commit adding this | Lead |
 
+| Re-check of `5c7120c` | full suite; two tests repeated 220 times between them; 9 faults | E1 | Accept: all findings but the fail-safe one closed, no new flakiness or false pass | none saved | `5c7120c` | Independent agent |
+
+## M4 gate
+
+Awaiting the owner. M4-T01 to T06 are Verified; M4-T07 is Ready for
+verification. Checks at the commit adding this: `npm run verify` 1750 tests,
+`verify:negative` 7 of 7, `test:e2e` 18 passed. The built server, started as
+`npm start` does, answered `/` and a direct page link with the UI, the plan list
+as JSON and an unknown API address with 404, and stopped cleanly.
+
+| Criterion (TASKS.md) | Evidence |
+|---|---|
+| Built UI served from the same origin | M4-T01; browser tests run against the built app |
+| Required workflows and conflict recovery in Playwright | `tests/browser/`: plan grants, account grant, revoke and removal, check explanation, two-client conflict |
+| Typed client; plan, account, history and check views; explanation | M4-T02 to T06 |
+| Required R7 workflow unusable | Not seen in tests or reviews |
+| Drafts lost on failure; false save success; blind retry | Not seen; covered by the recovery tests and injected faults. Drafts are not kept through navigation, by design |
+| Stale results shown as current | Not seen; late and out-of-date results are tested. Changes made elsewhere show only on refresh or re-check |
+| UI or browser scope cuts | None |
+
+Limits: Chromium on macOS arm64 only; not in CI and not pushed, so no Linux x64
+run of M3 or M4; no screen-reader trial; a conflict or unknown result from a
+save whose page was left is never shown; a hung plan read can delay an account
+row's refresh by up to 5 s.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
@@ -345,3 +370,4 @@ M1 batch 1B (T03, T05), including independent review and corrections: under 20 m
 M1 batch 1C (T06, T07), including review, corrections and gate record: about 21:18 to 21:30 EST on 13 December 2026, elapsed session time.
 M2 batch 2A (T01, T02), including three review rounds and corrections: about 21:50 to 22:25 EST on 13 December 2026, elapsed session time.
 M3 (T01 to T05), including reviews and corrections: commits from 00:06 to about 10:00 EST on 14 December 2026, including waits for the owner; working time was not measured separately.
+M4 (T01 to T07), including reviews and corrections: commits from about 10:15 to 12:35 EST on 14 December 2026, including waits for the owner; working time was not measured separately.
