@@ -119,13 +119,12 @@ export function judge({ facts, manifest, requests, window, check }: Evidence) {
   if (facts.server.exitCode !== 0 || facts.server.metrics === null) {
     invalid.push('the server did not stop cleanly with its counters');
   }
-  // The fixed minima are for the acceptance run (D7 amendment). Another run at
-  // the target rate must still have read across both kinds of edit; a slow one
-  // may miss by chance, and says so in its claim instead.
+  // The fixed minima are for the acceptance run (D7 amendment). Every other run
+  // with edits must still have read across both kinds of them (O23).
   const unseen = [found.plan, found.override].some((kind) => !(kind.readsOverlapping > 0));
   const timed = run.offeredRate >= TARGETS.perSecond;
   if (isAcceptance) invalid.push(...coverageShortfalls(found, expected.writes));
-  else if (run.edits && timed && unseen) invalid.push('no read overlapped one kind of edit');
+  else if (run.edits && unseen) invalid.push('no read overlapped one kind of edit');
   if (isAcceptance && facts.environment.uncommittedChanges) {
     invalid.push('uncommitted changes: the run cannot be tied to a commit');
   }
@@ -171,9 +170,7 @@ export function judge({ facts, manifest, requests, window, check }: Evidence) {
         ? 'meets R2 on this machine and workload'
         : timed
           ? 'meets the targets; not the acceptance run, so no R2 claim'
-          : `correct at a low rate; no throughput or latency claim${
-              run.edits && unseen ? '; not every kind of edit was read while in flight' : ''
-            }`;
+          : 'correct at a low rate; no throughput or latency claim';
   return {
     exitCode,
     claim,

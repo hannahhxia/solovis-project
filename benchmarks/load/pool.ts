@@ -6,8 +6,16 @@
 import http from 'node:http';
 import type { Socket } from 'node:net';
 
+/** An idle connection is closed here before the server's 5 s closes it (O23). */
+export const CLIENT_IDLE_MS = 4_000;
+
 export function connectionPool(maxSockets: number) {
-  const agent = new http.Agent({ keepAlive: true, maxSockets, maxFreeSockets: maxSockets });
+  const agent = new http.Agent({
+    keepAlive: true,
+    maxSockets,
+    maxFreeSockets: maxSockets,
+    timeout: CLIENT_IDLE_MS,
+  });
   const seen = new WeakSet<Socket>();
   let opened = 0;
 
@@ -26,13 +34,17 @@ export function connectionPool(maxSockets: number) {
           answer.on('data', (chunk: Buffer) => chunks.push(chunk));
           answer.on('error', reject);
           answer.on('end', () => {
-            const headers = new Headers();
-            for (const [name, value] of Object.entries(answer.headers)) {
-              headers.set(name, Array.isArray(value) ? value.join(', ') : (value ?? ''));
+            // A status `Response` cannot hold is a failed request, not a crash.
+            try {
+              const headers = new Headers();
+              for (const [name, value] of Object.entries(answer.headers)) {
+                headers.set(name, Array.isArray(value) ? value.join(', ') : (value ?? ''));
+              }
+              const status = answer.statusCode ?? 0;
+              resolve(new Response(Buffer.concat(chunks), { status, headers }));
+            } catch (error) {
+              reject(error instanceof Error ? error : new Error('unreadable response'));
             }
-            resolve(
-              new Response(Buffer.concat(chunks), { status: answer.statusCode ?? 0, headers }),
-            );
           });
         },
       );

@@ -117,7 +117,7 @@ Short plan for the Large tasks (AGENTS.md §2.2). Not an owner decision.
 - **Ownership:** the checker agent has `benchmarks/checker/`, `tests/checker/` and additions to `tests/reference/`; the lead has `benchmarks/load/`, `tests/concurrency/`, `tests/failure/` and the root scripts.
 - **Added while building:** `method` may be `POST` (removals). `final.history` rows carry the stored `at`, which the API must repeat, and each planned arrival carries the `actor` it must be sent as.
 - **Where the fixed minima apply (lead reading, after review):** to the acceptance run, as the D7 amendment words it. Another run with edits at or above 2,000 a second is invalid only if no read overlapped one kind of edit; a slower one is not invalidated by missing overlap, and its claim says so.
-- **Load client:** `node:http` keep-alive agent capped at the in-flight limit plus the writer, so connection reuse is set and counted rather than assumed.
+- **Load client, departing from O23's named client:** a `node:http` keep-alive agent instead of Node `fetch`. It caps connections at the in-flight limit plus the writer and closes idle ones at 4 s, below the server's 5 s; with `fetch` neither is settable without adding Undici as a dependency.
 
 ## M4 gate (owner approved, 14 December 2026)
 

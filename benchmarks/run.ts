@@ -44,7 +44,11 @@ try {
       throw new Error('invalid profile, edit mode, rate, warm-up or duration');
     }
     // The server measured is always built from the sources whose commit is recorded.
-    execFileSync('npm', ['run', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] });
+    // Its output goes to stderr, so that stdout stays the report's JSON.
+    execFileSync('npm', ['run', 'build'], {
+      cwd: new URL('..', import.meta.url),
+      stdio: ['ignore', 2, 2],
+    });
     ({ directory } = await capture({
       profile,
       edits: edits === 'on',

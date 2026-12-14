@@ -280,7 +280,7 @@ export async function capture(options: CaptureOptions) {
         logging: 'server request logging on; successful evaluations are not logged',
         explicitCheckpoints: 0,
         automaticCheckpoints: 'not observable through the driver',
-        arguments: process.argv.slice(2).filter((a) => !a.includes(path.sep)),
+        arguments: process.argv.slice(2).map((a) => (a.includes(path.sep) ? '<path>' : a)),
         processes: 'one server, one harness with its writer',
       },
       accounting: account(records, windowEnd),
@@ -306,6 +306,9 @@ export async function capture(options: CaptureOptions) {
       writeLatencyMs: percentiles(
         writes.flatMap((w) => (w.end === null ? [] : [ms(BigInt(w.start), BigInt(w.end))])),
       ),
+      // When edits actually went out, against when they were due.
+      writeLatenessMs: percentiles(writes.map((w) => ms(due(w), BigInt(w.start)))),
+      writesSentInDrain: writes.filter((w) => BigInt(w.start) >= windowEnd).length,
       walBytes: { before: walBefore, after: walAfter },
       historyError,
     };

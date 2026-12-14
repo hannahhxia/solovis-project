@@ -49,8 +49,11 @@ async function run(intercept?: (request: typeof fetch) => typeof fetch) {
     ...(intercept === undefined ? {} : { intercept }),
   });
   const result = report(directory);
-  // A busy test machine can put the generator behind; nothing else may be invalid.
-  const invalid = result.validity.reasons.filter((r) => !r.startsWith('the load generator'));
+  // A busy test machine can put the generator behind, and two edits can each be
+  // missed by the reads; nothing else may be invalid.
+  const invalid = result.validity.reasons.filter(
+    (r) => !r.startsWith('the load generator') && r !== 'no read overlapped one kind of edit',
+  );
   return { directory, result, invalid };
 }
 

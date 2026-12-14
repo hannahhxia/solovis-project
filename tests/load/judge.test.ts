@@ -158,25 +158,11 @@ describe('the verdict', () => {
     expect(result.validity.reasons.join()).toContain('enum/default/denied');
   });
 
-  it('asks a shorter run at the target rate only to have read across both edits', () => {
-    const result = judge(evidence({ facts: facts({ edits: true }) }));
+  it.each([2000, 100])('asks a short run at %d a second to have read across edits', (rate) => {
+    const run = facts({ edits: true, offeredRate: rate });
+    const result = judge(evidence({ facts: run }));
     expect(result.validity.reasons).toContain('no read overlapped one kind of edit');
     expect(result.validity.reasons.join()).not.toContain('lack affected reads');
-  });
-
-  it('does not fail a slow run for missing overlap, but says it did', () => {
-    const slow = facts({ edits: true, offeredRate: 100, windowSeconds: 1 });
-    const read = reads(100);
-    const edit: Exchange = {
-      ...(read[50] as Exchange),
-      seq: 100,
-      method: 'PUT',
-      responseBody: '{"changed":true,"policyRevision":1}',
-    };
-    const result = judge(evidence({ facts: slow, requests: [...read, edit] }));
-    expect(result.validity.reasons.join()).not.toContain('overlap');
-    expect(result.claim).toContain('no throughput or latency claim');
-    expect(result.claim).toContain('not every kind of edit was read');
   });
 
   it.each([
