@@ -674,6 +674,23 @@ concrete example of directing the agents.
 **Approved by the owner on 2026-12-14, at `0c5e36f`:** M6-T01 and M6-T02 are
 Verified.
 
+## M6-T03 — core release candidate
+
+**Candidate: `9494076` on `m6-handoff`**, pushed with the owner's authorization;
+`main` is unchanged and nothing is merged.
+
+| Check | Result |
+|---|---|
+| Clean checkout following the README | Pass on the reference Mac: setup, `curl`, five checks, edit, override and conflict walkthroughs, stopped-server backup and restore, integrity command, refused second `db:init`, `npm run verify` (2,059 and 18 browser tests), no uncommitted file: [log](evidence/m6-t03/clean-checkout.log) |
+| Benchmark provenance | The `69bbbea` run still applies: since then no change to application, shared, load, checker or report code, the lockfile or Node version; only test scripts in `package.json` and one test comment |
+| No secrets or databases tracked | No tracked database, `var/` file or `.env` |
+| CI on the candidate | **Pending** |
+| Tag of the core baseline | **Pending** CI |
+
+Still pending for submission: the optional-scope disposition (M7), a benchmark on
+the exact final commit, final CI, tag, reviewer access, and sending the link
+(M8). The restore of a leftover `-wal` file is untested.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
