@@ -1,0 +1,38 @@
+{
+  "format": "solovis-seed-manifest",
+  "formatVersion": 1,
+  "identity": { "generatorVersion": "hand-1", "seed": 0, "profile": "hand" },
+  "capabilities": [
+    { "key": "sso", "type": "boolean", "enumOptions": null, "description": null },
+    { "key": "portfolios.max", "type": "integer", "enumOptions": null, "description": null },
+    {
+      "key": "support.tier",
+      "type": "enum",
+      "enumOptions": ["silver", "gold", "bronze"],
+      "description": "Unordered tiers"
+    }
+  ],
+  "plans": [
+    { "id": "free", "name": "Free" },
+    { "id": "pro", "name": "Pro" }
+  ],
+  "accounts": [
+    ["acct_000001", "Inherits everything", "pro"],
+    ["acct_000002", "Overridden", "pro"],
+    ["acct_000003", "Free with exceptions", "free"],
+    ["acct_000004", "Redundant override", "pro"]
+  ],
+  "planGrants": [
+    ["free", "portfolios.max", 0],
+    ["pro", "sso", true],
+    ["pro", "portfolios.max", 50],
+    ["pro", "support.tier", "silver"]
+  ],
+  "overrides": [
+    ["acct_000002", "sso", "revoke"],
+    ["acct_000002", "portfolios.max", "grant", 100],
+    ["acct_000003", "sso", "revoke"],
+    ["acct_000003", "support.tier", "grant", "gold"],
+    ["acct_000004", "portfolios.max", "grant", 50]
+  ]
+}
