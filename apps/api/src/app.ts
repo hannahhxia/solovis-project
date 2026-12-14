@@ -5,7 +5,7 @@
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { CACHE_CONTROL_NO_STORE, IDENTIFIER_MAX_LENGTH } from '@solovis/shared';
 import Fastify, { type FastifyServerOptions } from 'fastify';
-import { handleError, isEdit, sendError } from './http/errors.js';
+import { handleError, isEdit, sendError, unrouted } from './http/errors.js';
 import { createConnectionGuard } from './http/protocol.js';
 import { evaluationRoutes } from './http/evaluation.js';
 import { historyRoutes } from './http/history.js';
@@ -113,7 +113,9 @@ export function createApp({
     done(null, payload);
   });
   app.setErrorHandler(handleError);
-  app.setNotFoundHandler((_request, reply) => sendError(reply, 'route_not_found'));
+  app.setNotFoundHandler((request, reply) =>
+    sendError(reply, 'route_not_found', unrouted(request)),
+  );
   app.register(evaluationRoutes, { service: evaluation });
   if (reads !== undefined) app.register(readRoutes, { service: reads });
   if (history !== undefined) app.register(historyRoutes, { service: history });

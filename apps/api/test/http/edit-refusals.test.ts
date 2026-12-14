@@ -13,8 +13,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { demoDatabase, policyState } from '../../../../tests/support/policy-db.js';
 import { createApp } from '../../src/app.js';
 import { createEvaluationRepository } from '../../src/persistence/evaluation.js';
+import { createReadRepository } from '../../src/persistence/reads.js';
 import { createEvaluationService } from '../../src/services/evaluation.js';
 import { createManagementService } from '../../src/services/management.js';
+import { createReadService } from '../../src/services/reads.js';
 
 const planError = Compile(PlanGrantMutationErrorResponse);
 const overrideError = Compile(OverrideMutationErrorResponse);
@@ -145,5 +147,36 @@ describe('bytes whose method is not known', () => {
   it('claims nothing when the first bytes cannot be read', async () => {
     const reply = await send('GARBAGE\r\n\r\n');
     expect(reply.body.error.details).not.toHaveProperty('outcome');
+  });
+});
+
+describe('request targets no client should send', () => {
+  const close = 'connection: close';
+
+  it.each([
+    ['', 400, 'validation_failed'],
+    ['{}', 404, 'route_not_found'],
+  ])('says not_committed for an edit to a non-route with body %j', async (body, status, code) => {
+    const length = `content-length: ${String(body.length)}`;
+    const reply = await send(`${head('POST', `${PLAN}/remove/`, length, close)}${body}`);
+    expect([reply.status, reply.body.error.code, reply.body.error.details.outcome]).toEqual([
+      status,
+      code,
+      'not_committed',
+    ]);
+    expect([...planError.Errors(reply.body)]).toEqual([]);
+  });
+
+  it('checks the encoding of a query introduced by #, as the parser reads it', async () => {
+    await app.close();
+    app = createApp({
+      evaluation: createEvaluationService(createEvaluationRepository(demo.db)),
+      reads: createReadService({ catalog: createReadRepository(demo.db), actors: [] }),
+    });
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const address = app.server.address();
+    port = typeof address === 'object' && address !== null ? address.port : 0;
+    const reply = await send(head('GET', '/v1/accounts#search=%zz', close));
+    expect([reply.status, reply.body.error.code]).toEqual([400, 'validation_failed']);
   });
 });

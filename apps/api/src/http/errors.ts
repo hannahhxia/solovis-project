@@ -33,6 +33,10 @@ export interface ErrorDetails {
 export const isEdit = (method: string | undefined): boolean =>
   method === 'PUT' || method === 'POST';
 
+/** An edit to a path that is not a route cannot have committed anything. */
+export const unrouted = (request: { readonly is404: boolean; readonly method: string }) =>
+  request.is404 && isEdit(request.method) ? ({ outcome: 'not_committed' } as const) : {};
+
 export function errorBody(code: ErrorCode, details: ErrorDetails = {}) {
   return { error: { code, message: MESSAGES[code], details } };
 }
@@ -63,17 +67,17 @@ export function handleError(
   reply: FastifyReply,
 ): FastifyReply {
   if (error.validation !== undefined) {
-    return sendError(reply, 'validation_failed', { issues: issuesOf(error) });
+    return sendError(reply, 'validation_failed', { issues: issuesOf(error), ...unrouted(request) });
   }
   const status = error.statusCode ?? 500;
-  if (status === 413) return sendError(reply, 'payload_too_large');
-  if (status === 415) return sendError(reply, 'unsupported_media_type');
-  if (status === 408) return sendError(reply, 'request_timeout');
+  if (status === 413) return sendError(reply, 'payload_too_large', unrouted(request));
+  if (status === 415) return sendError(reply, 'unsupported_media_type', unrouted(request));
+  if (status === 408) return sendError(reply, 'request_timeout', unrouted(request));
   if (status >= 400 && status < 500) {
     const issues = [{ path: '/body', message: 'could not be read' }];
-    return sendError(reply, 'validation_failed', { issues });
+    return sendError(reply, 'validation_failed', { issues, ...unrouted(request) });
   }
   const code = isStorageUnavailable(error) ? 'storage_unavailable' : 'internal_error';
   request.log.error({ category: failureCategory(error), route: request.routeOptions.url }, code);
-  return sendError(reply, code);
+  return sendError(reply, code, unrouted(request));
 }

@@ -4,7 +4,8 @@ import { sendError } from './errors.js';
 
 /** The query parser keeps a broken escape as literal text. */
 function isDecodable(url: string): boolean {
-  const start = url.indexOf('?');
+  // The query parser also starts a query at `#`.
+  const start = url.search(/[?#]/);
   if (start === -1) return true;
   try {
     decodeURIComponent(url.slice(start + 1));
