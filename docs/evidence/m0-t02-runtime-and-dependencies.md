@@ -84,3 +84,15 @@ Prototype-poisoning protection was retained with a reviver supplied: `{"__proto_
 - Linux x64 install and native load: M0-T03, CI pending owner hosting.
 - Full SQLite feature, safe-version and WAL-fix probe: M0-T03.
 - Browser tooling (Playwright): M4-T01.
+
+## Install-script policy (owner approved, 2026-12-13)
+
+`.npmrc` now sets `strict-allow-scripts=true` (npm 11.21.3). Checked in a throwaway copy on E1:
+
+| Case | Result |
+|---|---|
+| `npm ci` with both denials recorded | exit 0, 0 vulnerabilities; better-sqlite3 opens with SQLite 3.54.1 |
+| `npm ci` with `allowScripts` removed | exit 1, `ESTRICTALLOWSCRIPTS`, naming `fsevents@2.3.3` |
+
+In the second case npm 11.21.3 named only fsevents, not better-sqlite3. **Linux x64 is still unverified:** clean `npm ci` and the SQLite probe must run there (CI, after an authorized push).
+

@@ -20,7 +20,7 @@ The very first line of this file must stay exactly `reqs not read` (REQUIREMENTS
 
 ## Commands (current state)
 
-Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci`; `.npmrc` enforces the engine range, and dependency install scripts are disabled (`allowScripts`).
+Prerequisites: Node.js 26.15.0 (`.nvmrc`) with npm 11.21.3. Install with `npm ci`; `.npmrc` enforces the engine range, and dependency install scripts are blocked (`allowScripts`); `strict-allow-scripts` fails an install that meets an unreviewed one.
 
 | Command | What it does | Status |
 | --- | --- | --- |
