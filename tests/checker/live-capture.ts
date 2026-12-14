@@ -222,7 +222,9 @@ try {
   await server.dispose();
 }
 
-const report = checkTrace(readFileSync(tracePath, 'utf8'), readFileSync(manifestPath, 'utf8'));
+const report = checkTrace(readFileSync(tracePath, 'utf8'), readFileSync(manifestPath, 'utf8'), {
+  actors: ['demo-admin-1', 'demo-admin-2'],
+});
 console.log(JSON.stringify({ profile, verdict: report.verdict, counts: report.counts }));
 for (const finding of report.findings.slice(0, 20)) {
   console.log(`${finding.kind} ${finding.code}: ${finding.message}`);

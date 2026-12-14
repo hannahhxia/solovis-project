@@ -20,6 +20,7 @@ import type { Edit, EditResult, ExpectedHistory } from '../../tests/reference/mo
 import { parseSeedManifest } from '../../tests/reference/manifest.ts';
 import type { SeedManifest } from '../../tests/reference/manifest.ts';
 import { TRACE_CLOCK, TRACE_VERSION } from './trace.ts';
+import { scheduleMismatch, type ScheduledRequest } from './schedule.ts';
 import type { TraceCurrentRow, TraceFinal, TraceHistoryRow, TraceRequest } from './trace.ts';
 
 /** Codes that make the evidence unusable; every other code is a correctness failure. */
@@ -76,7 +77,8 @@ export interface Report {
 }
 
 export interface CheckOptions {
-  /** The configured simulated actors. Default: those on acknowledged writes. */
+  readonly schedule?: readonly ScheduledRequest[] | undefined;
+  /** The configured simulated actors. Default: no actors are configured. */
   readonly actors?: readonly string[];
 }
 
@@ -612,14 +614,14 @@ export function checkTrace(
   const trace = readTrace(traceText, sha256, report);
   if (trace === null) return done();
 
-  const actors =
-    options.actors ??
-    trace.requests.flatMap(({ raw }) =>
-      raw.method === 'PUT' && (raw.status === 200 || raw.status === 201) && raw.actor !== null
-        ? [raw.actor]
-        : [],
+  if (options.schedule !== undefined) {
+    const mismatch = scheduleMismatch(
+      options.schedule,
+      trace.requests.map(({ raw }) => raw),
     );
-  const model = new ReferenceModel(manifest, actors);
+    if (mismatch !== undefined) report('missing-records', mismatch);
+  }
+  const model = new ReferenceModel(manifest, options.actors ?? []);
 
   const reads: Read[] = [];
   const writes: { timed: Timed; target: Target }[] = [];

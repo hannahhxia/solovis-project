@@ -235,7 +235,7 @@ function lines({ header, requests, history, current }: Scenario, requestCount = 
 }
 
 function outcome(text: string) {
-  const report = checkTrace(text, manifestText);
+  const report = checkTrace(text, manifestText, { actors: ['alice'] });
   return {
     verdict: report.verdict,
     codes: [...new Set(report.findings.map((finding) => finding.code))].sort(),
@@ -255,8 +255,40 @@ const rejected = (...codes: string[]) => ({ verdict: 'correctness-failure', code
 const invalid = (...codes: string[]) => ({ verdict: 'invalid-evidence', codes: codes.sort() });
 
 describe('trace checker', () => {
+  it('never infers an allowed actor from the acknowledgement or history', () => {
+    expect(checkTrace(lines(passing()), manifestText).verdict).toBe('correctness-failure');
+  });
+
+  it('rejects a dropped record even if the trace footer was shortened to match', () => {
+    const scenario = passing();
+    const schedule = scenario.requests.map((request, seq) => {
+      const due = request.start;
+      let intent = null;
+      if (request.method === 'PUT') {
+        const { expectedRevision: _, ...fields } = JSON.parse(request.requestBody ?? '') as {
+          expectedRevision: unknown;
+        };
+        intent = fields;
+      }
+      return { seq, method: request.method, path: request.path, intent, due };
+    });
+    scenario.requests = scenario.requests.map((request, seq) => ({
+      ...request,
+      seq,
+      due: request.start,
+    }));
+    expect(checkTrace(lines(scenario), manifestText, { actors: ['alice'], schedule }).verdict).toBe(
+      'pass',
+    );
+    const lost = scenario.requests.find((request) => request.method === 'GET');
+    scenario.requests = scenario.requests.filter((request) => request !== lost);
+    const report = checkTrace(lines(scenario), manifestText, { actors: ['alice'], schedule });
+    expect(report.verdict).toBe('invalid-evidence');
+    expect(report.findings.map(({ code }) => code)).toContain('missing-records');
+  });
+
   it('passes a trace with overlapping reads and checks every request', () => {
-    const report = checkTrace(lines(passing()), manifestText);
+    const report = checkTrace(lines(passing()), manifestText, { actors: ['alice'] });
     expect(report.findings).toEqual([]);
     expect(report.verdict).toBe('pass');
     expect(report.counts).toEqual({
@@ -430,7 +462,14 @@ describe('checker command line', () => {
   ])('exits for %s with %i', (name, code, text) => {
     const file = path.join(directory, `${String(code)}.jsonl`);
     writeFileSync(file, text());
-    const run = spawnSync(process.execPath, [cli, file, '--manifest', manifestPath]);
+    const run = spawnSync(process.execPath, [
+      cli,
+      file,
+      '--manifest',
+      manifestPath,
+      '--actors',
+      'alice',
+    ]);
     expect(run.status).toBe(code);
   });
 
