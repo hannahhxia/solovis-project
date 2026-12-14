@@ -29,6 +29,15 @@ const LOADER_MODULES = new Set([
   'node:child_process',
 ]);
 
+/** Members that load modules when reached through another object. */
+const LOADER_MEMBERS = new Set([
+  'require',
+  'getBuiltinModule',
+  'createRequire',
+  'importActual',
+  'importMock',
+]);
+
 export interface OracleViolation {
   /** Oracle file the chain starts from, relative to the root. */
   oracle: string;
@@ -97,6 +106,33 @@ function isTypeOnlyExport(node: ts.ExportDeclaration): boolean {
   );
 }
 
+/** A loader reached without an import or a bare `require` call, or `null`. */
+function loaderAccess(node: ts.Node): string | null {
+  if (ts.isPropertyAccessExpression(node)) {
+    const member = node.name.text;
+    if (ts.isMetaProperty(node.expression) && member.startsWith('glob')) {
+      return 'import.meta.glob loader';
+    }
+    return LOADER_MEMBERS.has(member) ? `loader member ${member}` : null;
+  }
+  if (ts.isElementAccessExpression(node)) {
+    const key = node.argumentExpression;
+    if (!ts.isStringLiteralLike(key)) return null;
+    return LOADER_MEMBERS.has(key.text) ? `loader member ${key.text}` : null;
+  }
+  if (ts.isBindingElement(node)) {
+    const key = node.propertyName ?? node.name;
+    return ts.isIdentifier(key) && LOADER_MEMBERS.has(key.text)
+      ? `loader member ${key.text}`
+      : null;
+  }
+  const isGlobalObject =
+    ts.isIdentifier(node) &&
+    (node.text === 'globalThis' || node.text === 'global') &&
+    !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node);
+  return isGlobalObject ? 'global object access' : null;
+}
+
 /** Runtime module references made by one file. */
 export function collectReferences(file: string, text: string): Reference[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file));
@@ -127,14 +163,9 @@ export function collectReferences(file: string, text: string): Reference[] {
             : { specifier },
         );
       }
-    } else if (
-      ts.isPropertyAccessExpression(node) &&
-      node.name.text === 'getBuiltinModule' &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === 'process'
-    ) {
-      references.push({ specifier: null, problem: 'process.getBuiltinModule loader' });
     }
+    const problem = loaderAccess(node);
+    if (problem !== null) references.push({ specifier: null, problem });
     ts.forEachChild(node, visit);
   };
   visit(source);

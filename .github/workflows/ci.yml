@@ -4,7 +4,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # Milestone branches too: `main` stays unborn until the first gate is approved.
+    branches: [main, 'm[0-9]-*']
   pull_request:
   workflow_dispatch:
 

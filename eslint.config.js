@@ -264,14 +264,25 @@ export default defineConfig([
         { selector: "CallExpression[callee.name='require']", message: ORACLE_LOADER_MESSAGE },
         { selector: 'TSExternalModuleReference', message: ORACLE_LOADER_MESSAGE },
         { selector: 'TSImportType', message: ORACLE_LOADER_MESSAGE },
+        // Loaders reached through another object: vi, module, process or a global.
+        {
+          selector: 'Identifier[name=/^(getBuiltinModule|createRequire|importActual|importMock)$/]',
+          message: ORACLE_LOADER_MESSAGE,
+        },
+        {
+          selector:
+            'MemberExpression[property.value=/^(require|getBuiltinModule|createRequire|importActual|importMock)$/]',
+          message: ORACLE_LOADER_MESSAGE,
+        },
+        { selector: "MemberExpression[property.name='require']", message: ORACLE_LOADER_MESSAGE },
+        { selector: 'Identifier[name=/^(globalThis|global)$/]', message: ORACLE_LOADER_MESSAGE },
+        {
+          selector: "MemberExpression[object.type='MetaProperty'][property.name=/^glob/]",
+          message: ORACLE_LOADER_MESSAGE,
+        },
       ],
       // Repeats the test-file restrictions, because a later block replaces the rule's options.
-      'no-restricted-properties': [
-        'error',
-        ...FOCUSED_TEST_RESTRICTIONS,
-        { object: 'process', property: 'getBuiltinModule', message: ORACLE_LOADER_MESSAGE },
-        { object: 'module', property: 'createRequire', message: ORACLE_LOADER_MESSAGE },
-      ],
+      'no-restricted-properties': ['error', ...FOCUSED_TEST_RESTRICTIONS],
       'no-eval': 'error',
       'no-new-func': 'error',
     },

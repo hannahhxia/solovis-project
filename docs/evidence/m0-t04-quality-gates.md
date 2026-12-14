@@ -18,7 +18,7 @@
 | Coverage | `npm run test:coverage` (V8): text, HTML and JSON summary in ignored `coverage/`. No arbitrary threshold, per O28. | O05, O28 |
 | Probes | SQLite compatibility, source-aware JSON parsing and stack smoke run inside `verify`, so CI re-executes them on Linux x64. | M0-T02/T03 |
 | Build | shared → api (`tsc`) → web (`tsc --noEmit` + `vite build`) | O05 |
-| CI | `.github/workflows/ci.yml`: `ubuntu-24.04`; Node from `.nvmrc`; `npm ci`; `npm run verify`. Runs on push to `main`, pull requests and manual dispatch. `actions/checkout` v7.0.1 is pinned to `3d3c42e5aac5ba805825da76410c181273ba90b1` and `actions/setup-node` v7.2.0 to `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` (tag SHAs resolved via the GitHub API on 2026-12-13). Permissions `contents: read`; `persist-credentials: false`. | O28 |
+| CI | `.github/workflows/ci.yml`: `ubuntu-24.04`; Node from `.nvmrc`; `npm ci`; `npm run verify`. Runs on push to `main` or a milestone branch (`m0-…`), pull requests and manual dispatch. `actions/checkout` v7.0.1 is pinned to `3d3c42e5aac5ba805825da76410c181273ba90b1` and `actions/setup-node` v7.2.0 to `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` (tag SHAs resolved via the GitHub API on 2026-12-13). Permissions `contents: read`; `persist-credentials: false`. | O28 |
 
 Browser-specific setup (Playwright) is deferred to M4-T01 as the task scope says. The `db:init`, `start`, `dev`, `test:e2e`, `test:concurrency` and `benchmark` commands are listed in the README as planned, not implemented. No placeholder script claims to pass.
 
@@ -93,4 +93,12 @@ Changes:
 
 - `npm run verify`: exit 0, Vitest 8 files / 730 tests, ESLint 0 problems.
 - `npm run verify:negative`: exit 0, 7/7 as expected; the clean tree passes and each violation fails at its intended step.
+
+## Gate-audit correction (2026-12-13)
+
+The gate audit showed four forbidden loads that `npm run verify` accepted in oracle files: `vi.importActual()`, `import.meta.glob()`, `module.require()` and `globalThis.process.getBuiltinModule()`. Each was added as a failing regression case in both tooling test files, then closed in `eslint.config.js` and `scripts/lib/oracle-imports.ts`. Oracle files may not use those loader members, `import.meta.glob` or the global object. Tooling tests: 69/69.
+
+**Limit:** this is static analysis. A loader reached through a computed name would evade it; review of oracle code (M1-T02) still has to check independence.
+
+**Not implemented:** the task lists `dev` and `start` command contracts. Neither script exists, because there is no application to run; the README marks them as planned. Deferring them needs the owner's acceptance.
 

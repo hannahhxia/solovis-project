@@ -79,9 +79,25 @@ const ORACLE_CASES: Record<string, { code: string; reasons: string[] }> = {
     code: "import { createRequire } from 'node:module';\nexport const load = createRequire(import.meta.url);\n",
     reasons: ['loader module node:module'],
   },
+  'vi-import-actual.ts': {
+    code: "import { vi } from 'vitest';\nexport const load = () => vi.importActual('@solovis/shared');\n",
+    reasons: ['loader member importActual'],
+  },
+  'meta-glob.ts': {
+    code: "export const all = import.meta.glob('../../packages/shared/src/*.ts', { eager: true });\n",
+    reasons: ['import.meta.glob loader'],
+  },
+  'module-require.cts': {
+    code: "module.require('../../apps/api/src/domain/resolver.js');\n",
+    reasons: ['loader member require'],
+  },
+  'global-builtin.ts': {
+    code: "export const load = globalThis.process.getBuiltinModule('node:module');\n",
+    reasons: ['loader member getBuiltinModule', 'global object access'],
+  },
   'builtin-module.ts': {
     code: "export const load = process.getBuiltinModule('node:module');\n",
-    reasons: ['process.getBuiltinModule loader'],
+    reasons: ['loader member getBuiltinModule'],
   },
   'bridge.ts': {
     code: "import { resolve } from '../helpers/bridge.js';\nexport const y = resolve;\n",

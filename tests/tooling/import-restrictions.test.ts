@@ -103,6 +103,26 @@ describe('independent oracle import restriction (tests/reference, benchmarks/che
       "import { x } from '../../node_modules/@solovis/api/src/index.js';\nexport const y = x;\n",
     ],
     [
+      'vi-import-actual',
+      'tests/reference/model.ts',
+      "import { vi } from 'vitest';\nexport const load = () => vi.importActual('@solovis/shared');\n",
+    ],
+    [
+      'meta-glob',
+      'tests/reference/model.ts',
+      "export const all = import.meta.glob('../../packages/shared/src/*.ts', { eager: true });\n",
+    ],
+    [
+      'module-require',
+      'tests/reference/model.cts',
+      "module.require('../../apps/api/src/domain/resolver.js');\n",
+    ],
+    [
+      'global-builtin',
+      'tests/reference/model.ts',
+      "export const load = globalThis.process.getBuiltinModule('node:module');\n",
+    ],
+    [
       'path through node_modules to an aliased package',
       'tests/reference/model.ts',
       "import { helper } from '../../node_modules/shared-alias/src/index.js';\nexport const y = helper;\n",
