@@ -651,8 +651,7 @@ nothing is merged.
 ## M6-T01 and M6-T02 — reviewer README and decisions
 
 [`README.md`](../README.md) is the reviewer guide; [`DECISIONS.md`](../DECISIONS.md)
-is about two pages (under 800 words), with the former log moved to
-[`DECISION_LOG.md`](DECISION_LOG.md).
+was about two pages (under 800 words) at the time.
 
 At `e435340`, from a fresh clone on the reference Mac (E1), the README's steps
 were followed: `npm ci`, `db:init`, `build`, `npm start`, the `curl` example, the

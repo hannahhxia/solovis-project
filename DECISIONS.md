@@ -1,8 +1,7 @@
 # Engineering decisions
 
 Plans and account overrides determine access and its value. See the
-[technical design](TECHNICAL_DESIGN.md), [evidence](docs/EVIDENCE.md), and
-[decision log](docs/DECISION_LOG.md).
+[technical design](TECHNICAL_DESIGN.md) and [evidence](docs/EVIDENCE.md).
 
 ## Key choices, and what was rejected
 

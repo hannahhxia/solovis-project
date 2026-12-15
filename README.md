@@ -251,5 +251,4 @@ reached only through an SSH tunnel. It was deployed and checked once
 | [`docs/EVIDENCE.md`](docs/EVIDENCE.md) | What was run, where, and with what result |
 | [`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md) | Architecture, contracts and guarantees |
 | [`TASKS.md`](TASKS.md) | Plan, gates, status and definition of done |
-| [`docs/DECISION_LOG.md`](docs/DECISION_LOG.md) | Dated working record |
 | [`AGENTS.md`](AGENTS.md), [`AGENT_PROMPTS.md`](AGENT_PROMPTS.md), [`AGENT_WORKFLOW.md`](AGENT_WORKFLOW.md) | How coding agents were directed |
