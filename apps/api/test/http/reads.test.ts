@@ -39,7 +39,7 @@ const addAccount = (id: string, name: string) =>
 async function page(query: string) {
   const reply = await h.get(`/v1/accounts${query}`);
   expect(reply.status).toBe(200);
-  return reply.body as { items: Account[]; nextOffset: number | null };
+  return reply.body as { items: Account[]; nextOffset: number | null; total: number };
 }
 
 const search = async (text: string) =>
@@ -293,6 +293,8 @@ describe('account search', () => {
     const first = await page('');
     expect(first.items).toEqual(expectedAccounts().slice(0, 20));
     expect(first.nextOffset).toBe(20);
+    expect(first.total).toBe(total);
+    expect((await page('?limit=1&offset=5')).total).toBe(total);
     for (let k = total; k < 100; k += 1) addAccount(`fill-${String(k)}`, `Fill ${String(k)}`);
     expect(await page('?limit=100')).toMatchObject({ nextOffset: null });
     addAccount('one-more', 'One more');
@@ -331,6 +333,7 @@ describe('account search', () => {
       seen.push(...next.items.map((account) => account.id));
       offset = next.nextOffset;
       offsets.push(offset);
+      expect(next.total).toBe(5);
     }
     expect([seen, offsets]).toEqual([
       ['s1', 's2', 's3', 's4', 's5'],
@@ -365,6 +368,7 @@ describe('account search', () => {
     expect(await page(`?offset=${String(MAX)}&limit=100`)).toEqual({
       items: [],
       nextOffset: null,
+      total: expect.any(Number) as number,
     });
     const long = '😀'.repeat(200);
     addAccount('emoji', long);

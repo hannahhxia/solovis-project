@@ -44,6 +44,8 @@ export type PlanDetailResponse = Static<typeof PlanDetailResponse>;
 export const AccountListResponse = strictObject({
   items: Type.Array(AccountSummary),
   nextOffset: Type.Union([NonNegativeSafeInteger, Type.Null()]),
+  /** Accounts that match, over all pages. */
+  total: NonNegativeSafeInteger,
 });
 export type AccountListResponse = Static<typeof AccountListResponse>;
 

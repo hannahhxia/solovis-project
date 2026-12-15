@@ -32,10 +32,7 @@ function Grants({ planId }: { readonly planId: string }) {
   const capabilities = useRead(paths.capabilities(), CapabilityListResponse);
   return (
     <>
-      <div className="flex flex-wrap items-baseline gap-2">
-        <Title>{plan.data === null ? `Plan ${planId}` : `${plan.data.name} plan`}</Title>
-        <span className="text-sm text-slate-600">{planId}</span>
-      </div>
+      <Title>{plan.data === null ? `Plan ${planId}` : `${plan.data.name} plan`}</Title>
       {plan.data === null || plan.data.description === null ? null : (
         <p className="text-slate-700">{plan.data.description}</p>
       )}

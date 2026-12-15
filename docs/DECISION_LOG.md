@@ -205,7 +205,9 @@ Trying the app, the owner could only find an account by the start of its name or
 its complete ID. Search now matches text anywhere in either, ignoring ASCII case
 (design v0.8.8). It can no longer stop early in the name index: on 100,000
 synthetic rows in memory, a term matching almost nothing took about 9 ms, which
-holds up that one server process for as long. The benchmark does not search.
+holds up that one server process for as long. To show “page x of y” the list
+now also carries the total, so a search counts the matches in a second such scan.
+The benchmark does not search.
 
 ## Stretch ideas (not planned)
 

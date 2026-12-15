@@ -727,13 +727,16 @@ export const SUITES: Suite[] = [
     name: 'AccountListResponse',
     schema: AccountListResponse,
     cases: [
-      ok('last page', { items: [], nextOffset: null }),
+      ok('last page', { items: [], nextOffset: null, total: 0 }),
       ok('more pages', {
         items: [{ id: 'acct_000001', name: 'Acme', planId: 'pro' }],
         nextOffset: 20,
+        total: 21,
       }),
-      bad('missing nextOffset', { items: [] }),
-      bad('negative nextOffset', { items: [], nextOffset: -1 }),
+      bad('missing nextOffset', { items: [], total: 0 }),
+      bad('missing total', { items: [], nextOffset: null }),
+      bad('negative nextOffset', { items: [], nextOffset: -1, total: 0 }),
+      bad('negative total', { items: [], nextOffset: null, total: -1 }),
     ],
   },
   {

@@ -134,6 +134,12 @@ export function AccountSearch({
         >
           Previous page
         </PageButton>
+        {accounts.data === null || accounts.data.total === 0 ? null : (
+          <span className="self-center text-sm text-slate-600">
+            Page {Math.floor(query.offset / DEFAULT_PAGE_LIMIT) + 1} of{' '}
+            {Math.ceil(accounts.data.total / DEFAULT_PAGE_LIMIT)}
+          </span>
+        )}
         <PageButton
           off={next === null}
           onClick={() => {

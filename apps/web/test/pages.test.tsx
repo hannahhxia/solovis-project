@@ -37,7 +37,11 @@ const accountDetail = {
     { capabilityKey: 'support.tier', source: 'default', ...DENIED },
   ],
 };
-const page = (items: object[], nextOffset: number | null = null) => ({ items, nextOffset });
+const page = (items: object[], nextOffset: number | null = null, total = items.length) => ({
+  items,
+  nextOffset,
+  total,
+});
 
 type Server = ReturnType<typeof fakeServer>;
 
@@ -247,8 +251,9 @@ describe('account search', () => {
     const off = (name: string) =>
       screen.getByRole('button', { name }).getAttribute('aria-disabled');
     await wait(0);
-    await answer(page([ACCOUNT], 20));
+    await answer(page([ACCOUNT], 20, 41));
     expect(off('Previous page')).toBe('true');
+    expect(screen.getByText('Page 1 of 3')).toBeTruthy();
     click('Previous page');
     expect(urls(server)).toHaveLength(1);
     const next = screen.getByRole('button', { name: 'Next page' });
@@ -259,8 +264,9 @@ describe('account search', () => {
     click('Next page');
     expect(urls(server)).toHaveLength(2);
     expect(urls(server).at(-1)).toBe('/v1/accounts?limit=20&offset=20');
-    await answer(page([ACCOUNT]));
+    await answer(page([ACCOUNT], null, 41));
     expect(off('Next page')).toBe('true');
+    expect(screen.getByText('Page 2 of 3')).toBeTruthy();
     click('Previous page');
     expect(urls(server).at(-1)).toBe('/v1/accounts?limit=20&offset=0');
     await answer(page([ACCOUNT], 20));
@@ -270,6 +276,8 @@ describe('account search', () => {
     await wait(250);
     expect(urls(server).at(-1)).toBe('/v1/accounts?search=a%26b%3Dc&limit=20&offset=0');
     await answer(page([]));
+    // Nothing matched, so there are no pages to number.
+    expect(screen.queryByText(/^Page \d/)).toBeNull();
     expect(text(/No accounts match\./)).not.toBeNull();
     expect(spoken()).toContain('No accounts match for a&b=c');
   });

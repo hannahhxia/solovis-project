@@ -383,7 +383,7 @@ REST JSON under `/v1`; TypeBox shared schemas and strict request validation (O03
 | `GET /v1/capabilities` | `{items: Capability[]}`; capability = key, type, enumOptions (array or null), description (string or null), sorted by key. |
 | `GET /v1/plans` | `{items: PlanSummary[]}`; id/name/description (string or null), sorted by id. |
 | `GET /v1/plans/{planId}` | `{id,name,description,grants: GrantEntry[]}`; grants sorted by capabilityKey. |
-| `GET /v1/accounts?search=&limit=&offset=` | `{items: AccountSummary[],nextOffset: number|null}`; each id/name/planId. |
+| `GET /v1/accounts?search=&limit=&offset=` | `{items: AccountSummary[],nextOffset: number|null,total}`; each id/name/planId; `total` counts every match, so the UI can say “page x of y”. |
 | `GET /v1/accounts/{accountId}` | `{id,name,planId,overrides: OverrideEntry[],current: CurrentValue[]}`; both sorted by capabilityKey and read from one committed state. `current` has every capability as `{capabilityKey,source,allowed,value}`, decided by the same resolver as an evaluation. |
 | `GET /v1/history?subjectKind=&subjectId=&before=&limit=` | `{items: HistoryEntry[],nextBefore: number|null}`. |
 | `GET /v1/actors` | `{items: string[]}`; fixed simulated identities, stable order. |
@@ -705,4 +705,4 @@ Include discoverable tests and rationale, runnable evidence for claims that cann
 
 - v0.8.7 — Owner approved B1 as a private cloud server: an amendment to O19–O20 allows it, reached only through an SSH tunnel with the application still bound to loopback (O32: AWS, Terraform). Public exposure remains ruled out.
 
-- v0.8.8 — Owner asked, after trying the app, for account search to match text anywhere in the name or ID rather than a name prefix or exact ID (O11).
+- v0.8.8 — Owner asked, after trying the app, for account search to match text anywhere in the name or ID rather than a name prefix or exact ID (O11), and for the account list to say which page of how many, so its response carries the total (D14).

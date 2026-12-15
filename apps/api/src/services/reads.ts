@@ -34,9 +34,9 @@ export function createReadService(options: {
     },
 
     accounts({ search, limit, offset }: AccountListQuery): AccountListResponse {
-      const found = catalog.accounts(search, limit, offset);
+      const { found, total } = catalog.accounts(search, limit, offset);
       const more = found.length > limit;
-      return { items: found.slice(0, limit), nextOffset: more ? offset + limit : null };
+      return { items: found.slice(0, limit), nextOffset: more ? offset + limit : null, total };
     },
   };
 }

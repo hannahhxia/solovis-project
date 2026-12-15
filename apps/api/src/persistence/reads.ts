@@ -91,9 +91,10 @@ export const ACCOUNT_BROWSE_QUERY = `
   ${ACCOUNT_PAGE}`;
 
 /** Text found anywhere in the name or the ID, ignoring ASCII case. */
+const ACCOUNT_MATCHES = `WHERE a.name LIKE :pattern ESCAPE '\\' OR a.id LIKE :pattern ESCAPE '\\'`;
 export const ACCOUNT_SEARCH_QUERY = `
   SELECT ${ACCOUNT_COLUMNS} FROM accounts a
-  WHERE a.name LIKE :pattern ESCAPE '\\' OR a.id LIKE :pattern ESCAPE '\\'
+  ${ACCOUNT_MATCHES}
   ${ACCOUNT_PAGE}`;
 
 export function createReadRepository(db: Database) {
@@ -118,6 +119,17 @@ export function createReadRepository(db: Database) {
   const matching = db.prepare<[{ pattern: string; limit: number; offset: number }], AccountRow>(
     ACCOUNT_SEARCH_QUERY,
   );
+  const browsable = db.prepare<[], { total: number }>('SELECT COUNT(*) AS total FROM accounts');
+  const matches = db.prepare<[{ pattern: string }], { total: number }>(
+    `SELECT COUNT(*) AS total FROM accounts a ${ACCOUNT_MATCHES}`,
+  );
+  // One transaction, so that the page and the total are of one committed state.
+  const accountPage = db.transaction((search: string, limit: number, offset: number) => {
+    const bounds = { limit: limit + 1, offset };
+    if (search === '') return { rows: browse.all(bounds), count: browsable.get() };
+    const pattern = `%${literal(search)}%`;
+    return { rows: matching.all({ ...bounds, pattern }), count: matches.get({ pattern }) };
+  });
   // Every capability, so that overrides and what the plan gives come from one
   // statement and so from one committed state. The count catches an override
   // that joins no capability, which would otherwise be left out unnoticed.
@@ -166,14 +178,9 @@ export function createReadRepository(db: Database) {
     },
 
     /** `limit + 1` rows at most, so the caller can tell whether more exist. */
-    accounts(search: string, limit: number, offset: number): AccountSummary[] {
-      const bounds = { limit: limit + 1, offset };
-      const rows = readFrom(db, () =>
-        search === ''
-          ? browse.all(bounds)
-          : matching.all({ ...bounds, pattern: `%${literal(search)}%` }),
-      );
-      return rows.map(mapAccount);
+    accounts(search: string, limit: number, offset: number) {
+      const { rows, count } = readFrom(db, () => accountPage(search, limit, offset));
+      return { found: rows.map(mapAccount), total: count?.total ?? 0 };
     },
 
     account(accountId: string): AccountDetail | null {
