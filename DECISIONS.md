@@ -1,19 +1,15 @@
 # Engineering decisions
 
-The service answers "may this account use this capability, and at what value?"
-from plans and per-account overrides, explains the answer, and lets administrators
-change policy safely. Design: [`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md).
-Results: [`docs/EVIDENCE.md`](docs/EVIDENCE.md). Working record:
-[`docs/DECISION_LOG.md`](docs/DECISION_LOG.md).
+Plans and account overrides determine access and its value. See the
+[technical design](TECHNICAL_DESIGN.md), [evidence](docs/EVIDENCE.md), and
+[decision log](docs/DECISION_LOG.md).
 
 ## Key choices, and what was rejected
 
-**One plan per account, plus overrides.** A capability is a yes/no, a whole-number
-limit or an unranked named tier. An override grants its own value or revokes, and
-replaces the plan's grant completely; nothing granted means denied. Access follows
-the grant or revoke, never the value, so a limit of zero is still a grant. Unknown
-accounts and capabilities are errors, not a "no". Rejected: several plans per
-account, because overlapping limits need a combining rule and tiers have no order.
+**One plan per account, plus overrides.** An override replaces the plan's
+decision with a grant or revoke. With no grant, access is denied. A limit of zero
+is still a grant. Unknown accounts and capabilities return errors. Multiple
+plans would need rules for combining numeric limits and ordering unranked tiers.
 
 **One application, direct SQLite reads, strong consistency.** Each evaluation is
 one indexed `SELECT` that reads account, plan, override and policy revision
@@ -29,12 +25,11 @@ I would reconsider SQLite if more than one host had to share policy, or if p99
 kept missing its target under representative writes and checkpoints after query
 and transaction tuning.
 
-**Edit tokens, not last write wins.** Each entry's token is the history ID of its
-last change, so a stale edit is a conflict, even after delete and recreate. The
-trade-off: unrelated entries never conflict, unlike with one global version, but
-creating an entry still succeeds if someone created and deleted it unseen. Policy
-and history commit in one transaction. If a write's outcome cannot be established
-the API says `unknown`, and nothing retries it automatically.
+**Per-entry edit tokens.** The last history ID guards each entry against stale
+edits, even after deletion and recreation. Unrelated edits leave its token
+alone. Creation checks whether the entry is currently absent. Policy and history
+commit together. An uncertain write returns `unknown` and requires a fresh read
+before retrying.
 
 **TypeScript end to end.** Fastify, `better-sqlite3`, schemas shared by server and
 browser, and a React UI served by the same process. Go was considered for
@@ -63,7 +58,7 @@ a fresh database.
 
 ## What the measurements show, and do not
 
-The official run used 100,000 accounts and 1 edit a second for 60 s on an Apple M1
+The official run at `69bbbea` used 100,000 accounts and 1 edit a second for 60 s on an Apple M1
 Pro. The target was 2,000 evaluations a second; 2,050 were offered and 2,049.95 a
 second completed inside the window. All 123,000 measured answers and all 60 edits
 were verified, by a checker and reference model that share no production code.
@@ -78,9 +73,9 @@ tested in Chromium only.
 
 ## With more time
 
-Authentication and authorization first; then history retention and backup
-tooling, a broader load with sustained writes and checkpoints, a second machine,
-and an accessibility pass.
+Add authentication and authorization before broader access. Other priorities
+are history retention and backup tooling, load tests with sustained writes and
+checkpoints on another machine, and an accessibility pass.
 
 ## Left out
 
@@ -98,9 +93,8 @@ and an accessibility pass.
 
 ## Optional work done
 
-**Agreement across instances.** `npm run test:s3` shows it for two processes
-on one database and one machine, which says nothing about scaling across
-machines.
+**Agreement across instances.** `npm run test:s3` checks two processes sharing
+one database on one machine.
 
 **Cloud deployment (B1).** One AWS server, defined in [`infra/`](infra/README.md)
 and **private on purpose**. The application has no sign-in, so a public address
@@ -112,11 +106,10 @@ not yet tested.
 
 ## How the agents were directed
 
-I had agents turn the brief into a requirements list. A separate agent used
-those requirements to write the technical design, which then became the task
-list. A separate implementation agent worked from that list. At each stage, an
-agent who had not done the work reviewed it, and I approved each milestone
-before work moved on.
+Agents turned the brief into requirements. A separate agent wrote the
+technical design from those requirements, which became the basis for the
+task list. Another agent implemented it. An independent agent reviewed each
+stage, and I approved each milestone before work continued.
 
 For example, a reviewer found that the benchmark report trusted the request
 list saved beside the trace. An altered list and trace could pass together,
