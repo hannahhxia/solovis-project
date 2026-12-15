@@ -881,8 +881,37 @@ release). The bundled SQLite is 3.54.1: the 2026 entries read on sqlite.org's
 advisory page are fixed in 3.54.0 or earlier. 3.55.0 exists; `better-sqlite3`
 13.2.0 is its newest release. No database, key or state file is tracked.
 
-**Not done:** the final commit is not frozen; no CI run on it; no benchmark on it;
-no tag; the cloud server has not been redeployed with it.
+### Official speed benchmark at `8832d5d`
+
+On 14 December 2026 (New York time), a fresh, clean clone of
+`8832d5d8585bc6b993084276ceed0e4b864c2dc1` ran `npm ci` (exit 0) and then
+`npm run benchmark` (exit 0). This was the only benchmark run. The reference Mac
+(MacBookPro18,1, Apple M1 Pro, 10 CPUs, 16 GiB, macOS 14.4.1 arm64) was on AC
+power. Preflight found no active dev server, tests, builds or other agent work
+after the capture helper was stopped. Runtime was Node 26.15.0, npm 11.21.3,
+better-sqlite3 13.2.0 and SQLite 3.54.1.
+
+The default acceptance workload offered 2,050 evaluations/s for 60 seconds.
+All 123,000 measured evaluations and all 60 edits succeeded (30 plan, 30
+override). The window contained 122,996 completions for 2,049.93 evaluations/s,
+with four more completions during drain. The independent checker found zero
+incorrect or unchecked responses. Evidence validity and performance both passed.
+
+| Latency (ms) | p50 | p95 | p99 | Max |
+| --- | ---: | ---: | ---: | ---: |
+| From dispatch | 0.51 | 0.88 | 1.46 | 12.18 |
+| From due time | 1.34 | 2.26 | 2.77 | 12.83 |
+
+Ran `python3 -I docs/evidence/m5-t06/recount.py <clone>/var/benchmark/2026-12-15T04-16-57.265Z-edits`
+(exit 0). The recount matched all 143,560 trace requests to the schedule,
+recomputed the rate and latency, and found zero decision mismatches across
+143,500 evaluations and zero mismatches between history and intended edits.
+[Report](evidence/m8-t01/report.md) · [JSON](evidence/m8-t01/report.json) ·
+[Raw file SHA-256 hashes](evidence/m8-t01/raw-sha256.txt)
+
+Final release checks still pending here include freezing the release commit,
+CI on the candidate and tagging. The cloud server has yet to be redeployed with
+the candidate.
 
 ## Final review before release (14 December 2026)
 

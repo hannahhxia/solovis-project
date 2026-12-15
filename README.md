@@ -20,9 +20,10 @@ not built. See
   (plan descriptions) and the demo data. Earlier batches received independent
   review. See the evidence index for the latest local checks and review status.
   The owner has since verified the affected tasks ([`TASKS.md`](TASKS.md)).
-- **Performance:** the official benchmark ran at `69bbbea`
-  ([report](docs/evidence/m5-t06/acceptance-report.md)), before those changes. It
-  is due again on the final commit.
+- **Performance:** the official benchmark passed at `8832d5d` on the reference
+  Mac with 2,049.93 evaluations per second during edits. Dispatch p50 / p95 / p99
+  were 0.51 / 0.88 / 1.46 ms. The checker found zero incorrect decisions.
+  [Benchmark report](docs/evidence/m8-t01/report.md)
 - **Linux CI:** the passing runs were on earlier revisions (the latest at
   `9494076`), as reported by the owner.
 - **The final release candidate:** verification is **still pending**.
@@ -134,8 +135,8 @@ The benchmark exits 0 on a pass, 2 if targets are missed, 1 on a wrong answer an
 3 if the run is not valid evidence. Its targets (at least 2,000 reads a second,
 p50 5, p95 10 and p99 20 ms, with 1 edit a second on 100,000 accounts) apply to
 the reference machine, an Apple M1 Pro with 16 GiB; see [D7 and its amendment](TECHNICAL_DESIGN.md).
-Keep the machine otherwise idle. The recorded run is in
-[`docs/evidence/m5-t06/`](docs/evidence/m5-t06/).
+Keep the machine otherwise idle. See the
+[latest benchmark report](docs/evidence/m8-t01/report.md).
 
 ### What the tests cover, and why
 
