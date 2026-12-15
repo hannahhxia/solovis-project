@@ -100,15 +100,17 @@ and **private on purpose**. The application has no sign-in, so a public address
 would let anyone who found it read and change every plan and account. It listens
 only on the server itself and is reached through an SSH tunnel, which is why the
 browser shows `127.0.0.1` and there is no public link. A public one would first
-need authentication, TLS and rate limits. Deleting it (`terraform destroy`) is
-not yet tested.
+need authentication, TLS and rate limits. Deployment from a fresh clone and
+deletion (`terraform destroy`) were both tested on a second, temporary server.
 
 ## How the agents were directed
 
 Agents turned the brief into requirements. A separate agent wrote the
 technical design from those requirements, which became the basis for the
 task list. Another agent implemented it. An independent agent reviewed each
-stage, and I approved each milestone before work continued.
+stage, and I approved each milestone before work continued. I also asked agents
+to write comprehensive prompts for tasks, including reviews and handoffs to other
+agents.
 
 For example, a reviewer found that the benchmark report trusted the request
 list saved beside the trace. An altered list and trace could pass together,
