@@ -814,6 +814,13 @@ The no-op export revocation was a finding on the earlier seed. Blank plan
 descriptions and plan-change entries in account history remain owner decisions.
 A backup with a leftover WAL file was outside the exercised case.
 
+## M6 gate — owner approval
+
+On 14 December 2026 the owner approved M6-T03 and the M6 gate (“Yes, approve
+M6”). Not recorded here at that time: a CI result for `79d3ef1` or `21453fe`.
+The benchmark rerun is a separate task. The tasks reopened by the later changes
+(M1-T02, T04, T05, T06, M3-T01 and M4-T01 to T07) are unchanged by this entry.
+
 ## Actual time
 
 M6-T03 takeover, review, clean-checkout walkthrough and evidence update: about
