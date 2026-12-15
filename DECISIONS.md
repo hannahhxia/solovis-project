@@ -57,11 +57,11 @@ a fresh database.
 
 ## What the measurements show, and do not
 
-The official run at `69bbbea` used 100,000 accounts and 1 edit a second for 60 s on an Apple M1
-Pro. The target was 2,000 evaluations a second; 2,050 were offered and 2,049.95 a
+The official run at `8832d5d` used 100,000 accounts and 1 edit a second for 60 s on an Apple M1
+Pro. The target was 2,000 evaluations a second; 2,050 were offered and 2,049.93 a
 second completed inside the window. All 123,000 measured answers and all 60 edits
 were verified, by a checker and reference model that share no production code.
-Latency from scheduled time was p50 1.5, p95 2.4 and p99 3.6 ms (targets 5, 10,
+Latency from scheduled time was p50 1.3, p95 2.3 and p99 2.8 ms (targets 5, 10,
 20).
 
 Measured separately, median checkpoint time ranged from 1.25 to 5.30 ms across
