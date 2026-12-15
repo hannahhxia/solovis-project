@@ -7,9 +7,9 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useRead } from './api/use-read';
 
 interface Identity {
-  /** `null` sends no actor. */
+  /** The first configured identity until another is chosen; `null` only while loading. */
   readonly actor: string | null;
-  readonly choose: (actor: string | null) => void;
+  readonly choose: (actor: string) => void;
   /** `null` while loading. */
   readonly actors: readonly string[] | null;
   readonly failed: boolean;
@@ -18,8 +18,9 @@ interface Identity {
 const IdentityContext = createContext<Identity | null>(null);
 
 export function IdentityProvider({ children }: { readonly children: ReactNode }) {
-  const [actor, choose] = useState<string | null>(null);
+  const [chosen, choose] = useState<string | null>(null);
   const { data, failure } = useRead(paths.actors(), ActorListResponse);
+  const actor = chosen ?? data?.items[0] ?? null;
   const value = { actor, choose, actors: data?.items ?? null, failed: failure !== null };
   return <IdentityContext value={value}>{children}</IdentityContext>;
 }
@@ -35,24 +36,24 @@ export function IdentityPicker() {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <label htmlFor="identity" className="font-medium">
-        Acting as (simulated)
+        Admin:
       </label>
       <select
         id="identity"
-        className="rounded border border-slate-400 bg-white px-2 py-1"
+        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-slate-900"
         value={actor ?? ''}
         onChange={(event) => {
-          choose(event.target.value === '' ? null : event.target.value);
+          choose(event.target.value);
         }}
       >
-        <option value="">None</option>
+        {actors === null ? <option value="">{failed ? 'Unavailable' : 'Loading…'}</option> : null}
         {actors?.map((name) => (
           <option key={name} value={name}>
             {name}
           </option>
         ))}
       </select>
-      <span className="text-slate-600">
+      <span className="text-blue-100">
         {failed ? 'Identities could not be loaded. ' : ''}A label only: there is no sign-in.
       </span>
     </div>

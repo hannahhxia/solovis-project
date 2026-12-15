@@ -8,7 +8,7 @@ export function AccountsPage() {
       <h1 className="text-xl font-semibold">Accounts</h1>
       <AccountSearch
         action={(account) => (
-          <Link className="underline" to={`/accounts/${account.id}`}>
+          <Link className="font-semibold text-blue-800 underline" to={`/accounts/${account.id}`}>
             {account.name}
           </Link>
         )}

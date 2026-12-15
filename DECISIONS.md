@@ -48,7 +48,7 @@ have reversed the choice.
 - **One host, one writer at a time.** SQLite's busy timeout is configured to 25 ms,
   but synchronous database work can still stall the event loop.
 - **No authentication.** A local demonstration on synthetic data, listening on
-  loopback; "acting as" names are unverified labels.
+  loopback; the admin names are unverified labels.
 - **No power-loss guarantee.** `synchronous=FULL` with `fullfsync` off can lose an
   acknowledged edit on macOS.
 - **History only grows.**

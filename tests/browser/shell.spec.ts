@@ -26,11 +26,12 @@ for (const host of ['127.0.0.1', 'localhost']) {
     await expect(heading(page, 'Plans')).toBeVisible();
     // The stylesheet applied, and the script reached the API.
     await expect(heading(page, 'Plans')).toHaveCSS('font-size', '20px');
-    await expect(page.getByLabel('Acting as (simulated)').locator('option')).toHaveText([
-      'None',
+    await expect(page.getByLabel('Admin:').locator('option')).toHaveText([
       'demo-admin-1',
       'demo-admin-2',
     ]);
+    await expect(page.getByLabel('Admin:')).toHaveValue('demo-admin-1');
+    await expect(page).toHaveTitle('Solovis Entitlement Service');
     expect(found).toEqual([]);
   });
 }
@@ -53,6 +54,9 @@ test('can be driven from the keyboard, with focus moved to the new page', async 
   await expect(heading(page, 'Plans')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+  // The picker is in the bar above the tabs, so it comes first, as it looks.
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Admin:')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Plans' })).toBeFocused();
   await page.keyboard.press('Tab');

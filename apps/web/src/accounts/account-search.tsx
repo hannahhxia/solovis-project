@@ -110,7 +110,10 @@ export function AccountSearch({
             {items.length === 0 ? <Empty>No accounts match.</Empty> : null}
             <ul className="space-y-1">
               {items.map((account) => (
-                <li key={account.id} className="flex flex-wrap items-baseline gap-2">
+                <li
+                  key={account.id}
+                  className="flex flex-wrap items-baseline gap-2 rounded-lg border border-slate-200 bg-white p-2"
+                >
                   {action(account)}
                   <span className="text-sm text-slate-600">
                     {account.id}, plan {account.planId}

@@ -1,8 +1,8 @@
 /**
- * One account: its plan, and every capability with its override or absence
- * (M4-T04). The plan's grant is shown beside each as stored data, so that a
- * revocation can be told from a plan that simply does not grant. What the
- * account actually gets is only ever answered by the server's check.
+ * One account: its plan, and every capability with its current value and any
+ * override (M4-T04). The server decides each current value with the same
+ * resolver as a check; beside an override, the plan's own grant is shown as
+ * stored data.
  */
 import {
   AccountDetailResponse,
@@ -90,6 +90,12 @@ function Overrides({
     return result;
   };
 
+  const planName = plan.data?.name ?? planId;
+  const inheritedFor = (key: string) => {
+    const current = detail.current.find((c) => c.capabilityKey === key);
+    return current === undefined ? undefined : { current, planName };
+  };
+
   const rows = capabilities.map((capability) => (
     <EntryEditor
       key={capability.key}
@@ -97,6 +103,7 @@ function Overrides({
       target={{ kind: 'account', id: detail.id }}
       entry={detail.overrides.find((o) => o.capabilityKey === capability.key) ?? null}
       version={account.version}
+      inherited={inheritedFor(capability.key)}
       note={planGives(capability.key)}
       refresh={refreshFrom(reload, (fresh) =>
         fresh.overrides.find((o) => o.capabilityKey === capability.key),
@@ -110,7 +117,7 @@ function Overrides({
           Could not read the plan’s grants. {describeFailure(plan.failure)}
         </Failure>
       )}
-      {rows}
+      <div className="grid items-start gap-3 sm:grid-cols-2">{rows}</div>
     </>
   );
 }

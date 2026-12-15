@@ -12,6 +12,7 @@ import {
 } from '@solovis/shared';
 import type { Database } from 'better-sqlite3';
 import { Compile } from 'typebox/compile';
+import type { ResolutionInput } from '../domain/resolver.js';
 import { readFrom } from './failures.js';
 import {
   CAPABILITY_COLUMNS,
@@ -30,6 +31,8 @@ export interface PlanDetail extends PlanSummary {
 
 export interface AccountDetail extends AccountSummary {
   overrides: OverrideEntry[];
+  /** One per capability, for the resolver; read with the overrides above. */
+  inputs: ResolutionInput[];
 }
 
 interface EntryRow extends CapabilityRow {
@@ -109,19 +112,23 @@ export function createReadRepository(db: Database) {
     [{ search: string; prefix: string; limit: number; offset: number }],
     AccountRow
   >(ACCOUNT_SEARCH_QUERY);
+  // Every capability, so that overrides and what the plan gives come from one
+  // statement and so from one committed state.
   const account = db.prepare<
     [string],
-    EntryRow & { plan_id: unknown; known_plan_id: unknown; effect: unknown }
+    EntryRow & AccountRow & { plan_value: Buffer | null; effect: unknown }
   >(
     `SELECT a.id, CAST(a.name AS BLOB) AS name, a.plan_id, p.id AS known_plan_id,
-            o.capability_key, o.effect, CAST(o.value AS BLOB) AS value, o.revision,
+            c.key AS capability_key, CAST(g.value AS BLOB) AS plan_value,
+            o.effect, CAST(o.value AS BLOB) AS value, o.revision,
             ${CAPABILITY_COLUMNS}
      FROM accounts a
      LEFT JOIN plans p ON p.id = a.plan_id
-     LEFT JOIN account_overrides o ON o.account_id = a.id
-     LEFT JOIN capabilities c ON c.key = o.capability_key
+     LEFT JOIN capabilities c ON TRUE
+     LEFT JOIN plan_grants g ON g.plan_id = a.plan_id AND g.capability_key = c.key
+     LEFT JOIN account_overrides o ON o.account_id = a.id AND o.capability_key = c.key
      WHERE a.id = ?
-     ORDER BY o.capability_key`,
+     ORDER BY c.key`,
   );
 
   return {
@@ -165,16 +172,32 @@ export function createReadRepository(db: Database) {
       const [first] = rows;
       if (first === undefined) return null;
       if (first.known_plan_id === null) throw new InvalidStoredDataError('plan reference');
+      const summary = mapAccount(first);
       const overrides: OverrideEntry[] = [];
+      const inputs: ResolutionInput[] = [];
       for (const row of rows) {
         if (row.capability_key === null) continue;
-        overrides.push({
-          capabilityKey: row.capability_key,
-          ...mapOverride(mapCapability(row), row.effect, row.value),
-          revision: mapRevision(row.revision, 'entry revision'),
+        const capability = mapCapability(row);
+        const override =
+          row.effect === null ? null : mapOverride(capability, row.effect, row.value);
+        if (override !== null) {
+          overrides.push({
+            capabilityKey: row.capability_key,
+            ...override,
+            revision: mapRevision(row.revision, 'entry revision'),
+          });
+        }
+        inputs.push({
+          capability,
+          planId: summary.planId,
+          planGrant:
+            row.plan_value === null
+              ? null
+              : { value: mapBenefit(capability, row.plan_value, 'plan grant value') },
+          override,
         });
       }
-      return { ...mapAccount(first), overrides };
+      return { ...summary, overrides, inputs };
     },
   };
 }

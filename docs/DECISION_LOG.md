@@ -155,3 +155,21 @@ machine; edits touched two entries; no automatic checkpoint during the run; no
 override edit was observed from both sides by overlapping reads; Chromium only; no
 screen-reader trial. The written test strategy, reviewer README and release steps
 are M6. The CI result is as reported by the owner. Nothing is merged.
+
+## Owner fixes after trying the app (14 December 2026)
+
+Eleven changes the owner asked for. Product choices are the owner’s; the notes on
+how are routine choices within D14 and O13.
+
+- **The server says what each account gets.** `GET /v1/accounts/{accountId}` now
+  returns `current` for every capability, decided by the check’s own resolver
+  from one statement. This replaces the M4 choice that only the check answers
+  that question, and keeps its reason: the page still never evaluates policy.
+- **The identity picker starts on the first configured identity** and no longer
+  offers None. It is still a label, not a sign-in (D3).
+- **The plan grant is shown only beside an override;** without one, the current
+  value already says what the plan gives.
+- **Screens:** title, “Admin:” label, tabs, a coloured header, cards with a
+  Granted, Not granted or Revoked badge, account results without “Select”, a
+  two-column check page with no capability list until an account is picked, and
+  plainer wording for “Current value” and the result’s age.

@@ -694,6 +694,24 @@ Still pending for submission: the optional-scope disposition (M7), a benchmark o
 the exact final commit, final CI, tag, reviewer access, and sending the link
 (M8). The restore of a leftover `-wal` file is untested.
 
+## Owner UI fixes after M6-T03 was marked ready
+
+The owner asked for eleven changes (listed in the decision log). Ten are screen
+changes; one changes the account detail response. They touch verified M3-T01 and
+M4 work, so those tasks are back to Ready for verification, and `9494076` is no
+longer the core candidate.
+
+- `npm run verify` on the changed tree: exit 0, 2068 tests in 54 files and 18
+  browser tests.
+- New checks: each current value equals the entitlement check’s answer for that
+  account and capability; it follows a plan edit and a revoke; an account with a
+  plan grant of the wrong type fails closed; the identity default is sent; no
+  capability list before an account is picked.
+- Not done: CI, and no new benchmark. The M5 benchmark figures are for
+  `69bbbea`; `apps/api/src` has changed since (the account detail read, which the
+  benchmark does not call), so they are not carried to the new version. M8 runs it
+  again on the final commit.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.

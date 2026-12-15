@@ -1,5 +1,11 @@
 /** Read-only administration: catalog, details and account search (D14, O11). */
-import type { AccountListQuery, AccountListResponse, ActorId } from '@solovis/shared';
+import type {
+  AccountDetailResponse,
+  AccountListQuery,
+  AccountListResponse,
+  ActorId,
+} from '@solovis/shared';
+import { resolve } from '../domain/resolver.js';
 import type { createReadRepository } from '../persistence/reads.js';
 
 export function createReadService(options: {
@@ -12,7 +18,20 @@ export function createReadService(options: {
     capabilities: () => catalog.capabilities(),
     plans: () => catalog.plans(),
     plan: (planId: string) => catalog.plan(planId),
-    account: (accountId: string) => catalog.account(accountId),
+    /** With what the account gets now, decided by the same resolver as a check. */
+    account(accountId: string): AccountDetailResponse | null {
+      const found = catalog.account(accountId);
+      if (found === null) return null;
+      const { inputs, ...detail } = found;
+      return {
+        ...detail,
+        current: inputs.map((input) => {
+          const { allowed, value, explanation } = resolve(input);
+          const capabilityKey = input.capability.key;
+          return { capabilityKey, source: explanation.source, allowed, value };
+        }),
+      };
+    },
 
     accounts({ search, limit, offset }: AccountListQuery): AccountListResponse {
       const found = catalog.accounts(search, limit, offset);

@@ -1,7 +1,17 @@
 // M4-T07: what the built app does when an edit or a read goes wrong, against the
 // real API. Failures are made by holding or breaking requests in the browser.
 // The tests share one database, so each uses its own plan or capability.
-import { current, editsFrom, expect, history, row, setValue, stored, test } from './support.ts';
+import {
+  current,
+  editsFrom,
+  expect,
+  history,
+  row,
+  setValue,
+  stored,
+  test,
+  choose,
+} from './support.ts';
 import type { Locator, Page } from '@playwright/test';
 
 /** Holds matching requests until released, so that order is chosen by the test. */
@@ -65,7 +75,7 @@ test('an edit that never arrives is unknown until the person sends it again', as
   await row(page, key).getByRole('button', { name: 'Review my draft as a new grant' }).click();
   await expect(row(page, key).getByLabel('Value')).toHaveValue('40');
   await row(page, key).getByRole('button', { name: 'Create grant' }).click();
-  await expect(current(page, key)).toHaveText('Current: 40');
+  await expect(current(page, key)).toHaveText('Current value: 40');
   expect(sent).toHaveLength(2);
 });
 
@@ -106,14 +116,14 @@ test('a confirmed save stays confirmed when the page cannot be read again', asyn
 
   await expect(row(page, key).getByText('Saved.')).toBeVisible();
   await expect(row(page, key)).toContainText('The page could not be refreshed');
-  await expect(current(page, key)).toHaveText('Current: 61');
+  await expect(current(page, key)).toHaveText('Current value: 61');
   await expect(page.getByRole('alert').first()).toContainText('Could not refresh the plan');
   await page.screenshot({ path: info.outputPath('saved-refresh-failed.png'), fullPage: true });
 
   await page.unroute(planRead);
   await row(page, key).getByRole('button', { name: 'Refresh' }).click();
   await expect(row(page, key)).not.toContainText('could not be refreshed');
-  await expect(current(page, key)).toHaveText('Current: 61');
+  await expect(current(page, key)).toHaveText('Current value: 61');
   expect(sent).toHaveLength(1);
 });
 
@@ -128,9 +138,7 @@ test('a late check answer for an earlier choice is not shown', async ({ page }) 
   });
   await page.goto('/check');
   await page.getByLabel('Search by name or account ID').fill('acct_000003');
-  const select = page.getByRole('button', { name: /^Select / });
-  await expect(select).toHaveCount(1);
-  await select.click();
+  await choose(page, 'acct_000003');
   const result = page.getByRole('region', { name: 'Result' });
 
   await page.getByLabel('Capability').selectOption('api.access');
@@ -170,9 +178,7 @@ test('a result is marked out of date when a save lands afterwards', async ({ pag
   // Leave within the app while the save is still on its way.
   await page.getByRole('link', { name: 'Check entitlement' }).click();
   await page.getByLabel('Search by name or account ID').fill('acct_000004');
-  const select = page.getByRole('button', { name: /^Select / });
-  await expect(select).toHaveCount(1);
-  await select.click();
+  await choose(page, 'acct_000004');
   await page.getByLabel('Capability').selectOption(key);
   await page.getByRole('button', { name: 'Check' }).click();
   const result = page.getByRole('region', { name: 'Result' });
@@ -209,7 +215,7 @@ test('a feature grant can be added and removed from the keyboard alone', async (
   await tabTo(page, row(page, key).getByRole('button', { name: 'Create grant' }));
   await page.keyboard.press('Enter');
 
-  await expect(current(page, key)).toHaveText('Current: Granted');
+  await expect(current(page, key)).toHaveText('Current value: Granted');
   await expect(row(page, key).getByRole('status')).toHaveText(`${key} was saved`);
   await expect(row(page, key).getByRole('button', { name: 'Edit' })).toBeFocused();
   expect(await stored(page, 'plans', 'enterprise', key)).toMatchObject({ value: true });
@@ -218,14 +224,14 @@ test('a feature grant can be added and removed from the keyboard alone', async (
   await page.keyboard.press('Enter');
   await tabTo(page, row(page, key).getByRole('button', { name: 'Confirm removal' }));
   await page.keyboard.press('Enter');
-  await expect(current(page, key)).toHaveText('Current: Not granted');
+  await expect(current(page, key)).toHaveText('Current value: Not granted');
   expect(await stored(page, 'plans', 'enterprise', key)).toBeNull();
 });
 
 test('records the chosen simulated identity', async ({ page }) => {
   const key = 'support.tier';
   await page.goto('/accounts/acct_000005');
-  await page.getByLabel('Acting as (simulated)').selectOption('demo-admin-2');
+  await page.getByLabel('Admin:').selectOption('demo-admin-2');
   await row(page, key)
     .getByRole('button', { name: /^Add override/ })
     .click();

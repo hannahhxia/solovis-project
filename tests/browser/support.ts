@@ -27,7 +27,13 @@ export { expect };
 
 export const row = (page: Page, key: string) => page.getByRole('region', { name: key });
 export const current = (page: Page, key: string) =>
-  row(page, key).getByText(/^(Current|Last read):/);
+  row(page, key).getByText(/^(Current|Last read) value:/);
+/** Picks an account on the check page from the search result showing its ID. */
+export async function choose(page: Page, accountId: string) {
+  const found = page.getByRole('listitem').filter({ hasText: `${accountId}, plan` });
+  await expect(found).toHaveCount(1);
+  await found.getByRole('button').click();
+}
 export const history = (page: Page) =>
   page.getByRole('region', { name: 'History' }).getByRole('listitem');
 

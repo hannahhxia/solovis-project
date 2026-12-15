@@ -98,16 +98,64 @@ describe('catalog reads', () => {
       )
       .sort((a, b) => byText(a.capabilityKey, b.capabilityKey));
     expect(overrides.length).toBeGreaterThan(0);
+    // Each value must be what an entitlement check answers for that capability.
+    const keys = h.manifest.capabilities.map((capability) => capability.key).sort(byText);
+    const current = await Promise.all(
+      keys.map(async (capabilityKey) => {
+        const url = `/v1/accounts/${String(id)}/entitlements/${capabilityKey}`;
+        const { allowed, value, explanation } = (await h.get(url)).body as {
+          allowed: boolean;
+          value: unknown;
+          explanation: { source: string };
+        };
+        return { capabilityKey, source: explanation.source, allowed, value };
+      }),
+    );
+    expect(new Set(current.map((entry) => entry.source))).toContain('override');
     expect((await h.get(`/v1/accounts/${String(id)}`)).text).toBe(
-      JSON.stringify({ id, name, planId, overrides }),
+      JSON.stringify({ id, name, planId, overrides, current }),
     );
 
     addAccount('acct_bare', 'Bare');
-    expect((await h.get('/v1/accounts/acct_bare')).body).toEqual({
-      id: 'acct_bare',
-      name: 'Bare',
-      planId: 'pro',
-      overrides: [],
+    const bare = (await h.get('/v1/accounts/acct_bare')).body as {
+      overrides: unknown[];
+      current: { source: string }[];
+    };
+    expect(bare.overrides).toEqual([]);
+    expect(bare.current).toHaveLength(h.manifest.capabilities.length);
+    expect(new Set(bare.current.map((entry) => entry.source))).toEqual(
+      new Set(['plan', 'default']),
+    );
+  });
+
+  it('shows what the account gets as soon as its plan or override changes', async () => {
+    const send = async (url: string, payload: object) => {
+      const response = await h.app.inject({
+        method: 'PUT',
+        url,
+        headers: { 'content-type': 'application/json' },
+        payload: JSON.stringify(payload),
+      });
+      expect(response.statusCode).toBeLessThan(300);
+    };
+    const exportsOf = async () => {
+      const { current } = (await h.get('/v1/accounts/acct_bare')).body as {
+        current: { capabilityKey: string }[];
+      };
+      return current.find((entry) => entry.capabilityKey === 'exports.monthly');
+    };
+    addAccount('acct_bare', 'Bare');
+    const expected = { capabilityKey: 'exports.monthly', allowed: true };
+
+    await send('/v1/plans/pro/grants/exports.monthly', { value: 7, expectedRevision: 0 });
+    expect(await exportsOf()).toEqual({ ...expected, source: 'plan', value: 7 });
+    const override = '/v1/accounts/acct_bare/overrides/exports.monthly';
+    await send(override, { effect: 'revoke', expectedRevision: null });
+    expect(await exportsOf()).toEqual({
+      ...expected,
+      source: 'override',
+      allowed: false,
+      value: null,
     });
   });
 
@@ -161,6 +209,11 @@ describe('catalog reads', () => {
     [
       'an account on a missing plan',
       "UPDATE accounts SET plan_id = 'gone' WHERE id = 'acct_000001'",
+      '/v1/accounts/acct_000001',
+    ],
+    [
+      'an account whose plan grant does not fit its capability',
+      "UPDATE plan_grants SET value = 'true' WHERE plan_id = 'pro' AND capability_key = 'exports.monthly'",
       '/v1/accounts/acct_000001',
     ],
     [

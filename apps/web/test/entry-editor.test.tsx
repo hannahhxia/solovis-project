@@ -121,7 +121,7 @@ const answer = async (run: () => void) => {
 };
 const shows = (text: RegExp) => screen.getByText(text, { exact: false });
 const absent = (text: RegExp) => screen.queryByText(text, { exact: false }) === null;
-const current = () => screen.getByText(/^(Current|Last read):/).textContent;
+const current = () => screen.getByText(/^(Current|Last read) value:/).textContent;
 const signal = () => screen.getByTestId('signal').textContent;
 
 describe('typed values', () => {
@@ -156,7 +156,7 @@ describe('typed values', () => {
 
   it('shows zero as a value, not as absent', () => {
     setUp(grant(0, 1));
-    expect(current()).toBe('Current: 0');
+    expect(current()).toBe('Current value: 0');
   });
 
   it('creates a boolean grant as true, expecting no entry', () => {
@@ -244,7 +244,7 @@ describe('saving', () => {
     });
     show(grant(8, 2));
     expect(shows(/Saved\./)).toBeTruthy();
-    expect(current()).toBe('Current: 8');
+    expect(current()).toBe('Current value: 8');
     expect(parent.reads).toBe(1);
     expect(signal()).toBe('1:2');
   });
@@ -272,7 +272,7 @@ describe('saving', () => {
     expect(shows(/Saved\./)).toBeTruthy();
     expect(shows(/could not be refreshed/)).toBeTruthy();
     // The page still holds the old entry; the confirmed one is shown.
-    expect(current()).toBe('Current: 8');
+    expect(current()).toBe('Current value: 8');
     expect(server.edits()).toHaveLength(1);
 
     // A further edit starts from what was confirmed, not from the stale page.
@@ -330,15 +330,18 @@ describe('saving', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
-  it('sends the simulated identity chosen at the time', async () => {
+  it.each([
+    ['the first configured identity until one is chosen', undefined, 'demo-admin-1'],
+    ['the identity chosen at the time', 'demo-admin-2', 'demo-admin-2'],
+  ])('sends %s', async (_name, choice, sent) => {
     const { server } = setUp(grant(3, 1));
     await answer(() => {
-      server.last().answer(200, { items: ['demo-admin-1'] });
+      server.last().answer(200, { items: ['demo-admin-1', 'demo-admin-2'] });
     });
-    type('Acting as (simulated)', 'demo-admin-1');
+    if (choice !== undefined) type('Admin:', choice);
     press('Edit');
     press('Save');
-    expect(server.last().headers['x-acting-as']).toBe('demo-admin-1');
+    expect(server.last().headers['x-acting-as']).toBe(sent);
   });
 });
 
@@ -353,9 +356,9 @@ describe('when the page cannot be read again', () => {
       server.last().answer(200, saved(grant(8, 2)));
     });
     press('Edit');
-    expect(current()).toBe('Current: 8');
+    expect(current()).toBe('Current value: 8');
     press('Cancel');
-    expect(current()).toBe('Current: 8');
+    expect(current()).toBe('Current value: 8');
   });
 
   it('does not bring back a removed entry', async () => {
@@ -368,7 +371,7 @@ describe('when the page cannot be read again', () => {
     });
     press('Add grant');
     press('Cancel');
-    expect(current()).toBe('Current: Not granted');
+    expect(current()).toBe('Current value: Not granted');
   });
 
   it('yields to a newer entry from the page', async () => {
@@ -381,7 +384,7 @@ describe('when the page cannot be read again', () => {
       server.last().answer(200, saved(grant(8, 2)));
     });
     show(grant(9, 3));
-    expect(current()).toBe('Current: 9');
+    expect(current()).toBe('Current value: 9');
     expect(absent(/could not be refreshed/)).toBe(true);
   });
 
@@ -394,21 +397,21 @@ describe('when the page cannot be read again', () => {
     await answer(() => {
       set.server.last().answer(201, saved(grant(8, 2)));
     });
-    expect(current()).toBe('Current: 8');
+    expect(current()).toBe('Current value: 8');
     return set;
   }
 
   it('tells a later read of "no entry" from the one before the save', async () => {
     const { show } = await createdButNotReread();
     show(null);
-    expect(current()).toBe('Current: Not granted');
+    expect(current()).toBe('Current value: Not granted');
   });
 
   it('does not bring a confirmed value back once the page has read past it', async () => {
     const { show } = await createdButNotReread();
     show(grant(9, 3));
     show(null);
-    expect(current()).toBe('Current: Not granted');
+    expect(current()).toBe('Current value: Not granted');
   });
 
   it('doubts the newest value, not the one from when Save was pressed', async () => {
@@ -424,7 +427,7 @@ describe('when the page cannot be read again', () => {
       server.last().drop();
     });
     press('Discard draft');
-    expect(current()).toBe('Last read: 5 (may be out of date)');
+    expect(current()).toBe('Last read value: 5 (may be out of date)');
   });
 
   it('shows what a conflict reported, also after discarding', async () => {
@@ -437,7 +440,7 @@ describe('when the page cannot be read again', () => {
       server.last().answer(409, refusal('revision_conflict', details));
     });
     press('Discard draft');
-    expect(current()).toBe('Current: 5');
+    expect(current()).toBe('Current value: 5');
   });
 
   it('calls the value doubtful after an unknown outcome, until it is read', async () => {
@@ -452,14 +455,14 @@ describe('when the page cannot be read again', () => {
       server.last().drop();
     });
     press('Discard draft');
-    expect(current()).toBe('Last read: 3 (may be out of date)');
+    expect(current()).toBe('Last read value: 3 (may be out of date)');
     parent.current = { entry: grant(3, 1) };
     const again = screen.getByRole('button', { name: 'Read again' });
     again.focus();
     await answer(() => {
       fireEvent.click(again);
     });
-    expect(current()).toBe('Current: 3');
+    expect(current()).toBe('Current value: 3');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit' }));
     expect(server.edits()).toHaveLength(1);
   });
@@ -498,12 +501,12 @@ describe('when the page cannot be read again', () => {
     await answer(() => {
       held[0]?.();
     });
-    expect(current()).toBe('Current: 9');
+    expect(current()).toBe('Current value: 9');
     parent.current = null;
     await answer(() => {
       held[1]?.();
     });
-    expect(current()).toBe('Current: 9');
+    expect(current()).toBe('Current value: 9');
     expect(shows(/could not be refreshed/)).toBeTruthy();
   });
 

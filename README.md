@@ -63,8 +63,9 @@ The demo seed is deterministic, so these are the same on every fresh database.
 2. **Edit a plan.** Under Plans, open Pro, change `portfolios.max` to 30 with a
    reason, and save. The change appears in the history below, and checking
    `acct_000003` again gives 30.
-3. **Override an account.** Open `acct_000003` under Accounts, grant `api.access`,
-   check it, then remove the override.
+3. **Override an account.** Open `acct_000003` under Accounts. Each card shows
+   what the account gets now and where it comes from. Grant `api.access`, check
+   it, then remove the override.
 4. **Competing edits.** Open a plan in two tabs, save in one, then save the same
    row in the other: it reports a conflict and keeps your draft for review.
 
@@ -188,7 +189,7 @@ or if corruption is found, the server may stop serving (`/health/ready` returns
 - **No authentication.** The API listens on `127.0.0.1` and refuses other hosts,
   other web origins and cross-site browser requests, which keeps ordinary web
   pages out. Any program on the same machine can still call it, and can edit as
-  either administrator: the "acting as" names are unverified labels. Do not expose it
+  either administrator: the names in the "Admin:" picker are unverified labels. Do not expose it
   through port forwarding or a proxy.
 - One host and one database file; no outage mode, time-based rules or cloud
   deployment.

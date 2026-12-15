@@ -29,10 +29,11 @@ describe('the shell', () => {
     expect(page).toMatch(/aria-current="page"[^>]*href="\/accounts"/);
   });
 
-  it('labels the identity as simulated and starts with none', () => {
+  it('names the service and says the identity is only a label', () => {
     const page = render('/plans');
-    expect(page).toContain('Acting as (simulated)');
+    expect(page).toContain('Solovis Entitlement Service');
+    expect(page).toContain('Admin:');
     expect(page).toContain('there is no sign-in');
-    expect(page).toMatch(/<option value="" selected="">None<\/option>/);
+    expect(page).not.toContain('>None<');
   });
 });

@@ -26,9 +26,15 @@ const planDetail = (value = 0) => ({
   grants: [{ capabilityKey: 'portfolios.max', value, revision: 3 }],
 });
 const ACCOUNT = { id: 'acct_1', name: 'Harbor', planId: 'pro' };
+const DENIED = { allowed: false, value: null };
 const accountDetail = {
   ...ACCOUNT,
   overrides: [{ capabilityKey: 'portfolios.max', effect: 'revoke', revision: 4 }],
+  current: [
+    { capabilityKey: 'api.access', source: 'default', ...DENIED },
+    { capabilityKey: 'portfolios.max', source: 'override', ...DENIED },
+    { capabilityKey: 'support.tier', source: 'default', ...DENIED },
+  ],
 };
 const page = (items: object[], nextOffset: number | null = null) => ({ items, nextOffset });
 
@@ -99,9 +105,9 @@ describe('plan pages', () => {
   it('shows every capability with its grant, zero included, or its absence', async () => {
     await open('/plans/pro');
     expect(text(/Professional/)).not.toBeNull();
-    expect(row('portfolios.max').getByText(/^Current:/).textContent).toBe('Current: 0');
+    expect(row('portfolios.max').getByText(/^Current value:/).textContent).toBe('Current value: 0');
     for (const key of ['api.access', 'support.tier']) {
-      expect(row(key).getByText(/^Current:/).textContent).toBe('Current: Not granted');
+      expect(row(key).getByText(/^Current value:/).textContent).toBe('Current value: Not granted');
     }
   });
 
@@ -122,7 +128,9 @@ describe('plan pages', () => {
     });
     const fresh = { ...planDetail(), grants: [...planDetail().grants, entry] };
     await serve(server, { '/v1/plans/pro': [200, fresh] }, before);
-    expect(row('api.access').getByText(/^Current:/).textContent).toBe('Current: Granted');
+    expect(row('api.access').getByText(/^Current value:/).textContent).toBe(
+      'Current value: Granted',
+    );
     expect(row('api.access').getByText(/^Saved\./)).toBeTruthy();
     expect(row('portfolios.max').queryByText(/^Saved\./)).toBeNull();
   });
@@ -264,7 +272,7 @@ describe('account search', () => {
   });
 });
 
-const current = (key: string) => row(key).getByText(/^(Current|Last read):/).textContent;
+const current = (key: string) => row(key).getByText(/^(Current|Last read) value:/).textContent;
 const entryOf = (key: string, value: unknown, revision: number) => ({
   capabilityKey: key,
   value,
@@ -303,7 +311,7 @@ describe('after a conflict or a lost answer', () => {
     await conflict(server);
     const reread = withGrants(entryOf('api.access', true, 1), entryOf('portfolios.max', 6, 9));
     await serve(server, { [PLAN]: [200, reread] }, before);
-    expect(current('portfolios.max')).toBe('Current: 6');
+    expect(current('portfolios.max')).toBe('Current value: 6');
     expect(row('portfolios.max').getByRole('alert').textContent).toContain('Now on the server: 6');
     // A later good read replaces it again.
     fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Discard draft' }));
@@ -315,7 +323,7 @@ describe('after a conflict or a lost answer', () => {
       server.last().answer(200, { changed: false, entry, policyRevision: 9 });
     });
     await serve(server, { [PLAN]: [200, withGrants(entryOf('portfolios.max', 7, 10))] }, before);
-    expect(current('portfolios.max')).toBe('Current: 7');
+    expect(current('portfolios.max')).toBe('Current value: 7');
   });
 
   it('invents nothing when the plan cannot be read again', async () => {
@@ -323,7 +331,7 @@ describe('after a conflict or a lost answer', () => {
     const before = server.sent.length;
     await conflict(server);
     await serve(server, { [PLAN]: [503, refusal('storage_unavailable')] }, before);
-    expect(current('portfolios.max')).toBe('Current: 5');
+    expect(current('portfolios.max')).toBe('Current value: 5');
     expect(text(/Not granted\. A matching/)).toBeNull();
   });
 
@@ -348,10 +356,10 @@ describe('after a conflict or a lost answer', () => {
     await conflict(server);
     await serve(server, { [PLAN]: [503, refusal('storage_unavailable')] }, before);
     fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Discard draft' }));
-    expect(current('portfolios.max')).toBe('Current: 5');
+    expect(current('portfolios.max')).toBe('Current value: 5');
     const later = withGrants(entryOf('api.access', true, 1), entryOf('portfolios.max', 7, 10));
     await otherRowReads(server, 'Edit', 'Save', { [PLAN]: [200, later] });
-    expect(current('portfolios.max')).toBe('Current: 7');
+    expect(current('portfolios.max')).toBe('Current value: 7');
   });
 
   it('does the same on an account page', async () => {
@@ -376,10 +384,10 @@ describe('after a conflict or a lost answer', () => {
     };
     await serve(server, failed, before);
     fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Discard draft' }));
-    expect(current('portfolios.max')).toBe('Current: Override: 5');
+    expect(current('portfolios.max')).toBe('Current value: 5, set for this account');
     const later = { ...accountDetail, overrides: [revoked, { ...held, value: 7 }] };
     await otherRowReads(server, 'Edit', 'Save', { ...DATA, [ACCOUNT_URL]: [200, later] });
-    expect(current('portfolios.max')).toBe('Current: Override: 7');
+    expect(current('portfolios.max')).toBe('Current value: 7, set for this account');
   });
 
   it('reports this capability’s own entry after a lost answer', async () => {
@@ -393,7 +401,7 @@ describe('after a conflict or a lost answer', () => {
       before,
     );
     expect(row('portfolios.max').getByRole('alert').textContent).toContain('Now on the server: 4');
-    expect(current('portfolios.max')).toBe('Current: 4');
+    expect(current('portfolios.max')).toBe('Current value: 4');
   });
 
   it('reports the right override on an account with several', async () => {
@@ -428,14 +436,14 @@ describe('after a conflict or a lost answer', () => {
     before = server.sent.length;
     fireEvent.click(screen.getByRole('link', { name: 'Professional' }));
     await serve(server, DATA, before);
-    expect(current('api.access')).toBe('Current: Not granted');
+    expect(current('api.access')).toBe('Current value: Not granted');
     before = server.sent.length;
     const entry = entryOf('api.access', true, 5);
     await flush(() => {
       save?.answer(201, { changed: true, entry, policyRevision: 5 });
     });
     await serve(server, { [PLAN]: [200, withGrants(entry)] }, before);
-    expect(current('api.access')).toBe('Current: Granted');
+    expect(current('api.access')).toBe('Current value: Granted');
   });
 
   it('shows and edits an enum grant on a plan', async () => {
@@ -443,7 +451,7 @@ describe('after a conflict or a lost answer', () => {
       ...DATA,
       [PLAN]: [200, withGrants(entryOf('support.tier', 'email', 2))],
     });
-    expect(current('support.tier')).toBe('Current: email');
+    expect(current('support.tier')).toBe('Current value: email');
     fireEvent.click(row('support.tier').getByRole('button', { name: 'Edit' }));
     fireEvent.change(row('support.tier').getByLabelText('Value'), { target: { value: 'phone' } });
     fireEvent.click(row('support.tier').getByRole('button', { name: 'Save' }));
@@ -460,13 +468,35 @@ describe('the account page', () => {
     await open('/accounts/acct_1');
     expect(screen.getByRole('link', { name: 'pro' })).toBeTruthy();
     const revoked = row('portfolios.max');
-    expect(revoked.getByText(/^Current:/).textContent).toBe('Current: Revoked');
+    expect(revoked.getByText(/^Current value:/).textContent).toBe(
+      'Current value: Revoked for this account',
+    );
     expect(revoked.getByText(/^Plan grant:/).textContent).toBe('Plan grant: 0');
     const inherited = row('api.access');
-    expect(inherited.getByText(/^Current:/).textContent).toBe(
-      'Current: No override (plan applies)',
-    );
-    expect(inherited.getByText(/^Plan grant:/).textContent).toBe('Plan grant: Not granted');
+    expect(inherited.getByText(/^Current value:/).textContent).toBe('Current value: Not granted');
+    // With no override the current value says it all.
+    expect(inherited.queryByText(/^Plan grant:/)).toBeNull();
+  });
+
+  it('shows what the server says an account gets where it has no override', async () => {
+    await open('/accounts/acct_1', {
+      ...DATA,
+      '/v1/accounts/acct_1': [
+        200,
+        {
+          ...accountDetail,
+          current: [
+            { capabilityKey: 'api.access', source: 'plan', allowed: true, value: true },
+            accountDetail.current[1],
+            { capabilityKey: 'support.tier', source: 'plan', allowed: true, value: 'phone' },
+          ],
+        },
+      ],
+    });
+    // The plan read here grants neither: the words come from the server's answer.
+    expect(current('api.access')).toBe('Current value: Granted, from the Professional plan');
+    expect(current('support.tier')).toBe('Current value: phone, from the Professional plan');
+    expect(current('portfolios.max')).toBe('Current value: Revoked for this account');
   });
 
   it('edits the override of that account and capability only', async () => {
@@ -581,7 +611,7 @@ describe('the account page', () => {
       },
       before,
     );
-    expect(current('api.access')).toBe('Current: Override: Granted');
+    expect(current('api.access')).toBe('Current value: Granted, set for this account');
     expect(planNote()).toBe('Plan grant: 31');
   });
 
@@ -590,7 +620,7 @@ describe('the account page', () => {
       ...DATA,
       '/v1/plans/pro': [503, refusal('storage_unavailable')],
     });
-    expect(row('api.access').getByText(/^Plan grant:/).textContent).toBe(
+    expect(row('portfolios.max').getByText(/^Plan grant:/).textContent).toBe(
       'Plan grant: could not be read',
     );
     expect(row('api.access').getByRole('button', { name: 'Add override' })).toBeTruthy();
@@ -665,8 +695,8 @@ describe('the check page', () => {
       ...DATA,
       '/v1/accounts': [200, page([ACCOUNT, { ...ACCOUNT, id: 'acct_2', name: 'Granite' }])],
     });
+    click('Harbor');
     expect(screen.getByRole('button', { name: 'Check' })).toHaveProperty('disabled', true);
-    click('Select Harbor');
     choose('portfolios.max');
     return server;
   }
@@ -715,6 +745,15 @@ describe('the check page', () => {
     click('another edit');
     await answered(server, FROM_PLAN);
     expect(result()).toContain('Out of date');
+  });
+
+  it('offers no capability until an account is chosen', async () => {
+    const server = await chosen();
+    click('Change account');
+    expect(screen.queryByLabelText('Capability')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
+    expect(screen.getByText('Pick an account first.')).toBeTruthy();
+    await serve(server, DATA);
   });
 
   it('moves focus on when selecting removes the control used', async () => {
@@ -787,7 +826,7 @@ describe('the check page', () => {
       { '/v1/accounts': [200, page([{ ...ACCOUNT, id: 'acct_2', name: 'Granite' }])] },
       before,
     );
-    click('Select Granite');
+    click('Granite');
     expect(result()).toBe('');
   });
 

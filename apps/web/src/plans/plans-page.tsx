@@ -17,8 +17,11 @@ export function PlansPage() {
           ) : (
             <ul className="space-y-2">
               {items.map((plan) => (
-                <li key={plan.id}>
-                  <Link className="underline" to={`/plans/${plan.id}`}>
+                <li
+                  key={plan.id}
+                  className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm"
+                >
+                  <Link className="font-semibold text-blue-800 underline" to={`/plans/${plan.id}`}>
                     {plan.name}
                   </Link>{' '}
                   <span className="text-sm text-slate-600">{plan.id}</span>

@@ -2,7 +2,13 @@
 import type { Capability, HistoryEntry } from '@solovis/shared';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { Entry } from '../api/client';
-import { describeEntry, describeSnapshot } from './describe';
+import {
+  describeCurrent,
+  describeEntry,
+  describeSnapshot,
+  type Inherited,
+  type Standing,
+} from './describe';
 import type { Draft, Target } from './draft';
 import { useEntryEditor, type EntryEditorState, type Refresh } from './use-entry-editor';
 
@@ -14,14 +20,22 @@ export interface EntryEditorProps {
   /** The page read `entry` came from: `useRead().version`. */
   readonly version: number;
   readonly refresh: Refresh;
-  /** Extra context under the current value. */
+  /** On an account: what it gets when it has no override. */
+  readonly inherited?: Inherited | undefined;
+  /** Extra context under an override. */
   readonly note?: string;
 }
 
-const BUTTON = 'rounded border border-slate-500 bg-white px-3 py-1 disabled:opacity-50';
+const BUTTON =
+  'rounded-md border border-slate-400 bg-white px-3 py-1 hover:bg-slate-100 disabled:opacity-50';
 const PRIMARY =
-  'rounded border border-slate-900 bg-slate-900 px-3 py-1 text-white disabled:opacity-50';
-const FIELD = 'rounded border border-slate-400 bg-white px-2 py-1';
+  'rounded-md border border-blue-800 bg-blue-800 px-3 py-1 text-white hover:bg-blue-900 disabled:opacity-50';
+const FIELD = 'rounded-md border border-slate-400 bg-white px-2 py-1';
+const BADGE: Record<Standing, string> = {
+  Granted: 'bg-green-100 text-green-900',
+  'Not granted': 'bg-slate-100 text-slate-700',
+  Revoked: 'bg-red-100 text-red-900',
+};
 
 const nounOf = (target: Target) => (target.kind === 'plan' ? 'grant' : 'override');
 
@@ -53,25 +67,39 @@ function useKeepFocus(phase: EntryEditorState['phase'], doubtful: boolean) {
   return { area, onFocus };
 }
 
-function Row({ capability, target, entry, version, refresh, note }: EntryEditorProps) {
+function Row(props: EntryEditorProps) {
+  const { capability, target, entry, version, refresh, inherited, note } = props;
   const editor = useEntryEditor(capability, target, entry, version, refresh);
   const heading = useId();
   const { area, onFocus } = useKeepFocus(editor.phase, editor.doubtful);
+  const { text, standing } = describeCurrent(target, editor.shown, inherited);
   return (
-    <section aria-labelledby={heading} className="rounded border border-slate-300 bg-white p-3">
-      <h2 id={heading} className="font-semibold">
-        {capability.key}
-      </h2>
+    <section
+      aria-labelledby={heading}
+      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <h2 id={heading} className="font-semibold">
+          {capability.key}
+        </h2>
+        {standing === null ? null : (
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${BADGE[standing]}`}>
+            {standing}
+          </span>
+        )}
+      </div>
       {capability.description === null ? null : (
         <p className="text-sm text-slate-600">{capability.description}</p>
       )}
-      <p>
-        {editor.doubtful ? 'Last read' : 'Current'}:{' '}
-        <strong>{describeEntry(target, editor.shown)}</strong>
+      <p className="mt-2 text-sm text-slate-600">
+        {editor.doubtful ? 'Last read value' : 'Current value'}:{' '}
+        <strong className="text-lg text-slate-900">{text}</strong>
         {editor.doubtful ? ' (may be out of date)' : ''}
       </p>
-      {note === undefined ? null : <p className="text-sm text-slate-600">{note}</p>}
-      <div ref={area} className="mt-2 space-y-2" onFocus={onFocus}>
+      {note === undefined || editor.shown === null ? null : (
+        <p className="text-sm text-slate-600">{note}</p>
+      )}
+      <div ref={area} className="mt-3 space-y-2" onFocus={onFocus}>
         <Controls capability={capability} target={target} editor={editor} />
       </div>
       {/* Always present: a region that arrives already filled is often not read out. */}

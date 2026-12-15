@@ -47,34 +47,41 @@ export function App() {
     <IdentityProvider>
       <PolicyChangesProvider>
         <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
-          <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:p-2">
+          <a
+            href="#content"
+            className="sr-only focus:not-sr-only focus:absolute focus:bg-white focus:p-2 focus:text-slate-900"
+          >
             Skip to content
           </a>
           <header className="border-b border-slate-300 bg-white">
-            <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-4 p-4">
-              <p className="font-semibold">Solovis Entitlements Admin</p>
-              <nav aria-label="Main">
-                <ul className="flex gap-4">
-                  {DESTINATIONS.map(([to, label]) => (
-                    <li key={to}>
-                      <NavLink
-                        to={to}
-                        className={({ isActive }) =>
-                          isActive ? 'font-semibold underline' : 'hover:underline'
-                        }
-                      >
-                        {label}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
+            <div className="bg-blue-800 text-white">
+              <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <p className="text-lg font-semibold">Solovis Entitlement Service</p>
+                <IdentityPicker />
+              </div>
             </div>
-            <div className="mx-auto max-w-4xl px-4 pb-3">
-              <IdentityPicker />
-            </div>
+            <nav aria-label="Main" className="mx-auto max-w-5xl px-4 pt-2">
+              <ul className="flex flex-wrap gap-1">
+                {DESTINATIONS.map(([to, label]) => (
+                  <li key={to}>
+                    <NavLink
+                      to={to}
+                      className={({ isActive }) =>
+                        `inline-block rounded-t-md border-b-4 px-4 py-2 ${
+                          isActive
+                            ? 'border-blue-700 bg-blue-50 font-semibold text-blue-900'
+                            : 'border-transparent text-slate-600 hover:bg-slate-100'
+                        }`
+                      }
+                    >
+                      {label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </nav>
           </header>
-          <main id="content" ref={main} tabIndex={-1} className="mx-auto max-w-4xl space-y-3 p-4">
+          <main id="content" ref={main} tabIndex={-1} className="mx-auto max-w-5xl space-y-4 p-4">
             <Routes>
               <Route path="/" element={<Navigate to="/plans" replace />} />
               <Route path="/plans" element={<PlansPage />} />

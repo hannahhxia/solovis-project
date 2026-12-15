@@ -8,7 +8,11 @@ import { Failure } from '../states';
 import { Explanation } from './explanation';
 import { useCheck, type Check } from './use-check';
 
-const BUTTON = 'rounded border border-slate-500 bg-white px-3 py-1 disabled:opacity-50';
+const BUTTON =
+  'rounded-md border border-slate-400 bg-white px-3 py-1 hover:bg-slate-100 disabled:opacity-50';
+const PRIMARY =
+  'rounded-md border border-blue-800 bg-blue-800 px-3 py-1 text-white hover:bg-blue-900 disabled:opacity-50';
+const COLUMN = 'space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm';
 
 /** What a screen reader is told as the check progresses. */
 function announcementOf(check: Check, stale: boolean): string {
@@ -50,73 +54,89 @@ export function CheckPage() {
       <p role="status" className="sr-only">
         {announcementOf(check, stale)}
       </p>
-      {account === null ? (
-        <AccountSearch
-          action={(found) => (
-            <button
-              type="button"
-              className={BUTTON}
-              onClick={() => {
-                clear();
-                setAccount(found);
-              }}
-            >
-              Select {found.name}
-            </button>
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        <div className={COLUMN}>
+          <h2 className="font-semibold">Account</h2>
+          {account === null ? (
+            <AccountSearch
+              action={(found) => (
+                <button
+                  type="button"
+                  className={BUTTON}
+                  onClick={() => {
+                    clear();
+                    setAccount(found);
+                  }}
+                >
+                  {found.name}
+                </button>
+              )}
+            />
+          ) : (
+            <>
+              <p>
+                <strong>{account.name}</strong>
+                <br />
+                <span className="text-sm text-slate-600">
+                  {account.id}, plan {account.planId}
+                </span>
+              </p>
+              <button
+                type="button"
+                className={BUTTON}
+                onClick={() => {
+                  clear();
+                  setAccount(null);
+                }}
+              >
+                Change account
+              </button>
+            </>
           )}
-        />
-      ) : (
-        <p className="flex flex-wrap items-baseline gap-2">
-          <span>
-            Account: <strong>{account.name}</strong> ({account.id}, plan {account.planId})
-          </span>
-          <button
-            type="button"
-            className={BUTTON}
-            onClick={() => {
-              clear();
-              setAccount(null);
-            }}
-          >
-            Change account
-          </button>
-        </p>
-      )}
-      <Loaded read={capabilities} what="capabilities">
-        {({ items }) => (
-          <form
-            className="flex flex-wrap items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (ready) void run(account.id, capabilityKey);
-            }}
-          >
-            <label htmlFor={id}>Capability</label>
-            <select
-              id={id}
-              className="rounded border border-slate-400 bg-white px-2 py-1"
-              value={capabilityKey}
-              onChange={(event) => {
-                clear();
-                setCapabilityKey(event.target.value);
-              }}
-            >
-              <option value="">Choose…</option>
-              {items.map((capability) => (
-                <option key={capability.key} value={capability.key}>
-                  {capability.key}
-                </option>
-              ))}
-            </select>
-            <button type="submit" className={BUTTON} disabled={!ready}>
-              Check
-            </button>
-          </form>
-        )}
-      </Loaded>
-      {check.status === 'checking' ? <p aria-hidden="true">Checking…</p> : null}
-      {check.status === 'failed' ? <Failure>{describeFailure(check.failure)}</Failure> : null}
-      {check.status === 'done' ? <Explanation result={check.result} stale={stale} /> : null}
+        </div>
+        <div className={COLUMN}>
+          <h2 className="font-semibold">What to check</h2>
+          {account === null ? (
+            <p className="text-slate-600">Pick an account first.</p>
+          ) : (
+            <Loaded read={capabilities} what="capabilities">
+              {({ items }) => (
+                <form
+                  className="flex flex-wrap items-center gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (ready) void run(account.id, capabilityKey);
+                  }}
+                >
+                  <label htmlFor={id}>Capability</label>
+                  <select
+                    id={id}
+                    className="rounded-md border border-slate-400 bg-white px-2 py-1"
+                    value={capabilityKey}
+                    onChange={(event) => {
+                      clear();
+                      setCapabilityKey(event.target.value);
+                    }}
+                  >
+                    <option value="">Choose…</option>
+                    {items.map((capability) => (
+                      <option key={capability.key} value={capability.key}>
+                        {capability.key}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="submit" className={PRIMARY} disabled={!ready}>
+                    Check
+                  </button>
+                </form>
+              )}
+            </Loaded>
+          )}
+          {check.status === 'checking' ? <p aria-hidden="true">Checking…</p> : null}
+          {check.status === 'failed' ? <Failure>{describeFailure(check.failure)}</Failure> : null}
+          {check.status === 'done' ? <Explanation result={check.result} stale={stale} /> : null}
+        </div>
+      </div>
     </div>
   );
 }

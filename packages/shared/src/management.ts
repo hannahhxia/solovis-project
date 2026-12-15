@@ -16,6 +16,7 @@ import {
   Reason,
   Revision,
   strictObject,
+  CapabilityKey,
 } from './primitives.js';
 
 // ---------------------------------------------------------------------------
@@ -45,12 +46,28 @@ export const AccountListResponse = strictObject({
 });
 export type AccountListResponse = Static<typeof AccountListResponse>;
 
-/** `GET /v1/accounts/{accountId}`: overrides sorted by capability key. */
+/**
+ * What one account gets for one capability now: the evaluation decision without
+ * its explanation, so that administration screens need not work it out (D14).
+ */
+export const CurrentValue = strictObject({
+  capabilityKey: CapabilityKey,
+  source: Type.Union([Type.Literal('plan'), Type.Literal('override'), Type.Literal('default')]),
+  allowed: Type.Boolean(),
+  value: Type.Union([BenefitValue, Type.Null()]),
+});
+export type CurrentValue = Static<typeof CurrentValue>;
+
+/**
+ * `GET /v1/accounts/{accountId}`: overrides and current values, each sorted by
+ * capability key and read from one committed state.
+ */
 export const AccountDetailResponse = strictObject({
   id: AccountId,
   name: Name,
   planId: PlanId,
   overrides: Type.Array(OverrideEntry),
+  current: Type.Array(CurrentValue),
 });
 export type AccountDetailResponse = Static<typeof AccountDetailResponse>;
 

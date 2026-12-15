@@ -384,7 +384,7 @@ REST JSON under `/v1`; TypeBox shared schemas and strict request validation (O03
 | `GET /v1/plans` | `{items: PlanSummary[]}`; id/name, sorted by id. |
 | `GET /v1/plans/{planId}` | `{id,name,grants: GrantEntry[]}`; grants sorted by capabilityKey. |
 | `GET /v1/accounts?search=&limit=&offset=` | `{items: AccountSummary[],nextOffset: number|null}`; each id/name/planId. |
-| `GET /v1/accounts/{accountId}` | `{id,name,planId,overrides: OverrideEntry[]}`; overrides sorted by capabilityKey. |
+| `GET /v1/accounts/{accountId}` | `{id,name,planId,overrides: OverrideEntry[],current: CurrentValue[]}`; both sorted by capabilityKey and read from one committed state. `current` has every capability as `{capabilityKey,source,allowed,value}`, decided by the same resolver as an evaluation. |
 | `GET /v1/history?subjectKind=&subjectId=&before=&limit=` | `{items: HistoryEntry[],nextBefore: number|null}`. |
 | `GET /v1/actors` | `{items: string[]}`; fixed simulated identities, stable order. |
 | `PUT /v1/plans/{planId}/grants/{capabilityKey}` | Conditional create/update. |
@@ -439,7 +439,7 @@ Standard HTTP protocol errors (e.g. unsupported media type, unknown route) use c
 
 Evaluation path: route validation → evaluation service → single persistence query (D13) → pure resolver → response schema serialization. Resolver receives explicit plan identity, capability definition and optional grant/override; produces allowed/value/explanation. Revision is attached by service from that same snapshot. Management route validates wire structure before calling service; service owns semantic checks and the entire synchronous transaction through one connection. No await/network calls inside a write transaction; do not send HTTP success until commit returns. Domain errors are typed/discriminated internally and mapped once at HTTP boundary. SQL errors are never returned verbatim. Avoid wrapping a database handle in a large generic CRUD interface; narrow operations represent real query/transaction needs. Use actual database tests in addition to pure tests. Admin detail reads use one query or short read transaction for coherent parent/entries; no multi-request atomic UI view claim. History is a separate point-in-time list.
 
-**O13 — UI workflows.** Three navigation destinations: Plans, Accounts, Check entitlement. Suggested routes `/plans`, `/plans/:planId`, `/accounts`, `/accounts/:accountId`, `/check`; direct links and back/forward supported. Default route redirects to plans. History is a panel on plan/account detail; no separate analytics dashboard. A persistent banner/picker clearly labels Alice/Bob (or configured identities) as simulated, unauthenticated; optional None maps to no actor header. Picker state is local, not identity/security storage.
+**O13 — UI workflows.** Three navigation destinations: Plans, Accounts, Check entitlement. Suggested routes `/plans`, `/plans/:planId`, `/accounts`, `/accounts/:accountId`, `/check`; direct links and back/forward supported. Default route redirects to plans. History is a panel on plan/account detail; no separate analytics dashboard. A persistent picker, labelled “Admin:” with a note that there is no sign-in, offers the configured identities and starts on the first; the API still accepts a request with no actor header. Picker state is local, not identity/security storage.
 
 | Workflow | Behavior |
 |---|---|
@@ -696,3 +696,5 @@ Include discoverable tests and rationale, runnable evidence for claims that cann
 
 - v0.8.3 — Owner approved the M2 gate and the D7 amendment: provisional performance targets made final, unchanged; reference machine and benchmark validity minima recorded.
 - v0.8.4 — Owner accepted the Node HTTP agent as the M5 load client, amending O23.
+
+- v0.8.5 — Owner approved, after trying the app: the account detail response carries each capability’s current value from the evaluation resolver (D14), and the identity picker starts on the first configured identity instead of offering None (O13).

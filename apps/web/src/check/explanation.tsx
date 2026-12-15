@@ -35,7 +35,13 @@ export function Explanation({
   return (
     <section
       aria-label="Result"
-      className={`rounded border p-3 ${stale ? 'border-amber-700 bg-amber-50' : 'border-slate-300 bg-white'}`}
+      className={`rounded-lg border-2 p-3 ${
+        stale
+          ? 'border-amber-700 bg-amber-50'
+          : result.allowed
+            ? 'border-green-700 bg-white'
+            : 'border-slate-400 bg-white'
+      }`}
     >
       {stale ? (
         <p role="alert" className="font-semibold">
@@ -58,7 +64,7 @@ export function Explanation({
         ))}
       </dl>
       <p className="mt-2 text-sm text-slate-600">
-        True when it was checked. It does not update by itself.
+        Result at the time you checked. Check again to see later changes.
       </p>
     </section>
   );
