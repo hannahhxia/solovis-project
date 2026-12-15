@@ -22,21 +22,34 @@ Run these from the repository root.
 aws login
 ```
 
-Make a key used for this server only:
+The login lasts some hours. Run it again if a later command says it has expired.
+
+Make a key used for this server only, and load it so that the scripts are not
+stopped by its passphrase:
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/solovis-b1
 ```
 
-Allow your current address, as AWS sees it:
+```bash
+ssh-add ~/.ssh/solovis-b1
+```
+
+Allow your current address, as AWS sees it. This writes a local settings file,
+which is not committed:
 
 ```bash
-export TF_VAR_allowed_ssh_cidr="$(curl -s https://checkip.amazonaws.com)/32"
+echo "allowed_ssh_cidr = \"$(curl -s https://checkip.amazonaws.com)/32\"" > infra/terraform.tfvars
 ```
+
+To use another region, or another x86-64 type (not `t4g`, which is ARM), add
+`region = "..."` or `instance_type = "..."` lines to that file now.
 
 ```bash
 terraform -chdir=infra init
 ```
+
+This writes `infra/.terraform.lock.hcl`, which pins the provider: commit it.
 
 Read the plan it shows before answering `yes`. This starts using credits.
 
@@ -68,13 +81,32 @@ terraform -chdir=infra destroy
 This deletes the server and its database. Do it when you are done: a server left
 running keeps using credits.
 
+## When something changes or goes wrong
+
+- **Your address changed:** run the `echo` line again (it replaces the file, so
+  add back any other lines), then `apply`.
+- **You stopped the server and started it again:** its address is new. Run
+  `terraform -chdir=infra apply -refresh-only` before the scripts.
+- **New code:** commit, then run `deploy.sh` again. The database is kept.
+- **The new code refuses the database:** remove it, with its `-wal` and `-shm`
+  files, and deploy again. Its edits and history go with it.
+
+  ```bash
+  ssh -i ~/.ssh/solovis-b1 -o UserKnownHostsFile=infra/known_hosts ubuntu@"$(terraform -chdir=infra output -raw public_ip)" 'sudo systemctl stop entitlements; rm -f /var/lib/entitlements/db.sqlite3*'
+  ```
+
+- **First boot failed** (`deploy.sh` says Node.js was not installed): make a new
+  server.
+
+  ```bash
+  terraform -chdir=infra apply -replace=aws_instance.app
+  ```
+
+- **Editing `cloud-init.sh`,** even a comment, makes the next `apply` replace the
+  server and its database.
+
 ## Notes
 
-- **Your address changed:** run the `export` line again, then `apply`.
-- **New code:** commit, then run `deploy.sh` again. The database is kept; if the
-  new code refuses it, delete `/var/lib/entitlements/db.sqlite3` on the server
-  (its edits and history go with it) and deploy again.
-- **Another region or size:** set `TF_VAR_region` or `TF_VAR_instance_type`.
 - **State:** Terraform keeps what it created in `infra/terraform.tfstate`, which is
   not committed. Keep it until you have destroyed the server.
 - **First connection:** the server's SSH key is accepted on first use and checked

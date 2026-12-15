@@ -74,10 +74,15 @@ resource "aws_instance" "app" {
     encrypted   = true
   }
 
-  # A newer image must not replace a running server and its database.
+  # Neither a newer image nor a stopped server, which has no public address,
+  # may replace the server and its database.
   lifecycle {
-    ignore_changes = [ami]
+    ignore_changes = [ami, associate_public_ip_address]
   }
+}
+
+output "instance_id" {
+  value = aws_instance.app.id
 }
 
 output "public_ip" {

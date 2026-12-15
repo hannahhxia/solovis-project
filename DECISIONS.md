@@ -78,7 +78,8 @@ and an accessibility pass.
 
 Time-based entitlements (S1, which needs effective-date rules), outage
 evaluation (S2, which needs an agreed limit
-on staleness) and, so far, cloud deployment (B1): the core came first and all are
+on staleness) and, so far, cloud deployment (B1, chosen as a private server reached
+by SSH tunnel and not yet deployed): the core came first and all are
 optional. Agreement across instances (S3) was added after the core:
 `npm run test:s3` shows it for two processes on one database and one machine,
 which says nothing about scaling across machines. Also plan, capability and account management,

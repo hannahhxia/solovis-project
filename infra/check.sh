@@ -11,8 +11,24 @@ result() { # result <status> <what>
   if [ "$1" -eq 0 ]; then echo "PASS  $2"; else echo "FAIL  $2"; failed=1; fi
 }
 
+# First that the server is there at all: closed ports on a stopped server or a
+# stale address would otherwise look like success.
+status=0
+on_server true || status=1
+result "$status" "SSH reaches the server"
+[ "$status" -eq 0 ] || exit 1
+
 group=$(terraform -chdir=infra output -raw security_group_id)
+instance=$(terraform -chdir=infra output -raw instance_id)
 region=$(terraform -chdir=infra output -raw region)
+
+# A second group added by hand would open ports the rules below do not show.
+status=0
+attached=$(aws ec2 describe-instances --region "$region" --instance-ids "$instance" \
+  --query 'Reservations[].Instances[].NetworkInterfaces[].Groups[].GroupId' --output text)
+[ "$attached" = "$group" ] || status=1
+result "$status" "the server has this one security group"
+
 rules=$(aws ec2 describe-security-group-rules --region "$region" \
   --filters "Name=group-id,Values=$group" \
   --query 'SecurityGroupRules[?!IsEgress].[IpProtocol,FromPort,ToPort,CidrIpv4]' \

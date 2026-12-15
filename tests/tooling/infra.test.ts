@@ -22,6 +22,7 @@ describe('the optional cloud server', () => {
   it('installs the Node.js version the project pins', () => {
     expect(read('infra/cloud-init.sh')).toContain(`version=${read('.nvmrc').trim()}\n`);
     expect(read('infra/cloud-init.sh')).toContain('sha256sum --check --strict');
+    expect(read('infra/deploy.sh')).toContain('version="v$(cat .nvmrc)"\n');
   });
 
   it('leaves the application on loopback, on the port the tunnel forwards', () => {

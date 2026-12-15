@@ -213,9 +213,10 @@ or if corruption is found, the server may stop serving (`/health/ready` returns
   other web origins and cross-site browser requests, which keeps ordinary web
   pages out. Any program on the same machine can still call it, and can edit as
   either administrator: the names in the "Admin:" picker are unverified labels. Do not expose it
-  through port forwarding or a proxy.
-- One host and one database file; no outage mode, time-based rules or cloud
-  deployment.
+  through port forwarding or a proxy; the SSH tunnel of the optional server below,
+  which only its key holder can open, is the one exception.
+- One host and one database file; no outage mode or time-based rules. The
+  optional cloud server below is written but not deployed.
 - Plans, capabilities and accounts are seeded; they cannot be created or deleted.
 - The UI is tested in Chromium only, with no screen-reader trial.
 - Performance was measured on one machine and is not a capacity claim.

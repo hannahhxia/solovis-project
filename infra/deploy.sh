@@ -9,11 +9,19 @@ source infra/common.sh
 echo "Deploying commit $(git rev-parse --short HEAD) to $host"
 for attempt in $(seq 1 30); do
   on_server true 2>/dev/null && break
-  [ "$attempt" -lt 30 ] || { echo "Cannot reach the server by SSH." >&2; exit 1; }
+  if [ "$attempt" -eq 30 ]; then
+    on_server true || true # once more, showing why
+    echo "Cannot reach the server by SSH." >&2
+    exit 1
+  fi
   sleep 5
 done
 # What first boot installed decides, not cloud-init's own exit status.
-on_server 'cloud-init status --wait >/dev/null; test "$(node --version)" = v26.15.0'
+version="v$(cat .nvmrc)"
+if ! on_server "cloud-init status --wait >/dev/null; test \"\$(node --version)\" = $version"; then
+  echo "First boot did not install Node.js $version. See infra/README.md." >&2
+  exit 1
+fi
 
 git archive --format=tar HEAD |
   on_server 'rm -rf /opt/entitlements/next && mkdir /opt/entitlements/next &&
@@ -22,13 +30,13 @@ git archive --format=tar HEAD |
 on_server bash -s <<'REMOTE'
 set -euo pipefail
 cd /opt/entitlements/next
-npm ci
-npm run build
+# </dev/null: nothing here may read the rest of this script.
+npm ci </dev/null
+npm run build </dev/null
 
 sudo systemctl stop entitlements 2>/dev/null || true
 cd /opt/entitlements
-rm -rf previous
-if [ -d current ]; then mv current previous; fi
+rm -rf current
 mv next current
 cd current
 if [ ! -f /var/lib/entitlements/db.sqlite3 ]; then
