@@ -79,9 +79,9 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M6-T02 | Finalize concise decisions and core evidence package | M5-T08 | Medium | Supporting | [x] Verified |
 | M6-T03 | Freeze verified core release candidate | M6-T01, M6-T02 | Small | Core | [x] Verified |
 | M7-T01 | Demonstrate independent-instance agreement (S3) | M6-T03 | Medium | Stretch | [x] Verified |
-| M7-T02 | Reassess outage stretch independently (S2) | M7-T01 | Small | Conditional | [ ] Not started |
+| M7-T02 | Reassess outage stretch independently (S2) | M7-T01 | Small | Conditional | [ ] Deferred |
 | M7-T03 | Reassess cloud bonus independently (B1) | M7-T01 | Small | Conditional | [x] Verified |
-| M7-T04 | Implement and verify approved outage design (S2) | M7-T02 | Large | Conditional | [ ] Not started |
+| M7-T04 | Implement and verify approved outage design (S2) | M7-T02 | Large | Conditional | [ ] Deferred |
 | M7-T05 | Implement and verify approved cloud deployment (B1) | M7-T03 | Large | Conditional | [ ] In progress |
 | M8-T01 | Verify final committed release and scope disposition | M6-T03 | Medium | Core | [ ] Not started |
 | M8-T02 | Prepare reviewer access and submit repository link | M8-T01 | Small | Core | [ ] Not started |
@@ -758,6 +758,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 
 #### M7-T02 — Reassess outage stretch independently (S2)
 
+- **Disposition:** Deferred (owner, 14 December 2026): S2 was not chosen when the optional work was picked. No design was approved and S2 is not claimed.
 - **Priority:** Conditional · **Complexity:** Small (bounded configuration, review or decision).
 - **Objective:** Decide whether outage tolerance is worth additional risk.
 - **Requirements / ACs:** S2.1.
@@ -788,6 +789,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 
 #### M7-T04 — Implement and verify approved outage design (S2)
 
+- **Disposition:** Deferred with M7-T02 (owner, 14 December 2026): nothing was built.
 - **Priority:** Conditional · **Complexity:** Large (multiple related invariants or substantial evidence work; stage internally and review proportionately).
 - **Objective:** Deliver optional outage behavior only after decision.
 - **Requirements / ACs:** S2.1 Q1.2.
