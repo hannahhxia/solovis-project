@@ -216,7 +216,7 @@ or if corruption is found, the server may stop serving (`/health/ready` returns
   through port forwarding or a proxy; the SSH tunnel of the optional server below,
   which only its key holder can open, is the one exception.
 - One host and one database file; no outage mode or time-based rules. The
-  optional cloud server below is written but not deployed.
+  optional cloud server below is private, for demonstration only.
 - Plans, capabilities and accounts are seeded; they cannot be created or deleted.
 - The UI is tested in Chromium only, with no screen-reader trial.
 - Performance was measured on one machine and is not a capacity claim.
@@ -239,7 +239,8 @@ index; then tag it. The release checklist is in `TASKS.md` (M6-T03, M8).
 ## Optional cloud server
 
 [`infra/`](infra/README.md) defines a private, single AWS server for the demo,
-reached only through an SSH tunnel. It has **not been deployed yet**.
+reached only through an SSH tunnel. It was deployed and checked once
+([record](docs/evidence/m7-t05/deployment.md)).
 
 ## Project documents
 

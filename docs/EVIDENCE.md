@@ -850,18 +850,14 @@ write transaction) and the test failed each time. Its five findings are fixed in
 Rerun at `3fb5103`, after the later account-list and editor changes: exit 0, 7 of
 7, on a clean tree. The linked report is from this run.
 
-## M7-T05 — private cloud server (B1), not yet deployed
+## M7-T05 — private cloud server (B1)
 
-`infra/` holds the Terraform and scripts for the form approved in design v0.8.7.
-**No B1 claim yet:** nothing has been created in AWS. With Terraform 1.17.3 and
-AWS provider 6.75.0 (locked in `infra/.terraform.lock.hcl`), `terraform fmt
--check` and `terraform validate` pass. Checked locally: `bash -n`; the application steps of the
-deploy on a clean archive of `dba3fb3` on macOS (installed, built, initialized,
-listening on `127.0.0.1:3100` only, another `Host` refused with 403); `deploy.sh`
-and `check.sh` run against stand-ins for Terraform, SSH and AWS, where `check.sh`
-failed for a wrongly set up server. A separate agent reviewed `dba3fb3`: accept
-after fixes, nothing more open than approved; its findings are fixed in the next
-commit, which was not reviewed again.
+Deployed once on 14 December 2026 and checked: [record](evidence/m7-t05/deployment.md).
+`infra/check.sh` 8 of 8 PASS on the server built at `a9d1e5f`. The first deploy
+failed on a missing system library, fixed in that commit. **Teardown is not yet
+done,** so M7-T05 is still in progress. Earlier, a separate agent reviewed
+`dba3fb3` (accept after fixes, nothing more open than approved); the later fixes
+were not reviewed again.
 
 ## Actual time
 
