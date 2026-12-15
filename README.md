@@ -11,11 +11,14 @@ authentication**. The optional stretch goals are not built. See [`DECISIONS.md`]
 ## What has been verified, and at which commit
 
 - **Core behaviour:** implemented and verified through milestone M5, on the
-  reference Mac, by independent review and in CI. Later screen changes, and the
-  account detail response they need, are checked locally and await the owner’s
-  verification and CI (see the evidence index).
+  reference Mac, by independent review and in CI.
+- **Changed since:** screens, the plan and account responses, the database schema
+  (plan descriptions) and the demo data. These are checked locally and by
+  independent review, and await the owner’s verification and CI. The tasks they
+  touch are back to Ready for verification in [`TASKS.md`](TASKS.md).
 - **Performance:** the official benchmark ran at `69bbbea`
-  ([report](docs/evidence/m5-t06/acceptance-report.md)).
+  ([report](docs/evidence/m5-t06/acceptance-report.md)), before those changes. It
+  is due again on the final commit.
 - **Linux CI:** the passing runs were on earlier revisions (the latest at
   `8b85267`), as reported by the owner.
 - **The final release candidate:** verification is **still pending**.
@@ -40,7 +43,8 @@ npm run build
 ```
 
 A database made by an earlier version of this code is refused at startup. Point
-`ENTITLEMENTS_DB_PATH` at a new file, for both `db:init` and `start`.
+`ENTITLEMENTS_DB_PATH` at a new file, for both `db:init` and `start`. There is no
+upgrade: edits and history stay in the old file, which only the older code opens.
 
 ```bash
 npm start

@@ -57,19 +57,21 @@ export function Explanation({
         {stale ? 'Was: ' : ''}
         {result.allowed ? 'Allowed' : 'Denied'}
       </p>
-      <p className="mt-3 text-sm text-slate-600">Resolved value</p>
-      <p className="text-4xl font-bold break-words">
+      <p className="mt-3 text-sm text-slate-600">
+        {stale ? 'Value when checked' : 'Resolved value'}
+      </p>
+      <p className="text-4xl font-bold wrap-anywhere">
         {result.value === null ? 'No access' : inWords(result.value)}
       </p>
       <p>{decidedBy(result)}</p>
       <p className="text-sm text-slate-600">
         {result.accountId}, {result.capability}
       </p>
-      <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 border-t border-slate-200 pt-2 text-sm">
+      <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 border-t border-slate-200 pt-2 text-sm">
         {rows.map(([term, detail]) => (
           <div key={term} className="contents">
             <dt className="text-slate-600">{term}</dt>
-            <dd>{detail}</dd>
+            <dd className="min-w-0 wrap-anywhere">{detail}</dd>
           </div>
         ))}
       </dl>

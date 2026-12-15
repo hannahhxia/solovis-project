@@ -790,6 +790,8 @@ describe('the check page', () => {
     click('another edit');
     expect(result()).toContain('Out of date');
     expect(result()).toContain('Was: Allowed');
+    expect(result()).toContain('Value when checked');
+    expect(result()).not.toContain('Resolved value');
     click('Check');
     await answered(server, REVOKED);
     expect(result()).not.toContain('Out of date');

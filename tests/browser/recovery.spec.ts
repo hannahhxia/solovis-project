@@ -1,6 +1,7 @@
 // M4-T07: what the built app does when an edit or a read goes wrong, against the
 // real API. Failures are made by holding or breaking requests in the browser.
-// The tests share one database, so each uses its own plan or capability.
+// The tests share one database and run one at a time, files in name order.
+// pages.spec counts history on plans this file also edits, so it must run first.
 import {
   current,
   editsFrom,

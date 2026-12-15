@@ -740,13 +740,39 @@ open pages do not refresh when someone else edits, as before.
 A schema change (migration 003), a new demo seed and three screen changes, asked
 for by the owner. M1-T02, T04, T05 and T06 are back to Ready for verification.
 
-- `npm run verify`: exit 0, 2084 tests in 54 files and 18 browser tests.
+- `npm run verify` at `b1d625e`: exit 0, 2084 tests in 54 files and 18 browser
+  tests.
 - Acceptance seed fingerprint unchanged, `93ba6248…`; demo is now `68ac1236…`.
 - New checks: descriptions served and shown; an over-long one fails closed; the
   demo’s plans step up; its revokes take only what a plan gives.
 - A database from before this change is refused at startup and must be created
   anew; there is no in-place upgrade.
 - Not done: CI and benchmark. The schema changed, so M8’s run is on the new one.
+
+## Latest changes and their review
+
+After `b1d625e` the owner asked for a note on account history (`6efbdd6`) and the
+wording “Checked at” (`f58e120`). At `f58e120`, `npm run verify` passed (2085
+tests, 18 browser) and `npm run verify:negative` gave 8 PASS. M4-T06 is back to
+Ready for verification.
+
+A separate agent reviewed `b244e1f..f58e120`: accept after fixes. It found the
+acceptance seed and fixtures identical, a database from before the change refused
+with its main file unchanged, and the README’s five demo cases matching.
+
+Fixed after it: stale README status and upgrade note; a very large value widened
+the check page on a phone; an out-of-date result still called its value resolved;
+bad-text plan descriptions were untested; the browser tests’ order comment was
+false; M4-T06’s status.
+
+After the fixes, `npm run verify`: exit 0, 2087 tests and 18 browser tests.
+
+Left for the owner to decide:
+
+- the Free plan grants no named users at all, though its description mentions a
+  small team (changing it alters the demo seed, so databases are made again);
+- account 39 revokes Free’s export limit of zero, which takes nothing away;
+- a blank plan description would be served as blank (nothing can write one).
 
 ## Actual time
 

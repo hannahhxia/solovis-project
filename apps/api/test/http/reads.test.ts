@@ -209,6 +209,16 @@ describe('catalog reads', () => {
     ],
     ['a blank plan name', "UPDATE plans SET name = ' ' WHERE id = 'pro'", '/v1/plans'],
     [
+      'a plan description that is not valid text',
+      "UPDATE plans SET description = CAST(x'ff41' AS TEXT) WHERE id = 'pro'",
+      '/v1/plans',
+    ],
+    [
+      'a plan description with an embedded NUL',
+      "UPDATE plans SET description = CAST(x'410042' AS TEXT) WHERE id = 'pro'",
+      '/v1/plans/pro',
+    ],
+    [
       'a plan description over the limit',
       "UPDATE plans SET description = printf('%01001d', 0) WHERE id = 'pro'",
       '/v1/plans/pro',
