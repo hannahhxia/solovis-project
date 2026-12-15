@@ -111,11 +111,16 @@ need authentication, TLS and rate limits.
 
 ## How the agents were directed
 
-Each milestone ended at a gate that needed my approval, and work was also
-reviewed by agents that had not written it. One example: a second review found that the load report
-trusted the request list saved beside its trace, so an altered pair could falsely
-pass the performance requirement. We required the planned requests to be rebuilt
-and reconciled with the server's counters before the official run.
+I had agents turn the brief into a requirements list. A separate agent used
+those requirements to write the technical design, which then became the task
+list. A separate implementation agent worked from that list. At each stage, an
+agent who had not done the work reviewed it, and I approved each milestone
+before work moved on.
+
+For example, a reviewer found that the benchmark report trusted the request
+list saved beside the trace. An altered list and trace could pass together,
+so I required the planned requests to be rebuilt and checked against the
+server's counters before the official run.
 
 ## Time spent
 
