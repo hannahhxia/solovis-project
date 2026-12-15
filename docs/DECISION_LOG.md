@@ -189,3 +189,13 @@ Asked for by the owner.
 - **Only the demo’s generator version moved (to 2).** The acceptance seed is what
   the benchmark runs on, and its bytes are unchanged.
 - **The check result leads with the resolved value** in large type, then why.
+
+## Stretch ideas (not planned)
+
+- **Plan changes in an account’s history.** Today an account’s history lists only
+  changes to its own overrides. It could also list a change to its plan’s grant,
+  marked with the plan, but only if the account had no override for that
+  capability at the time, so that every entry shown changed what the account got.
+  It can be derived from the existing history; the server would have to filter and
+  page it, and D14 would need amending. Kept as it is for now (owner, 14 December
+  2026).
