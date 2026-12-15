@@ -44,7 +44,7 @@ export function HistoryPanel({ subject, refreshKey }: HistoryPanelProps) {
         </p>
       ) : null}
       <p className="text-sm text-slate-600">
-        As last read. Changes made elsewhere appear when you refresh. Who made a change is
+        As last checked. Changes made elsewhere appear when you refresh. Who made a change is
         simulated: there is no sign-in.
       </p>
       <button
@@ -79,7 +79,7 @@ function ReadAt() {
   const [at] = useState(() => new Date().toISOString());
   return (
     <p className="text-sm text-slate-600">
-      Read at <time dateTime={at}>{at.slice(11, 19)} UTC</time>
+      Checked at <time dateTime={at}>{at.slice(11, 19)} UTC</time>
     </p>
   );
 }

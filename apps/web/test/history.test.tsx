@@ -172,13 +172,17 @@ describe('the history panel', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime('2026-12-14T16:00:00.000Z');
     const { answer } = await shown(page([5]));
-    expect(screen.getByText('Read at', { exact: false }).textContent).toBe('Read at 16:00:00 UTC');
+    expect(screen.getByText('Checked at', { exact: false }).textContent).toBe(
+      'Checked at 16:00:00 UTC',
+    );
     press('Refresh history');
     expect(screen.getByRole('status').textContent).toBe('Refreshing history');
     vi.setSystemTime('2026-12-14T16:05:00.000Z');
     await answer(page([5]));
     expect(screen.getByRole('status').textContent).toBe('1 change shown');
-    expect(screen.getByText('Read at', { exact: false }).textContent).toBe('Read at 16:05:00 UTC');
+    expect(screen.getByText('Checked at', { exact: false }).textContent).toBe(
+      'Checked at 16:05:00 UTC',
+    );
   });
 
   it('drops an overtaken older page quietly when abort did nothing', async () => {
