@@ -5,8 +5,10 @@ reqs not read
 Answers "may this account use this capability, and at what value?" from plans and
 per-account overrides, explains the answer, keeps a history of every change and
 has an admin UI. It is a **local demonstration on synthetic data with no
-authentication**. Of the optional goals, agreement between two instances on one
-machine is demonstrated (`npm run test:s3`); the others are not built. See
+authentication**. Of the optional goals, two are done: agreement between two
+instances on one machine (`npm run test:s3`) and a private cloud deployment
+([`infra/`](infra/README.md)). Time-based entitlements and outage evaluation are
+not built. See
 [`DECISIONS.md`](DECISIONS.md) for why, and
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md) for what was actually run.
 
@@ -239,8 +241,8 @@ index; then tag it. The release checklist is in `TASKS.md` (M6-T03, M8).
 ## Optional cloud server
 
 [`infra/`](infra/README.md) defines a private, single AWS server for the demo,
-reached only through an SSH tunnel. It was deployed and checked once
-([record](docs/evidence/m7-t05/deployment.md)).
+reached only through an SSH tunnel. It was deployed from a fresh clone, checked
+and torn down ([record](docs/evidence/m7-t05/deployment.md)).
 
 ## Project documents
 

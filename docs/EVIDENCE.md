@@ -870,6 +870,19 @@ fixes to the first review were not reviewed again. **Verified:** on 14 December 
 the owner approved M7-T05 (“Yes, record it”), with those limits and those in the
 record.
 
+## M8-T01 — release checks so far (14 December 2026)
+
+On a fresh clone at `be48c75`, macOS, Node 26.15.0: `npm ci` exit 0;
+`npm run verify` exit 0 (2094 tests, 18 browser tests); `npm run test:s3` 7 of 7;
+`db:init` and start answered ready and served the page. `npm audit`: 0
+vulnerabilities. Node 26.15.0 was the newest 26.x listed (7 December, a security
+release). The bundled SQLite is 3.54.1: the 2026 entries read on sqlite.org's
+advisory page are fixed in 3.54.0 or earlier. 3.55.0 exists; `better-sqlite3`
+13.2.0 is its newest release. No database, key or state file is tracked.
+
+**Not done:** the final commit is not frozen; no CI run on it; no benchmark on it;
+no tag; the cloud server has not been redeployed with it.
+
 ## Actual time
 
 M6-T03 takeover, review, clean-checkout walkthrough and evidence update: about
