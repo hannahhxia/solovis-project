@@ -43,19 +43,11 @@ have reversed the choice.
 
 ## Extending the catalog
 
-Add plans, grants and account assignments in the seed. Define each capability
-once with a stable key, a description, and an existing value type. For an enum,
-include its allowed options. The API and UI read the catalog, so these additions
-need no new routes, editors or resolver rules. An account without a grant or
-override for a new capability is denied by default.
-
-Keep the key when changing a display label. Use a new key if the type or meaning
-changes, and update callers and grants explicitly. A new value type also needs
-changes to the shared contracts, validation, storage, resolver, UI and tests.
-
-After changing the demo seed, update its version and fingerprint and initialize
-a fresh database. Carrying existing edits and history forward would require a
-migration that this demo does not ship.
+Add plans and capabilities of existing value types in the demo seed. Keep the
+capability key for label changes and use a new key if its type or meaning
+changes. New value types require changes to the shared contracts, resolver, UI
+and tests. After a seed change, update its version and fingerprint and initialize
+a fresh database.
 
 ## Trade-offs accepted
 
