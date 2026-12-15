@@ -176,6 +176,25 @@ describe('typed values', () => {
     expect(server.last().body).toEqual({ value: true, expectedRevision: null });
   });
 
+  it('offers no Edit for a plan’s boolean grant, only its removal', async () => {
+    const granted: Entry = { capabilityKey: BOOLEAN.key, value: true, revision: 1 };
+    await setUp(granted, { capability: BOOLEAN });
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove grant' })).toBeTruthy();
+  });
+
+  it('keeps Edit for a boolean override, which can change to a revoke', async () => {
+    const override: Entry = {
+      capabilityKey: BOOLEAN.key,
+      effect: 'grant',
+      value: true,
+      revision: 1,
+    };
+    await setUp(override, { capability: BOOLEAN, target: ACCOUNT });
+    press('Edit');
+    expect(screen.getByLabelText('Override')).toBeTruthy();
+  });
+
   it('takes an enum from the catalog only, and requires a choice', async () => {
     const { server } = await setUp(null, { capability: ENUM });
     press('Add grant');

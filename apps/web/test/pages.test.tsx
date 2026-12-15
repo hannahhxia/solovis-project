@@ -309,11 +309,13 @@ const entryOf = (key: string, value: unknown, revision: number) => ({
 describe('after a conflict or a lost answer', () => {
   const PLAN = '/v1/plans/pro';
   const withGrants = (...grants: object[]) => ({ ...planDetail(), grants });
+  // A second row that can be saved with nothing changed.
+  const TIER = entryOf('support.tier', 'email', 1);
 
   async function conflicting() {
     const server = await open(PLAN.slice(3), {
       ...DATA,
-      [PLAN]: [200, withGrants(entryOf('api.access', true, 1), entryOf('portfolios.max', 3, 3))],
+      [PLAN]: [200, withGrants(TIER, entryOf('portfolios.max', 3, 3))],
     });
     fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Edit' }));
     fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Save' }));
@@ -336,18 +338,17 @@ describe('after a conflict or a lost answer', () => {
     const server = await conflicting();
     let before = server.sent.length;
     await conflict(server);
-    const reread = withGrants(entryOf('api.access', true, 1), entryOf('portfolios.max', 6, 9));
+    const reread = withGrants(TIER, entryOf('portfolios.max', 6, 9));
     await serve(server, { [PLAN]: [200, reread] }, before);
     expect(current('portfolios.max')).toBe('Current value: 6');
     expect(row('portfolios.max').getByRole('alert').textContent).toContain('Now on the server: 6');
     // A later good read replaces it again.
     fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Discard draft' }));
-    fireEvent.click(row('api.access').getByRole('button', { name: 'Edit' }));
-    fireEvent.click(row('api.access').getByRole('button', { name: 'Save' }));
+    fireEvent.click(row('support.tier').getByRole('button', { name: 'Edit' }));
+    fireEvent.click(row('support.tier').getByRole('button', { name: 'Save' }));
     before = server.sent.length;
     await flush(() => {
-      const entry = entryOf('api.access', true, 1);
-      server.last().answer(200, { changed: false, entry, policyRevision: 9 });
+      server.last().answer(200, { changed: false, entry: TIER, policyRevision: 9 });
     });
     await serve(server, { [PLAN]: [200, withGrants(entryOf('portfolios.max', 7, 10))] }, before);
     expect(current('portfolios.max')).toBe('Current value: 7');
@@ -364,11 +365,15 @@ describe('after a conflict or a lost answer', () => {
 
   /** Saves one row with nothing to change, then answers the re-read with `data`. */
   async function otherRowReads(server: Server, button: string, save: string, data: typeof DATA) {
-    fireEvent.click(row('api.access').getByRole('button', { name: button }));
-    fireEvent.click(row('api.access').getByRole('button', { name: save }));
+    // On an account the other row is the revoked override; on a plan, the tier.
+    const other = server.sent.some((r) => r.url.includes('/accounts/acct_1'))
+      ? 'api.access'
+      : 'support.tier';
+    fireEvent.click(row(other).getByRole('button', { name: button }));
+    fireEvent.click(row(other).getByRole('button', { name: save }));
     const before = server.sent.length;
     const entry = { capabilityKey: 'api.access', effect: 'revoke', revision: 1 };
-    const plain = entryOf('api.access', true, 1);
+    const plain = TIER;
     await flush(() => {
       const account = server.last().url.includes('/accounts/');
       const body = { changed: false, entry: account ? entry : plain, policyRevision: 9 };
@@ -384,7 +389,7 @@ describe('after a conflict or a lost answer', () => {
     await serve(server, { [PLAN]: [503, refusal('storage_unavailable')] }, before);
     fireEvent.click(row('portfolios.max').getByRole('button', { name: 'Discard draft' }));
     expect(current('portfolios.max')).toBe('Current value: 5');
-    const later = withGrants(entryOf('api.access', true, 1), entryOf('portfolios.max', 7, 10));
+    const later = withGrants(TIER, entryOf('portfolios.max', 7, 10));
     await otherRowReads(server, 'Edit', 'Save', { [PLAN]: [200, later] });
     expect(current('portfolios.max')).toBe('Current value: 7');
   });

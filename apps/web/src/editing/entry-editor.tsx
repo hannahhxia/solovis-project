@@ -136,15 +136,19 @@ function Controls({ capability, target, editor }: ControlsProps) {
                 Read again
               </button>
             ) : null}
-            <button
-              type="button"
-              className={BUTTON}
-              onClick={() => {
-                editor.start();
-              }}
-            >
-              {shown === null ? `Add ${nounOf(target)}` : 'Edit'}
-            </button>
+            {/* A plan’s boolean grant has one value, so there is nothing to edit: only
+                add or remove. An account’s override can still change to a revoke. */}
+            {target.kind === 'plan' && capability.type === 'boolean' && shown !== null ? null : (
+              <button
+                type="button"
+                className={BUTTON}
+                onClick={() => {
+                  editor.start();
+                }}
+              >
+                {shown === null ? `Add ${nounOf(target)}` : 'Edit'}
+              </button>
+            )}
             {shown === null ? null : (
               <button
                 type="button"
