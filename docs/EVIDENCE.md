@@ -883,6 +883,13 @@ advisory page are fixed in 3.54.0 or earlier. 3.55.0 exists; `better-sqlite3`
 **Not done:** the final commit is not frozen; no CI run on it; no benchmark on it;
 no tag; the cloud server has not been redeployed with it.
 
+## Reopened tasks — owner approval (14 December 2026)
+
+The owner approved M1-T02, T04, T05, T06, M3-T01 and M4-T01 to T07 as Verified
+(“Yes, approve all 12”), after the clean-clone checks above at `be48c75`. The
+changes that reopened them had independent review; the small fixes made after the
+last review of the screens (`fe3f09b`) were not reviewed again.
+
 ## Actual time
 
 M6-T03 takeover, review, clean-checkout walkthrough and evidence update: about

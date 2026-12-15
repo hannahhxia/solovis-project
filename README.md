@@ -19,7 +19,7 @@ not built. See
 - **Changed since:** screens, the plan and account responses, the database schema
   (plan descriptions) and the demo data. Earlier batches received independent
   review. See the evidence index for the latest local checks and review status.
-  The affected tasks are Ready for verification in [`TASKS.md`](TASKS.md).
+  The owner has since verified the affected tasks ([`TASKS.md`](TASKS.md)).
 - **Performance:** the official benchmark ran at `69bbbea`
   ([report](docs/evidence/m5-t06/acceptance-report.md)), before those changes. It
   is due again on the final commit.
