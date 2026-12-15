@@ -443,7 +443,7 @@ Evaluation path: route validation → evaluation service → single persistence 
 
 | Workflow | Behavior |
 |---|---|
-| Plans | Select plan, list all capability definitions with current grant/absence, type-aware editor, add/update/remove per capability; no plan creation/reassignment. |
+| Plans | Select plan, list all capability definitions with current grant/absence, type-aware editor, add/update/remove per capability (a yes/no grant has one value, so only add/remove); no plan creation/reassignment. |
 | Accounts | Debounced literal search within name or ID (about 250 ms), paginated results; choose account, show assigned plan and its overrides; edit/add grant or revoke, or remove override to restore inheritance. Distinguish explicit revoke from inherited denial. |
 | Check | Select account/capability, explicit Check action, show allowed/denied, typed resolved value (zero not empty), plan grant, override or absence, source and policy revision. No browser-side authoritative evaluation. Label result as point-in-time; clear or mark stale after a known relevant edit (conservatively after any known policy change); recheck manually. |
 | History | Show newest changes, actor labeled simulated, UTC timestamps (display local or UTC with label), before/after, reason; load older pages by cursor, refresh from newest after confirmed edit. Render arbitrary text safely. |
@@ -706,3 +706,4 @@ Include discoverable tests and rationale, runnable evidence for claims that cann
 - v0.8.7 — Owner approved B1 as a private cloud server: an amendment to O19–O20 allows it, reached only through an SSH tunnel with the application still bound to loopback (O32: AWS, Terraform). Public exposure remains ruled out.
 
 - v0.8.8 — Owner asked, after trying the app, for account search to match text anywhere in the name or ID rather than a name prefix or exact ID (O11), and for the account list to say which page of how many, so its response carries the total (D14).
+- v0.8.9 — Owner asked, after trying the app, for no Edit on a plan’s yes/no grant, where saving could change nothing (O13). Account overrides keep it, to switch between grant and revoke.

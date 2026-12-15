@@ -315,6 +315,8 @@ describe('account search', () => {
     expect(await search('41')).toContain('Harbour 41');
     expect(await search('777')).toEqual(['Harbour 41']);
     expect(await search('ZZ-777')).toEqual(['Harbour 41']);
+    // A match by ID alone is counted as well as listed.
+    expect((await page('?search=777')).total).toBe(1);
     // Only ASCII case is ignored.
     expect(await search('Écl')).toEqual(['Éclair']);
     expect(await search('écl')).toEqual([]);

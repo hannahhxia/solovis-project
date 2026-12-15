@@ -45,7 +45,12 @@ function announcementOf(
   const forWhat = search === '' ? '' : ` for ${search}`;
   if (data.items.length === 0) return `No accounts match${forWhat}`;
   const range = `${String(offset + 1)} to ${String(offset + data.items.length)}`;
-  return `Accounts ${range} shown${forWhat}${data.nextOffset === null ? '' : ', more available'}`;
+  return `Accounts ${range} shown${forWhat}, page ${pageOf(offset, data.total)}`;
+}
+
+function pageOf(offset: number, total: number): string {
+  const page = Math.floor(offset / DEFAULT_PAGE_LIMIT) + 1;
+  return `${String(page)} of ${String(Math.ceil(total / DEFAULT_PAGE_LIMIT))}`;
 }
 
 export function AccountSearch({
@@ -136,8 +141,7 @@ export function AccountSearch({
         </PageButton>
         {accounts.data === null || accounts.data.total === 0 ? null : (
           <span className="self-center text-sm text-slate-600">
-            Page {Math.floor(query.offset / DEFAULT_PAGE_LIMIT) + 1} of{' '}
-            {Math.ceil(accounts.data.total / DEFAULT_PAGE_LIMIT)}
+            Page {pageOf(query.offset, accounts.data.total)}
           </span>
         )}
         <PageButton

@@ -209,6 +209,13 @@ holds up that one server process for as long. To show “page x of y” the list
 now also carries the total, so a search counts the matches in a second such scan.
 The benchmark does not search.
 
+## No Edit on a plan’s yes/no grant (14 December 2026)
+
+Such a grant has one value, so Edit opened a form whose Save could change
+nothing. The owner asked for it to go (design v0.8.9). Review then found that
+after adding the grant, keyboard focus landed on Remove, so holding Enter added
+and removed it. Focus now stays in the row without choosing a removal.
+
 ## Stretch ideas (not planned)
 
 - **Plan changes in an account’s history.** Today an account’s history lists only

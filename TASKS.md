@@ -376,7 +376,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 - **Design:** D3 D13 D14 D15 O10 O11 O12.
 - **Dependencies:** M2-T06. Milestone gate rules also apply.
 - **Ownership:** persistence/management reads + http/read.
-- **Implementation scope:** GET capabilities/plans/plan detail/account detail/actors; sorted entries, all contract fields, tokens; one statement or short transaction per parent+entries; accounts search literal ASCII prefix/exact ID, escape wildcard, trim/max200/NUL rejection, name NOCASE/id stable pagination default 20, maximum 100, fetch limit + 1; canonical safe query decimal parsing, reject unknown/duplicate params before normalization.
+- **Implementation scope:** GET capabilities/plans/plan detail/account detail/actors; sorted entries, all contract fields, tokens; one statement or short transaction per parent+entries; accounts search literal text anywhere in name or ID, ignoring ASCII case (v0.8.8), escape wildcard, trim/max200/NUL rejection, name NOCASE/id stable pagination default 20, maximum 100, fetch limit + 1; canonical safe query decimal parsing, reject unknown/duplicate params before normalization.
 - **Out of scope:** No runtime creation/reassignment or full-text search.
 - **Deliverables:** read service/repository/routes, contract/integration tests.
 - **Acceptance:** D14 shapes/order/paging/unknown IDs correct; coherent detail snapshot, bounded query, fixed actors.
@@ -513,7 +513,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 - **Design:** D1 D3 D14 D15 O04 O11 O13.
 - **Dependencies:** M4-T02, M3-T01. Milestone gate rules also apply.
 - **Ownership:** web/accounts.
-- **Implementation scope:** ~250ms debounced search/pagination, exact ID/prefix, assigned plan; list overrides and catalog choices, add/edit grant/revoke/remove to inherit; distinguish revoke from inherited denial; safe recovery and refresh.
+- **Implementation scope:** ~250ms debounced search/pagination, text anywhere in name or ID (v0.8.8), assigned plan; list overrides and catalog choices, add/edit grant/revoke/remove to inherit; distinguish revoke from inherited denial; safe recovery and refresh.
 - **Out of scope:** No account create, plan reassignment or browser policy cache.
 - **Deliverables:** account pages and focused UI tests.
 - **Acceptance:** Search late results ignored; grant/revoke/remove operate on selected account/capability only; typed value preserved.

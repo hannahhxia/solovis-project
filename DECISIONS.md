@@ -45,8 +45,8 @@ have reversed the choice.
 
 Add plans and capabilities of existing value types in the demo seed. Keep the
 capability key for label changes and use a new key if its type or meaning
-changes. New value types require changes to the shared contracts, resolver, UI
-and tests. After a seed change, update its version and fingerprint and initialize
+changes. New value types require changes to the shared contracts, database schema,
+resolver, UI and tests. After a seed change, update its version and fingerprint and initialize
 a fresh database.
 
 ## Trade-offs accepted
@@ -107,7 +107,8 @@ and **private on purpose**. The application has no sign-in, so a public address
 would let anyone who found it read and change every plan and account. It listens
 only on the server itself and is reached through an SSH tunnel, which is why the
 browser shows `127.0.0.1` and there is no public link. A public one would first
-need authentication, TLS and rate limits.
+need authentication, TLS and rate limits. Deleting it (`terraform destroy`) is
+not yet tested.
 
 ## How the agents were directed
 
@@ -124,6 +125,6 @@ server's counters before the official run.
 
 ## Time spent
 
-About 14 hours, **estimated from commit timestamps**: gaps of up to 45 minutes are
+About 17 hours, **estimated from commit timestamps**: gaps of up to 45 minutes are
 counted, so it includes agent runs and waits for approval. Planning before the
 first commit is not included.

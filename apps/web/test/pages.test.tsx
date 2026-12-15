@@ -290,12 +290,12 @@ describe('account search', () => {
       </MemoryRouter>,
     );
     const [region] = screen.getAllByRole('status').filter((r) => r.textContent === '');
-    await serve(server, { ...DATA, '/v1/accounts': [200, page([ACCOUNT], 20)] });
-    expect(region?.textContent).toBe('Accounts 1 to 1 shown, more available');
+    await serve(server, { ...DATA, '/v1/accounts': [200, page([ACCOUNT], 20, 41)] });
+    expect(region?.textContent).toBe('Accounts 1 to 1 shown, page 1 of 3');
     const before = server.sent.length;
     click('Next page');
-    await serve(server, DATA, before);
-    expect(spoken()).toContain('Accounts 21 to 21 shown');
+    await serve(server, { ...DATA, '/v1/accounts': [200, page([ACCOUNT], 40, 41)] }, before);
+    expect(spoken()).toContain('Accounts 21 to 21 shown, page 2 of 3');
   });
 });
 

@@ -60,7 +60,9 @@ function useKeepFocus(phase: EntryEditorState['phase'], doubtful: boolean) {
     if (within === null || !held.current || phase.name === 'saving') return;
     const active = document.activeElement;
     if (active !== null && active !== document.body && !within.contains(active)) return;
-    within.querySelector<HTMLElement>('input,select,button:not(:disabled)')?.focus();
+    // Never onto a removal by itself: pressing Enter again would open and confirm it.
+    const safe = 'input,select,button:not(:disabled):not([data-removes])';
+    (within.querySelector<HTMLElement>(safe) ?? within).focus();
   }, [controls, phase.name]);
   const onFocus = () => {
     held.current = true;
@@ -105,7 +107,7 @@ function Row(props: EntryEditorProps) {
       {note === undefined || editor.shown === null ? null : (
         <p className="text-sm text-slate-600">{note}</p>
       )}
-      <div ref={area} className="mt-3 space-y-2" onFocus={onFocus}>
+      <div ref={area} tabIndex={-1} className="mt-3 space-y-2" onFocus={onFocus}>
         <Controls capability={capability} target={target} editor={editor} />
       </div>
       {/* Always present: a region that arrives already filled is often not read out. */}
@@ -152,6 +154,7 @@ function Controls({ capability, target, editor }: ControlsProps) {
             {shown === null ? null : (
               <button
                 type="button"
+                data-removes
                 className={BUTTON}
                 onClick={() => {
                   editor.start('remove');

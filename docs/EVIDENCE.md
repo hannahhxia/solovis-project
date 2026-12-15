@@ -850,6 +850,16 @@ write transaction) and the test failed each time. Its five findings are fixed in
 Rerun at `3fb5103`, after the later account-list and editor changes: exit 0, 7 of
 7, on a clean tree. The linked report is from this run.
 
+## Owner fixes after the M6 gate (14 December 2026)
+
+The M6-T03 approval above predates these, which the owner asked for afterwards:
+`ef2f19c` (search anywhere), `6299679` (plan names once, page count) and
+`3fb5103` (no Edit on a yes/no plan grant), with `a9d1e5f` from the first cloud
+deployment. A separate agent reviewed them with the unpushed documents: accept
+after fixes (focus landing on Remove, an untested ID-match total, the page number
+not announced, records behind the code). Fixed in the commit that adds this
+section; the fixes were not reviewed again.
+
 ## M7-T05 — private cloud server (B1)
 
 Deployed once on 14 December 2026 and checked: [record](evidence/m7-t05/deployment.md).

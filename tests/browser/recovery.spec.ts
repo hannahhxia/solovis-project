@@ -218,11 +218,17 @@ test('a feature grant can be added and removed from the keyboard alone', async (
 
   await expect(current(page, key)).toHaveText('Current value: Granted');
   await expect(row(page, key).getByRole('status')).toHaveText(`${key} was saved`);
-  // Nothing to edit on a feature grant, so focus lands on its removal.
+  // Nothing to edit on a feature grant. Focus stays in the row but not on the
+  // removal, so pressing Enter again cannot take the grant away.
   await expect(row(page, key).getByRole('button', { name: 'Edit' })).toHaveCount(0);
-  await expect(row(page, key).getByRole('button', { name: 'Remove grant' })).toBeFocused();
+  const remove = row(page, key).getByRole('button', { name: 'Remove grant' });
+  await expect(remove).toBeVisible();
+  await expect(remove).not.toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(row(page, key).getByRole('button', { name: 'Confirm removal' })).toHaveCount(0);
   expect(await stored(page, 'plans', 'free', key)).toMatchObject({ value: true });
 
+  await tabTo(page, remove);
   await page.keyboard.press('Enter');
   await tabTo(page, row(page, key).getByRole('button', { name: 'Confirm removal' }));
   await page.keyboard.press('Enter');
