@@ -217,6 +217,11 @@ describe('catalog reads', () => {
       '/v1/accounts/acct_000001',
     ],
     [
+      'an override for a capability that does not exist',
+      "UPDATE account_overrides SET capability_key = 'gone' WHERE account_id = 'acct_000001' AND capability_key = 'support.tier'",
+      '/v1/accounts/acct_000001',
+    ],
+    [
       'a listed account whose plan is missing',
       "UPDATE accounts SET plan_id = 'gone' WHERE id = 'acct_000001'",
       '/v1/accounts?search=acct_000001',

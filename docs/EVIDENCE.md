@@ -698,8 +698,8 @@ the exact final commit, final CI, tag, reviewer access, and sending the link
 
 The owner asked for eleven changes (listed in the decision log). Ten are screen
 changes; one changes the account detail response. They touch verified M3-T01 and
-M4 work, so those tasks are back to Ready for verification, and `9494076` is no
-longer the core candidate.
+M4 work, so those tasks are back to Ready for verification. `9494076` is no
+longer the core candidate, so M6-T03 is back to In progress.
 
 - `npm run verify` on the changed tree: exit 0, 2068 tests in 54 files and 18
   browser tests.
@@ -711,6 +711,29 @@ longer the core candidate.
   `69bbbea`; `apps/api/src` has changed since (the account detail read, which the
   benchmark does not call), so they are not carried to the new version. M8 runs it
   again on the final commit.
+
+Independent review of `3561d07` by a separate agent: accept after fixes. In a
+scratch copy it got 2068 passing tests and 360 current values equal to the check;
+it did not run the browser tests or look at the screens.
+
+Fixed after it:
+
+- an override pointing to a missing capability was dropped from the account page
+  where it used to fail closed;
+- an edit made before the identity list loaded, or after it failed, was recorded
+  with no name (saving now waits, and the list can be asked for again);
+- after two saves that could not be read back, a card could show an older
+  inherited value as current;
+- badges and that last case had no test;
+- result buttons on the check page now name the ID and plan to screen readers;
+- stale statements in the README and tracker.
+
+After the fixes, `npm run verify` exit 0: 2071 tests and 18 browser tests.
+
+Accepted as they are: conflict and unknown-outcome notices still say “No override
+(plan applies)”, which describes the entry; one invalid plan grant now makes the
+account page fail for every account on that plan, rather than show part of it;
+open pages do not refresh when someone else edits, as before.
 
 ## Actual time
 

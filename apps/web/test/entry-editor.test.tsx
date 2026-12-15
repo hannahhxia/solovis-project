@@ -58,9 +58,13 @@ interface Parent {
   held?: (() => void)[];
 }
 
-function setUp(
+async function setUp(
   entry: Entry | null,
-  { capability = INTEGER, target = PLAN }: { capability?: Capability; target?: Target } = {},
+  {
+    capability = INTEGER,
+    target = PLAN,
+    actors = ['demo-admin-1'],
+  }: { capability?: Capability; target?: Target; actors?: string[] | null } = {},
 ) {
   const server = fakeServer();
   const parent: Parent = { current: { entry }, reads: 0 };
@@ -96,6 +100,12 @@ function setUp(
     </IdentityProvider>
   );
   const view = render(tree(entry, target));
+  if (actors !== null) {
+    await act(async () => {
+      server.last().answer(200, { items: actors });
+      await new Promise((settle) => setTimeout(settle, 0));
+    });
+  }
   return {
     server,
     parent,
@@ -127,8 +137,8 @@ const signal = () => screen.getByTestId('signal').textContent;
 describe('typed values', () => {
   it.each(['', ' 5', '-1', '1.5', '01', '1e3', 'five', '9007199254740992'])(
     'sends nothing for the integer "%s"',
-    (text) => {
-      const { server } = setUp(grant(3, 1));
+    async (text) => {
+      const { server } = await setUp(grant(3, 1));
       press('Edit');
       type('Value', text);
       press('Save');
@@ -140,8 +150,8 @@ describe('typed values', () => {
   it.each([
     ['0', 0],
     ['9007199254740991', 9007199254740991],
-  ])('sends %s as the number it is', (text, value) => {
-    const { server } = setUp(grant(3, 4));
+  ])('sends %s as the number it is', async (text, value) => {
+    const { server } = await setUp(grant(3, 4));
     press('Edit');
     type('Value', text);
     press('Save');
@@ -154,20 +164,20 @@ describe('typed values', () => {
     ]);
   });
 
-  it('shows zero as a value, not as absent', () => {
-    setUp(grant(0, 1));
+  it('shows zero as a value, not as absent', async () => {
+    await setUp(grant(0, 1));
     expect(current()).toBe('Current value: 0');
   });
 
-  it('creates a boolean grant as true, expecting no entry', () => {
-    const { server } = setUp(null, { capability: BOOLEAN });
+  it('creates a boolean grant as true, expecting no entry', async () => {
+    const { server } = await setUp(null, { capability: BOOLEAN });
     press('Add grant');
     press('Create grant');
     expect(server.last().body).toEqual({ value: true, expectedRevision: null });
   });
 
-  it('takes an enum from the catalog only, and requires a choice', () => {
-    const { server } = setUp(null, { capability: ENUM });
+  it('takes an enum from the catalog only, and requires a choice', async () => {
+    const { server } = await setUp(null, { capability: ENUM });
     press('Add grant');
     press('Create grant');
     expect(server.edits()).toHaveLength(0);
@@ -176,8 +186,8 @@ describe('typed values', () => {
     expect(server.last().body).toEqual({ value: 'phone', expectedRevision: null });
   });
 
-  it('revokes an override with no value', () => {
-    const { server } = setUp(null, { target: ACCOUNT });
+  it('revokes an override with no value', async () => {
+    const { server } = await setUp(null, { target: ACCOUNT });
     press('Add override');
     type('Override', 'revoke');
     expect(screen.queryByLabelText('Value')).toBeNull();
@@ -189,8 +199,8 @@ describe('typed values', () => {
     expect(server.last().body).not.toHaveProperty('value');
   });
 
-  it('omits a blank reason, trims one, and refuses a long one', () => {
-    const { server } = setUp(grant(3, 1));
+  it('omits a blank reason, trims one, and refuses a long one', async () => {
+    const { server } = await setUp(grant(3, 1));
     press('Edit');
     type('Reason (optional)', 'x'.repeat(501));
     press('Save');
@@ -203,8 +213,8 @@ describe('typed values', () => {
 });
 
 describe('saving', () => {
-  it('removes only after confirmation, with the token', () => {
-    const { server } = setUp(grant(3, 4));
+  it('removes only after confirmation, with the token', async () => {
+    const { server } = await setUp(grant(3, 4));
     press('Remove grant');
     expect(server.edits()).toHaveLength(0);
     expect(shows(/Remove this grant\?/)).toBeTruthy();
@@ -218,8 +228,8 @@ describe('saving', () => {
     ]);
   });
 
-  it('cannot be submitted twice while pending', () => {
-    const { server } = setUp(grant(3, 1));
+  it('cannot be submitted twice while pending', async () => {
+    const { server } = await setUp(grant(3, 1));
     press('Edit');
     const form = screen.getByRole('button', { name: 'Save' }).closest('form') as HTMLFormElement;
     act(() => {
@@ -234,7 +244,7 @@ describe('saving', () => {
   });
 
   it('says saved, shows the new value and announces the revision', async () => {
-    const { server, parent, show } = setUp(grant(3, 1));
+    const { server, parent, show } = await setUp(grant(3, 1));
     press('Edit');
     type('Value', '8');
     press('Save');
@@ -250,7 +260,7 @@ describe('saving', () => {
   });
 
   it('announces nothing when nothing changed', async () => {
-    const { server } = setUp(grant(3, 1));
+    const { server } = await setUp(grant(3, 1));
     press('Edit');
     press('Save');
     await answer(() => {
@@ -261,7 +271,7 @@ describe('saving', () => {
   });
 
   it('keeps a confirmed save apart from a failed refresh', async () => {
-    const { server, parent } = setUp(grant(3, 1));
+    const { server, parent } = await setUp(grant(3, 1));
     press('Edit');
     type('Value', '8');
     press('Save');
@@ -282,7 +292,7 @@ describe('saving', () => {
   });
 
   it('retries only the read when asked to refresh', async () => {
-    const { server, parent } = setUp(grant(3, 1));
+    const { server, parent } = await setUp(grant(3, 1));
     press('Edit');
     type('Value', '4');
     press('Save');
@@ -298,8 +308,8 @@ describe('saving', () => {
     expect([parent.reads, server.edits().length]).toEqual([2, 1]);
   });
 
-  it('keeps its own token when the page reloads underneath a draft', () => {
-    const { server, show } = setUp(grant(3, 1));
+  it('keeps its own token when the page reloads underneath a draft', async () => {
+    const { server, show } = await setUp(grant(3, 1));
     press('Edit');
     type('Value', '8');
     show(grant(5, 6));
@@ -308,7 +318,7 @@ describe('saving', () => {
   });
 
   it('keeps the draft after a rejection, and sends again only when asked', async () => {
-    const { server } = setUp(grant(3, 1));
+    const { server } = await setUp(grant(3, 1));
     press('Edit');
     type('Value', '8');
     press('Save');
@@ -323,8 +333,8 @@ describe('saving', () => {
     expect(server.last().body).toEqual({ value: 8, expectedRevision: 1 });
   });
 
-  it('drops a draft when the subject changes', () => {
-    const { show } = setUp(grant(3, 1));
+  it('drops a draft when the subject changes', async () => {
+    const { show } = await setUp(grant(3, 1));
     press('Edit');
     show(grant(4, 1), { kind: 'plan', id: 'enterprise' });
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
@@ -334,20 +344,34 @@ describe('saving', () => {
     ['the first configured identity until one is chosen', undefined, 'demo-admin-1'],
     ['the identity chosen at the time', 'demo-admin-2', 'demo-admin-2'],
   ])('sends %s', async (_name, choice, sent) => {
-    const { server } = setUp(grant(3, 1));
-    await answer(() => {
-      server.last().answer(200, { items: ['demo-admin-1', 'demo-admin-2'] });
-    });
+    const { server } = await setUp(grant(3, 1), { actors: ['demo-admin-1', 'demo-admin-2'] });
     if (choice !== undefined) type('Admin:', choice);
     press('Edit');
     press('Save');
     expect(server.last().headers['x-acting-as']).toBe(sent);
   });
+
+  it('holds saving until the identity list loads, and offers to ask again', async () => {
+    const { server } = await setUp(grant(3, 1), { actors: null });
+    press('Edit');
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.submit(save);
+    expect(server.edits()).toEqual([]);
+    await answer(() => {
+      server.last().answer(503, { error: 'x' });
+    });
+    press('Try again');
+    await answer(() => {
+      server.last().answer(200, { items: ['demo-admin-1'] });
+    });
+    expect(save).toHaveProperty('disabled', false);
+  });
 });
 
 describe('when the page cannot be read again', () => {
   it('goes on showing the confirmed value after another edit is cancelled', async () => {
-    const { server, parent } = setUp(grant(3, 1));
+    const { server, parent } = await setUp(grant(3, 1));
     press('Edit');
     type('Value', '8');
     press('Save');
@@ -362,7 +386,7 @@ describe('when the page cannot be read again', () => {
   });
 
   it('does not bring back a removed entry', async () => {
-    const { server, parent } = setUp(grant(3, 1));
+    const { server, parent } = await setUp(grant(3, 1));
     press('Remove grant');
     press('Confirm removal');
     parent.current = null;
@@ -375,7 +399,7 @@ describe('when the page cannot be read again', () => {
   });
 
   it('yields to a newer entry from the page', async () => {
-    const { server, parent, show } = setUp(grant(3, 1));
+    const { server, parent, show } = await setUp(grant(3, 1));
     press('Edit');
     type('Value', '8');
     press('Save');
@@ -389,7 +413,7 @@ describe('when the page cannot be read again', () => {
   });
 
   async function createdButNotReread() {
-    const set = setUp(null);
+    const set = await setUp(null);
     press('Add grant');
     type('Value', '8');
     press('Create grant');
@@ -415,7 +439,7 @@ describe('when the page cannot be read again', () => {
   });
 
   it('doubts the newest value, not the one from when Save was pressed', async () => {
-    const { server, parent, show } = setUp(grant(3, 1));
+    const { server, parent, show } = await setUp(grant(3, 1));
     press('Edit');
     press('Save');
     show(grant(5, 4));
@@ -431,7 +455,7 @@ describe('when the page cannot be read again', () => {
   });
 
   it('shows what a conflict reported, also after discarding', async () => {
-    const { server, parent } = setUp(grant(3, 1));
+    const { server, parent } = await setUp(grant(3, 1));
     press('Edit');
     press('Save');
     parent.current = null;
@@ -444,7 +468,7 @@ describe('when the page cannot be read again', () => {
   });
 
   it('calls the value doubtful after an unknown outcome, until it is read', async () => {
-    const { server, parent } = setUp(grant(3, 1));
+    const { server, parent } = await setUp(grant(3, 1));
     press('Edit');
     press('Save');
     parent.current = null;
@@ -468,7 +492,7 @@ describe('when the page cannot be read again', () => {
   });
 
   it('is not stranded by a read that throws', async () => {
-    const { server, parent } = setUp(grant(3, 1));
+    const { server, parent } = await setUp(grant(3, 1));
     press('Edit');
     screen.getByRole('button', { name: 'Save' }).focus();
     press('Save');
@@ -483,7 +507,7 @@ describe('when the page cannot be read again', () => {
   });
 
   it('does not let an earlier save’s read speak for a later one', async () => {
-    const { server, parent } = setUp(grant(3, 1));
+    const { server, parent } = await setUp(grant(3, 1));
     const held: (() => void)[] = [];
     parent.held = held;
     press('Edit');
@@ -511,7 +535,7 @@ describe('when the page cannot be read again', () => {
   });
 
   it('keeps a later save’s failed refresh when an earlier read then succeeds', async () => {
-    const { server, parent } = setUp(grant(3, 1));
+    const { server, parent } = await setUp(grant(3, 1));
     const held: (() => void)[] = [];
     parent.held = held;
     for (const value of [8, 9]) {
@@ -533,8 +557,8 @@ describe('when the page cannot be read again', () => {
     expect(shows(/could not be refreshed/)).toBeTruthy();
   });
 
-  it('keeps a removal’s reason', () => {
-    const { server } = setUp(grant(3, 4));
+  it('keeps a removal’s reason', async () => {
+    const { server } = await setUp(grant(3, 4));
     press('Remove grant');
     type('Reason (optional)', 'no longer sold');
     press('Confirm removal');
@@ -544,7 +568,7 @@ describe('when the page cannot be read again', () => {
 
 describe('the change signal', () => {
   it('never goes back to an older revision', async () => {
-    const { server, show } = setUp(grant(3, 1));
+    const { server, show } = await setUp(grant(3, 1));
     for (const revision of [9, 7]) {
       // Different entries can receive acknowledgements in the opposite order.
       show(grant(3, 1));
@@ -561,7 +585,7 @@ describe('the change signal', () => {
 
 describe('a conflict', () => {
   async function conflicted(currentEntry: Entry | null, remove = false) {
-    const set = setUp(grant(3, 1));
+    const set = await setUp(grant(3, 1));
     if (remove) press('Remove grant');
     else {
       press('Edit');
@@ -611,7 +635,7 @@ describe('a conflict', () => {
 
 describe('an unknown outcome', () => {
   async function lost(reads: Entry | null | 'fail') {
-    const set = setUp(grant(3, 1));
+    const set = await setUp(grant(3, 1));
     press('Edit');
     type('Value', '8');
     press('Save');
@@ -691,7 +715,7 @@ describe('an unknown outcome', () => {
 
 describe('the keyboard', () => {
   it('moves into the form and back to the row', async () => {
-    const { server } = setUp(grant(3, 1));
+    const { server } = await setUp(grant(3, 1));
     const edit = screen.getByRole('button', { name: 'Edit' });
     edit.focus();
     fireEvent.click(edit);

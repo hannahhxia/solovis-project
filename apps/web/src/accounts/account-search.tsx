@@ -52,7 +52,7 @@ export function AccountSearch({
   action,
 }: {
   /** What each result offers: a link to it, or a button to pick it. */
-  readonly action: (account: AccountSummary) => ReactNode;
+  readonly action: (account: AccountSummary, describedBy: string) => ReactNode;
 }) {
   const id = useId();
   const [text, setText] = useState('');
@@ -114,8 +114,8 @@ export function AccountSearch({
                   key={account.id}
                   className="flex flex-wrap items-baseline gap-2 rounded-lg border border-slate-200 bg-white p-2"
                 >
-                  {action(account)}
-                  <span className="text-sm text-slate-600">
+                  {action(account, `${id}-${account.id}`)}
+                  <span id={`${id}-${account.id}`} className="text-sm text-slate-600">
                     {account.id}, plan {account.planId}
                   </span>
                 </li>

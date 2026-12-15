@@ -59,10 +59,11 @@ export function CheckPage() {
           <h2 className="font-semibold">Account</h2>
           {account === null ? (
             <AccountSearch
-              action={(found) => (
+              action={(found, describedBy) => (
                 <button
                   type="button"
                   className={BUTTON}
+                  aria-describedby={describedBy}
                   onClick={() => {
                     clear();
                     setAccount(found);

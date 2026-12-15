@@ -166,7 +166,8 @@ how are routine choices within D14 and O13.
   from one statement. This replaces the M4 choice that only the check answers
   that question, and keeps its reason: the page still never evaluates policy.
 - **The identity picker starts on the first configured identity** and no longer
-  offers None. It is still a label, not a sign-in (D3).
+  offers None. It is still a label, not a sign-in (D3). Saving waits until the
+  list has loaded, so that no edit from the screens goes unnamed.
 - **The plan grant is shown only beside an override;** without one, the current
   value already says what the plan gives.
 - **Screens:** title, “Admin:” label, tabs, a coloured header, cards with a

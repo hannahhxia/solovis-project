@@ -113,14 +113,16 @@ export function createReadRepository(db: Database) {
     AccountRow
   >(ACCOUNT_SEARCH_QUERY);
   // Every capability, so that overrides and what the plan gives come from one
-  // statement and so from one committed state.
+  // statement and so from one committed state. The count catches an override
+  // that joins no capability, which would otherwise be left out unnoticed.
   const account = db.prepare<
     [string],
-    EntryRow & AccountRow & { plan_value: Buffer | null; effect: unknown }
+    EntryRow & AccountRow & { plan_value: Buffer | null; effect: unknown; stored: number }
   >(
     `SELECT a.id, CAST(a.name AS BLOB) AS name, a.plan_id, p.id AS known_plan_id,
             c.key AS capability_key, CAST(g.value AS BLOB) AS plan_value,
             o.effect, CAST(o.value AS BLOB) AS value, o.revision,
+            (SELECT COUNT(*) FROM account_overrides x WHERE x.account_id = a.id) AS stored,
             ${CAPABILITY_COLUMNS}
      FROM accounts a
      LEFT JOIN plans p ON p.id = a.plan_id
@@ -197,6 +199,7 @@ export function createReadRepository(db: Database) {
           override,
         });
       }
+      if (overrides.length !== first.stored) throw new InvalidStoredDataError('override reference');
       return { ...summary, overrides, inputs };
     },
   };

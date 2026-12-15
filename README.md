@@ -11,7 +11,9 @@ authentication**. The optional stretch goals are not built. See [`DECISIONS.md`]
 ## What has been verified, and at which commit
 
 - **Core behaviour:** implemented and verified through milestone M5, on the
-  reference Mac, by independent review and in CI.
+  reference Mac, by independent review and in CI. Later screen changes, and the
+  account detail response they need, are checked locally and await the owner’s
+  verification and CI (see the evidence index).
 - **Performance:** the official benchmark ran at `69bbbea`
   ([report](docs/evidence/m5-t06/acceptance-report.md)).
 - **Linux CI:** the passing runs were on earlier revisions (the latest at

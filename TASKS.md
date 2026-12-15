@@ -61,7 +61,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M3-T05 | Enforce local transport and browser safeguards | M3-T04 | Medium | Core | [x] Verified |
 | M3-T06 | Generate OpenAPI if straightforward | M3-T01, M3-T02, M3-T03, M3-T05 | Small | Conditional | [ ] Cut (owner approved; shared schemas and response tests retained) |
 | M4-T01 | Build UI shell and same-origin delivery | M2-T06, M0-T05 | Medium | Core | [ ] Ready for verification |
-| M4-T02 | Implement typed fetch and edit recovery primitives | M4-T01 | Large | Core | [x] Verified |
+| M4-T02 | Implement typed fetch and edit recovery primitives | M4-T01 | Large | Core | [ ] Ready for verification |
 | M4-T03 | Implement plan list and grant editors | M4-T02, M3-T01 | Medium | Core | [ ] Ready for verification |
 | M4-T04 | Implement account search and override editors | M4-T02, M3-T01 | Medium | Core | [ ] Ready for verification |
 | M4-T05 | Implement check entitlement and explanation view | M4-T02, M2-T01, M3-T01 | Medium | Core | [ ] Ready for verification |
@@ -77,7 +77,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M5-T08 | Audit core acceptance and integrated build | M5-T06, M5-T07 | Medium | Supporting | [x] Verified |
 | M6-T01 | Complete reviewer README and reproducibility guide | M5-T08 | Medium | Core | [x] Verified |
 | M6-T02 | Finalize concise decisions and core evidence package | M5-T08 | Medium | Supporting | [x] Verified |
-| M6-T03 | Freeze verified core release candidate | M6-T01, M6-T02 | Small | Core | [ ] Ready for verification |
+| M6-T03 | Freeze verified core release candidate | M6-T01, M6-T02 | Small | Core | [ ] In progress |
 | M7-T01 | Demonstrate independent-instance agreement (S3) | M6-T03 | Medium | Stretch | [ ] Not started |
 | M7-T02 | Reassess outage stretch independently (S2) | M7-T01 | Small | Conditional | [ ] Not started |
 | M7-T03 | Reassess cloud bonus independently (B1) | M7-T01 | Small | Conditional | [ ] Not started |
@@ -468,7 +468,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 - **Design:** D12 D15 D17 O04 O12 O13 O19 O20.
 - **Dependencies:** M2-T06, M0-T05. Milestone gate rules also apply.
 - **Ownership:** web shell + api/static.
-- **Implementation scope:** Vite React Tailwind Router plans/accounts/check routes with default redirect and direct/back navigation; simulated unauthenticated identity picker (None allowed), accessible common states; built assets served by Fastify, SPA fallback excludes unknown API; dev proxy IPv4 and exact host; restrictive CSP with actual build. Own Vite config and proxy; install/configure Playwright and Chromium smoke infrastructure here. Shell can be built against shared schemas after M2; same-origin/CSP integration verified after M3-T05, before M4 gate. Shell/client contract handoff may precede final task verification; M4-T02 may prepare against that reviewed interface without claiming M4-T01 verified. Page tasks wait for the verified dependencies.
+- **Implementation scope:** Vite React Tailwind Router plans/accounts/check routes with default redirect and direct/back navigation; simulated unauthenticated identity picker (starts on the first configured identity), accessible common states; built assets served by Fastify, SPA fallback excludes unknown API; dev proxy IPv4 and exact host; restrictive CSP with actual build. Own Vite config and proxy; install/configure Playwright and Chromium smoke infrastructure here. Shell can be built against shared schemas after M2; same-origin/CSP integration verified after M3-T05, before M4 gate. Shell/client contract handoff may precede final task verification; M4-T02 may prepare against that reviewed interface without claiming M4-T01 verified. Page tasks wait for the verified dependencies.
 - **Out of scope:** No global state, component framework or real login.
 - **Deliverables:** web shell, route placeholders, static plugin, build/start wiring.
 - **Acceptance:** Built app served same origin, direct links/back work, unknown API 404, identity clearly labeled, CSP no build breakage.

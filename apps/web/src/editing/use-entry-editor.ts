@@ -154,7 +154,8 @@ export function useEntryEditor(
   }
 
   async function save() {
-    if (sending.current || phase.name !== 'editing') return;
+    // Every edit names who made it, so none is sent before that is known.
+    if (sending.current || phase.name !== 'editing' || actor === null) return;
     const { draft } = phase;
     const built = buildEdit(capability, target, draft, actor);
     if (!built.ok) {

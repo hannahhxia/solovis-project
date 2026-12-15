@@ -7,21 +7,31 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { useRead } from './api/use-read';
 
 interface Identity {
-  /** The first configured identity until another is chosen; `null` only while loading. */
+  /**
+   * The first configured identity until another is chosen. `null` until the list
+   * has loaded, and editors hold saving until then.
+   */
   readonly actor: string | null;
   readonly choose: (actor: string) => void;
   /** `null` while loading. */
   readonly actors: readonly string[] | null;
   readonly failed: boolean;
+  readonly retry: () => void;
 }
 
 const IdentityContext = createContext<Identity | null>(null);
 
 export function IdentityProvider({ children }: { readonly children: ReactNode }) {
   const [chosen, choose] = useState<string | null>(null);
-  const { data, failure } = useRead(paths.actors(), ActorListResponse);
+  const { data, failure, reload } = useRead(paths.actors(), ActorListResponse);
   const actor = chosen ?? data?.items[0] ?? null;
-  const value = { actor, choose, actors: data?.items ?? null, failed: failure !== null };
+  const value = {
+    actor,
+    choose,
+    actors: data?.items ?? null,
+    failed: failure !== null,
+    retry: () => void reload(),
+  };
   return <IdentityContext value={value}>{children}</IdentityContext>;
 }
 
@@ -32,7 +42,7 @@ export function useIdentity(): Identity {
 }
 
 export function IdentityPicker() {
-  const { actor, choose, actors, failed } = useIdentity();
+  const { actor, choose, actors, failed, retry } = useIdentity();
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <label htmlFor="identity" className="font-medium">
@@ -53,6 +63,11 @@ export function IdentityPicker() {
           </option>
         ))}
       </select>
+      {failed && actors === null ? (
+        <button type="button" className="rounded-md border border-white px-2 py-1" onClick={retry}>
+          Try again
+        </button>
+      ) : null}
       <span className="text-blue-100">
         {failed ? 'Identities could not be loaded. ' : ''}A label only: there is no sign-in.
       </span>

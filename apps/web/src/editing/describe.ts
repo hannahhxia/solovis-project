@@ -47,8 +47,7 @@ export function describeCurrent(
     return { text: `${inWords(value)}${own}`, standing: 'Granted' };
   }
   if (target.kind === 'plan') return { text: 'Not granted', standing: 'Not granted' };
-  // An override the server still counted has just gone: wait for the next read.
-  if (inherited === undefined || inherited.current.source === 'override') {
+  if (inherited === undefined) {
     return { text: 'No override', standing: null };
   }
   const { value } = inherited.current;

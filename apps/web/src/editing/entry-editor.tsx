@@ -2,6 +2,7 @@
 import type { Capability, HistoryEntry } from '@solovis/shared';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { Entry } from '../api/client';
+import { useIdentity } from '../identity';
 import {
   describeCurrent,
   describeEntry,
@@ -72,7 +73,12 @@ function Row(props: EntryEditorProps) {
   const editor = useEntryEditor(capability, target, entry, version, refresh);
   const heading = useId();
   const { area, onFocus } = useKeepFocus(editor.phase, editor.doubtful);
-  const { text, standing } = describeCurrent(target, editor.shown, inherited);
+  // While the page has not read what was just confirmed, its inherited value is old.
+  const { text, standing } = describeCurrent(
+    target,
+    editor.shown,
+    editor.holding ? undefined : inherited,
+  );
   return (
     <section
       aria-labelledby={heading}
@@ -321,6 +327,7 @@ function Changes({
 function Form({ capability, target, draft, editor }: ControlsProps & { readonly draft: Draft }) {
   const { phase } = editor;
   const id = useId();
+  const { actor } = useIdentity();
   const saving = phase.name === 'saving';
   const problem = phase.name === 'editing' ? phase.problem : null;
   const removing = draft.action === 'remove';
@@ -393,8 +400,9 @@ function Form({ capability, target, draft, editor }: ControlsProps & { readonly 
           {problem}
         </p>
       )}
+      {actor === null ? <p className="text-sm">Saving waits for the admin list to load.</p> : null}
       <div className="flex gap-2">
-        <button type="submit" className={PRIMARY} disabled={saving}>
+        <button type="submit" className={PRIMARY} disabled={saving || actor === null}>
           {saving ? 'Saving…' : label}
         </button>
         <button type="button" className={BUTTON} disabled={saving} onClick={editor.cancel}>

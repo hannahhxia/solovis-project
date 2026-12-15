@@ -474,6 +474,9 @@ describe('the account page', () => {
     expect(revoked.getByText(/^Plan grant:/).textContent).toBe('Plan grant: 0');
     const inherited = row('api.access');
     expect(inherited.getByText(/^Current value:/).textContent).toBe('Current value: Not granted');
+    const badge = (card: typeof revoked) =>
+      card.getByText(/^(Granted|Not granted|Revoked)$/, { selector: 'span' }).textContent;
+    expect([badge(revoked), badge(inherited)]).toEqual(['Revoked', 'Not granted']);
     // With no override the current value says it all.
     expect(inherited.queryByText(/^Plan grant:/)).toBeNull();
   });
@@ -497,6 +500,32 @@ describe('the account page', () => {
     expect(current('api.access')).toBe('Current value: Granted, from the Professional plan');
     expect(current('support.tier')).toBe('Current value: phone, from the Professional plan');
     expect(current('portfolios.max')).toBe('Current value: Revoked for this account');
+    const granted = row('api.access').getByText('Granted', { selector: 'span' });
+    expect(granted).toBeTruthy();
+  });
+
+  it('shows no older inherited value after a removal it could not read back', async () => {
+    const ACCOUNT_URL = '/v1/accounts/acct_1';
+    const held = { capabilityKey: 'api.access', effect: 'grant', value: true, revision: 1 };
+    const before = {
+      ...accountDetail,
+      overrides: [held],
+      current: [
+        { capabilityKey: 'api.access', source: 'override', allowed: true, value: true },
+        ...accountDetail.current.slice(1),
+      ],
+    };
+    const server = await open('/accounts/acct_1', { ...DATA, [ACCOUNT_URL]: [200, before] });
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Remove override' }));
+    fireEvent.click(row('api.access').getByRole('button', { name: 'Confirm removal' }));
+    const sent = server.sent.length;
+    await flush(() => {
+      server.last().answer(200, { changed: true, entry: null, policyRevision: 9 });
+    });
+    const failed: typeof DATA = { ...DATA, [ACCOUNT_URL]: [503, refusal('storage_unavailable')] };
+    await serve(server, failed, sent);
+    expect(current('api.access')).toBe('Current value: No override');
+    expect(row('api.access').queryByText(/^(Granted|Not granted|Revoked)$/)).toBeNull();
   });
 
   it('edits the override of that account and capability only', async () => {
