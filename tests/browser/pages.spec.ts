@@ -70,7 +70,9 @@ test('overrides an account, and the check explains each result', async ({ page }
 
   await page.goto('/accounts/acct_000002');
   // Without an override the card shows what the plan gives, as a check would.
-  await expect(current(page, key)).toHaveText(/^Current value: \d+, from the \w+ plan$/);
+  // The plan's name arrives after the card, which shows the plan's ID until then,
+  // so wait for the name before keeping this text.
+  await expect(current(page, key)).toHaveText(/^Current value: \d+, from the Pro plan$/);
   const inherited = await current(page, key).innerText();
   await setValue(page, key, '0', /^Add override/);
   await expect(current(page, key)).toHaveText('Current value: 0, set for this account');

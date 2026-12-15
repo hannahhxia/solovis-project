@@ -903,6 +903,17 @@ The owner approved M1-T02, T04, T05, T06, M3-T01 and M4-T01 to T07 as Verified
 changes that reopened them had independent review; the small fixes made after the
 last review of the screens (`fe3f09b`) were not reviewed again.
 
+## CI failure on `47c639c` (14 December 2026)
+
+[Run 49454249020](https://github.com/hannahhxia/solovis-project/actions/runs/49454249020)
+failed one of 18 browser tests on Ubuntu 24.04, so `verify:negative` did not run.
+The account page shows a plan’s ID until its name arrives; the test copied the
+card’s text in that interval and later compared “pro” with “Pro”. Reproduced
+locally by delaying only the first plan read, which gave the same message. The
+test now waits for the name; the application is unchanged. Afterwards, locally:
+`npm run verify` exit 0, `npm run verify:negative` 8 PASS. No CI run on the fix
+yet.
+
 ## Actual time
 
 M6-T03 takeover, review, clean-checkout walkthrough and evidence update: about
