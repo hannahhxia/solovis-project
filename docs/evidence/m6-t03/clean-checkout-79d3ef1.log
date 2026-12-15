@@ -1,0 +1,43 @@
+M6-T03 clean-checkout walkthrough
+Date: 2026-12-14 (America/New_York)
+Candidate: 79d3ef1b9b3145b2be1a0958960bed01b9ae737e (m6-handoff)
+Environment: macOS 14.4.1 arm64; Node 26.15.0; npm 11.21.3; SQLite 3.54.1
+Local clone at candidate HEAD, clean tracked and untracked status before setup.
+Walkthrough deviation: ENTITLEMENTS_PORT=3327 instead of 3000. The walkthrough
+used the clone's default database under var/ and a separate restored copy.
+Chromium was already installed; npx playwright install chromium exited 0.
+Registry access was needed for install. An earlier attempt using a copied cache
+with the registry unreachable left better-sqlite3 empty and db:init failed.
+The successful run used npm ci with a registry-populated cache, in a new clone.
+Earlier walkthrough retries corrected the temporary browser assertions and
+avoided a port collision between attempts.
+
+PASS npm ci (exit 0; 316 packages installed)
+PASS npm run db:init (exit 0; demo seed fffc641098515b7b6d19991bf094fb42c8e21594087f74ad4d7ecc37213cd304)
+PASS npm run build (exit 0)
+PASS npx playwright install chromium (exit 0)
+PASS npm start on 127.0.0.1:3327 (ready; stopped after browser contexts closed)
+PASS README curl: Allowed 25 from Pro
+PASS UI acct_000003 portfolios.max Allowed 25 Given by the plan’s grant.
+PASS UI acct_000007 exports.monthly Allowed 0 Set by the account’s override.
+PASS UI acct_000003 api.access Denied No access Nothing grants it, so it is denied by default.
+PASS UI acct_000002 api.access Allowed Granted Set by the account’s override.
+PASS UI acct_000001 support.tier Denied No access Revoked by the account’s override.
+PASS UI acct_000003 portfolios.max Allowed 30 Given by the plan’s grant.
+PASS Pro edit and history with reason
+PASS UI acct_000003 api.access Allowed Granted Set by the account’s override.
+PASS UI acct_000003 api.access Denied No access Nothing grants it, so it is denied by default.
+PASS added and removed account override with history
+PASS competing edit kept saved value 22 and draft 11
+Stopped-server backup files: entitlements.sqlite3
+PASS README integrity command: ok
+PASS restored copy starts; Pro value 30 and history match the original
+PASS fresh browser context sees restored Pro value and history
+PASS second npm run db:init exited 1; original database SHA-256 unchanged
+INFO account 39 exports.monthly on this seed: denied by default, Free, no grant or override.
+INFO backup had no leftover WAL file.
+PASS npm run verify (exit 0)
+  Test Files  54 passed (54)
+  Tests       2087 passed (2087)
+  Chromium    18 passed (14.1s)
+PASS git status --porcelain=v1 --untracked-files=all returned no entries.

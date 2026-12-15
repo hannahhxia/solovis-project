@@ -13,14 +13,14 @@ authentication**. The optional stretch goals are not built. See [`DECISIONS.md`]
 - **Core behaviour:** implemented and verified through milestone M5, on the
   reference Mac, by independent review and in CI.
 - **Changed since:** screens, the plan and account responses, the database schema
-  (plan descriptions) and the demo data. These are checked locally and by
-  independent review, and await the owner’s verification and CI. The tasks they
-  touch are back to Ready for verification in [`TASKS.md`](TASKS.md).
+  (plan descriptions) and the demo data. Earlier batches received independent
+  review. See the evidence index for the latest local checks and review status.
+  The affected tasks are Ready for verification in [`TASKS.md`](TASKS.md).
 - **Performance:** the official benchmark ran at `69bbbea`
   ([report](docs/evidence/m5-t06/acceptance-report.md)), before those changes. It
   is due again on the final commit.
 - **Linux CI:** the passing runs were on earlier revisions (the latest at
-  `8b85267`), as reported by the owner.
+  `9494076`), as reported by the owner.
 - **The final release candidate:** verification is **still pending**.
 
 ## Run it
@@ -42,9 +42,10 @@ npm run db:init
 npm run build
 ```
 
-A database made by an earlier version of this code is refused at startup. Point
-`ENTITLEMENTS_DB_PATH` at a new file, for both `db:init` and `start`. There is no
-upgrade: edits and history stay in the old file, which only the older code opens.
+Startup requires a database with this build’s schema and seed identity. If you
+have an incompatible database, set `ENTITLEMENTS_DB_PATH` to a new file before
+running `db:init` and use the same setting for `npm start`. Keep the old file and
+a compatible build to read its edits and history.
 
 ```bash
 npm start
@@ -56,15 +57,18 @@ prebuilt binaries.
 
 ## A short walkthrough
 
-The demo seed is deterministic, so these are the same on every fresh database.
+Use a fresh demo database. If you set `ENTITLEMENTS_PORT`, use that port in both
+the browser URL and the curl command. Run the curl example before editing Pro
+if you want to see the original value of 25.
 
 1. **Check** (the "Check entitlement" page). Each result says whether it was
    allowed, the value, and whether the plan, an override or the default decided.
+   Use **Change account** between checks to pick a different account.
 
    | Account | Capability | What it shows |
    | --- | --- | --- |
    | `acct_000003` | `portfolios.max` | Allowed 25, from the `pro` plan |
-   | `acct_000007` | `exports.monthly` | Allowed with a limit of 0: zero is a grant |
+   | `acct_000007` | `exports.monthly` | Allowed with a limit of 0, from an account override |
    | `acct_000003` | `api.access` | Denied by default: nothing grants it |
    | `acct_000002` | `api.access` | Granted by an override |
    | `acct_000001` | `support.tier` | Revoked by an override |
@@ -73,12 +77,15 @@ The demo seed is deterministic, so these are the same on every fresh database.
    reason, and save. The change appears in the history below, and checking
    `acct_000003` again gives 30.
 3. **Override an account.** Open `acct_000003` under Accounts. Each card shows
-   what the account gets now and where it comes from. Grant `api.access`, check
-   it, then remove the override.
-4. **Competing edits.** Open a plan in two tabs, save in one, then save the same
-   row in the other: it reports a conflict and keeps your draft for review.
+   what the account gets now and where it comes from. On `api.access`, choose
+   **Add override**, select **Grant**, and choose **Create override**. Check that
+   it is allowed. Then use **Remove override** and **Confirm removal**, and check
+   that it is denied by default again.
+4. **Competing edits.** Open Free in two tabs and start editing `portfolios.max`
+   in both before saving. Save different values, one tab at a time. The second
+   save reports a conflict and keeps your draft for review.
 
-The same answers over HTTP:
+To check the Pro example over HTTP:
 
 ```bash
 curl http://127.0.0.1:3000/v1/accounts/acct_000003/entitlements/portfolios.max
@@ -169,15 +176,19 @@ no longer matches the database name is ignored and its edits are lost.
 1. **Close every admin tab and stop every API client**, then stop the server. A
    draft or client opened before the restore holds a revision token that can match
    the restored database, so it could apply an edit you meant to discard.
-2. Copy the backup directory to a new place, never over a database in use.
+2. Copy the backup directory to a new place, such as `var/readme-restore/`.
+   Keep the original database and backup files.
 3. Check it (run from the repository; it should print `ok`):
 
    ```bash
-   node -e "const db=require('better-sqlite3')(process.argv[1],{fileMustExist:true}); console.log(db.pragma('integrity_check',{simple:true})); db.close()" path/to/entitlements.sqlite3
+   ENTITLEMENTS_DB_PATH=var/readme-restore/entitlements.sqlite3
+   node -e "const db=require('better-sqlite3')(process.argv[1],{fileMustExist:true}); console.log(db.pragma('integrity_check',{simple:true})); db.close()" "$ENTITLEMENTS_DB_PATH"
    ```
 
-4. Start with `ENTITLEMENTS_DB_PATH` set to that file, then reopen the UI and
-   make any edits again from what it now shows.
+   Set the path above to the database in your restored directory.
+
+4. Run `ENTITLEMENTS_DB_PATH="$ENTITLEMENTS_DB_PATH" npm start` in the same shell,
+   then reopen the UI and confirm it shows the restored values and history.
 
 Do not run `db:init` on a restored copy. Startup refuses a database whose schema or
 seed identity does not match this build. An older backup loses every later edit,

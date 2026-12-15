@@ -674,7 +674,7 @@ concrete example of directing the agents.
 **Approved by the owner on 2026-12-14, at `0c5e36f`:** M6-T01 and M6-T02 are
 Verified.
 
-## M6-T03 — core release candidate
+## M6-T03 — historical core baseline
 
 **Candidate: `9494076` on `m6-handoff`**, pushed with the owner's authorization;
 `main` is unchanged and nothing is merged.
@@ -774,15 +774,50 @@ Left for the owner to decide:
 - account 39 revokes Free’s export limit of zero, which takes nothing away;
 - a blank plan description would be served as blank (nothing can write one).
 
-## Free plan user limit — not tested
+## Free plan user limit — initial handoff
 
 At the owner’s request the Free plan now gives three named users and no monthly
 exports (demo generator version 3, fingerprint `fffc6410…`; the acceptance
 fingerprint is unchanged). Expected values in the tests and the README were
 updated, but **no test was run**, at the owner’s request, and there was no review.
-The results above are for the earlier demo seed.
+The results above are for the earlier demo seed. See the clean-checkout run below
+for the updated seed.
+
+## M6-T03 — current candidate
+
+The clean-checkout candidate on `m6-handoff` was
+`79d3ef1b9b3145b2be1a0958960bed01b9ae737e`. The follow-up commit records the
+evidence and updates the README and tracker. The baseline tag still points to
+`9494076`.
+
+| Check | Actual result |
+|---|---|
+| Clean local clone | macOS 14.4.1 arm64, Node 26.15.0 and npm 11.21.3. `npm ci`, `npm run db:init`, `npm run build`, `npm start` and `npx playwright install chromium` passed. The walkthrough used port 3327 and the clone’s demo database. |
+| HTTP and Chromium walkthrough | The README curl and all five cases matched. The Pro edit resolved to 30 and appeared in history, adding and removing an override changed the check as expected, and the competing save preserved both the saved value and the stale draft. |
+| Backup, restore and initialization | Stopped-server backup contained the database file alone. The restored copy passed `integrity_check` and served the same value and history. A second `db:init` exited 1 and left the original database checksum unchanged. |
+| `npm run verify` | Exit 0. 2,087 tests in 54 files and 18 Chromium browser tests passed. Git status was clean afterward. |
+| CI and benchmark | CI for this revision is pending a push authorized by the owner. The recorded acceptance benchmark is from `69bbbea`; the current schema and application have changed since that run. The final benchmark is pending M8. |
+
+[Sanitized clean-checkout log](evidence/m6-t03/clean-checkout-79d3ef1.log).
+The historical log remains in the original checkout.
+
+Reviewed `6efbdd6..d281a25` and inspected the extra `79d3ef1` commit before
+testing. No code changes from this review were needed for the walkthrough.
+The browser suite shares one database and relies on the current test file
+order, which the full run exercised. The README now explains the build’s
+database compatibility, the zero override, how to set up a competing edit,
+and how to start the restored copy.
+
+On the current seed, account 39 belongs to Free and its export check is denied
+by default. Free has no export grant and the account has no export override.
+The no-op export revocation was a finding on the earlier seed. Blank plan
+descriptions and plan-change entries in account history remain owner decisions.
+A backup with a leftover WAL file was outside the exercised case.
 
 ## Actual time
+
+M6-T03 takeover, review, clean-checkout walkthrough and evidence update: about
+10 minutes of elapsed session time on 14 December 2026.
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.
 M1 batch 1A: under half an hour of elapsed session time on 13 December 2026, ending about 20:20 EST; independent review and corrections added about 10 minutes.
