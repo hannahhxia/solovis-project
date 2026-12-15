@@ -850,8 +850,9 @@ write transaction) and the test failed each time. Its five findings are fixed in
 ## M7-T05 — private cloud server (B1), not yet deployed
 
 `infra/` holds the Terraform and scripts for the form approved in design v0.8.7.
-**No B1 claim yet:** nothing has been created in AWS, and Terraform has not
-validated the files. Checked locally: `bash -n`; the application steps of the
+**No B1 claim yet:** nothing has been created in AWS. With Terraform 1.17.3 and
+AWS provider 6.75.0 (locked in `infra/.terraform.lock.hcl`), `terraform fmt
+-check` and `terraform validate` pass. Checked locally: `bash -n`; the application steps of the
 deploy on a clean archive of `dba3fb3` on macOS (installed, built, initialized,
 listening on `127.0.0.1:3100` only, another `Host` refused with 403); `deploy.sh`
 and `check.sh` run against stand-ins for Terraform, SSH and AWS, where `check.sh`

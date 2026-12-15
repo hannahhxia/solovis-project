@@ -49,7 +49,7 @@ To use another region, or another x86-64 type (not `t4g`, which is ARM), add
 terraform -chdir=infra init
 ```
 
-This writes `infra/.terraform.lock.hcl`, which pins the provider: commit it.
+It installs the provider version pinned in `infra/.terraform.lock.hcl`.
 
 Read the plan it shows before answering `yes`. This starts using credits.
 
