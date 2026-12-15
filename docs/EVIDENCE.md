@@ -847,6 +847,9 @@ built server in a copy (cached results, stale policy, a token check outside the
 write transaction) and the test failed each time. Its five findings are fixed in
 `1293020`, which was not reviewed again.
 
+Rerun at `3fb5103`, after the later account-list and editor changes: exit 0, 7 of
+7, on a clean tree. The linked report is from this run.
+
 ## M7-T05 — private cloud server (B1), not yet deployed
 
 `infra/` holds the Terraform and scripts for the form approved in design v0.8.7.
