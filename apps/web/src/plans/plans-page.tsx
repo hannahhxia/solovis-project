@@ -25,6 +25,9 @@ export function PlansPage() {
                     {plan.name}
                   </Link>{' '}
                   <span className="text-sm text-slate-600">{plan.id}</span>
+                  {plan.description === null ? null : (
+                    <p className="mt-1 text-slate-700">{plan.description}</p>
+                  )}
                 </li>
               ))}
             </ul>

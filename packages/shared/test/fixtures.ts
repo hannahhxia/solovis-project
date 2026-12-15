@@ -276,8 +276,11 @@ export const SUITES: Suite[] = [
     name: 'PlanSummary',
     schema: PlanSummary,
     cases: [
-      ok('valid', { id: 'pro', name: 'Pro' }),
-      bad('extra', { id: 'pro', name: 'Pro', x: 1 }),
+      ok('valid', { id: 'pro', name: 'Pro', description: 'For teams.' }),
+      ok('no description', { id: 'pro', name: 'Pro', description: null }),
+      bad('missing description', { id: 'pro', name: 'Pro' }),
+      bad('long description', { id: 'pro', name: 'Pro', description: 'a'.repeat(1001) }),
+      bad('extra', { id: 'pro', name: 'Pro', description: null, x: 1 }),
     ],
   },
   {
@@ -713,10 +716,11 @@ export const SUITES: Suite[] = [
       ok('with grants', {
         id: 'pro',
         name: 'Pro',
+        description: 'For teams.',
         grants: [{ capabilityKey: 'a', value: true, revision: 0 }],
       }),
-      ok('no grants', { id: 'pro', name: 'Pro', grants: [] }),
-      bad('missing grants', { id: 'pro', name: 'Pro' }),
+      ok('no grants', { id: 'pro', name: 'Pro', description: null, grants: [] }),
+      bad('missing grants', { id: 'pro', name: 'Pro', description: null }),
     ],
   },
   {

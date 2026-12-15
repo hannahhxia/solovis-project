@@ -23,6 +23,7 @@ const CAPABILITIES: Capability[] = [
 const planDetail = (value = 0) => ({
   id: 'pro',
   name: 'Professional',
+  description: 'For growing teams.',
   grants: [{ capabilityKey: 'portfolios.max', value, revision: 3 }],
 });
 const ACCOUNT = { id: 'acct_1', name: 'Harbor', planId: 'pro' };
@@ -70,7 +71,15 @@ async function serve(server: Server, data: Record<string, [number, unknown]>, fr
 const DATA: Record<string, [number, unknown]> = {
   '/v1/actors': [200, { items: ['demo-admin-1'] }],
   '/v1/capabilities': [200, { items: CAPABILITIES }],
-  '/v1/plans': [200, { items: [{ id: 'pro', name: 'Professional' }] }],
+  '/v1/plans': [
+    200,
+    {
+      items: [
+        { id: 'pro', name: 'Professional', description: 'For growing teams.' },
+        { id: 'bare', name: 'Bare', description: null },
+      ],
+    },
+  ],
   '/v1/plans/pro': [200, planDetail()],
   '/v1/accounts': [200, page([ACCOUNT])],
   '/v1/accounts/acct_1': [200, accountDetail],
@@ -100,6 +109,16 @@ describe('plan pages', () => {
     expect(screen.getByRole('link', { name: 'Professional' }).getAttribute('href')).toBe(
       '/plans/pro',
     );
+    expect(screen.getByText('For growing teams.')).toBeTruthy();
+    // A plan without a description gets no empty line.
+    const [, bare] = screen.getAllByRole('listitem');
+    expect(bare?.querySelector('p')).toBeNull();
+  });
+
+  it('shows the plan’s description on its page', async () => {
+    await open('/plans/pro');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Professional plan');
+    expect(screen.getByText('For growing teams.')).toBeTruthy();
   });
 
   it('shows every capability with its grant, zero included, or its absence', async () => {
@@ -740,9 +759,9 @@ describe('the check page', () => {
   };
 
   it.each([
-    [FROM_PLAN, ['Allowed', 'Value0', 'Decided byThe plan’s grant', 'Plan grant0', 'overrideNone']],
-    [REVOKED, ['Denied', 'ValueNone', 'account’s override', 'Plan grant5', 'overrideRevoke']],
-    [RAISED, ['Allowed', 'Value9', 'account’s override', 'Plan grantNone', 'overrideGrant 9']],
+    [FROM_PLAN, ['Allowed', 'value0', 'by the plan’s grant', 'Plan grant0', 'overrideNone']],
+    [REVOKED, ['Denied', 'valueNo access', 'Revoked by', 'Plan grant5', 'overrideRevoke']],
+    [RAISED, ['Allowed', 'value9', 'account’s override', 'Plan grantNone', 'overrideGrant 9']],
     [DEFAULT, ['Denied', 'denied by default', 'Plan grantNone', 'overrideNone']],
   ])('shows the server’s whole answer, revision %#', async (answer, expected) => {
     const server = await chosen();

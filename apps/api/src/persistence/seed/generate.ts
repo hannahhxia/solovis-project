@@ -2,6 +2,10 @@
  * Deterministic seed data (D13, D18, O26). The same profile and generator
  * version always give the same bytes: no clock, no `Math.random`.
  *
+ * The demo profile is written to make sense to a person: its plans step up from
+ * Free to Enterprise, and its overrides add to or take from what a plan gives.
+ * The acceptance profile is generated for load and is not meant to be read.
+ *
  * Alongside the manifest, `fixtures` names the accounts the tests, the demo and
  * the benchmark aim at. It is not part of the database.
  */
@@ -13,11 +17,12 @@ import {
   type SeedOverride,
 } from './manifest.js';
 
-export const GENERATOR_VERSION = '1';
+/** Per profile, so that changing the demo leaves the benchmark’s data as it was. */
+export const GENERATOR_VERSIONS = { demo: '2', acceptance: '1' } as const;
 export const SEED = 20261213;
 
 export const PROFILES = {
-  demo: { plans: 3, capabilities: 9, grants: 16, accounts: 40, overrides: 24 },
+  demo: { plans: 3, capabilities: 9, grants: 19, accounts: 40, overrides: 24 },
   acceptance: { plans: 5, capabilities: 50, grants: 125, accounts: 100_000, overrides: 20_000 },
 } as const;
 export type Profile = keyof typeof PROFILES;
@@ -80,12 +85,57 @@ const DEMO_CAPABILITIES: [string, Capability['type'], string, string[]?][] = [
   ['api.access', 'boolean', 'Use the public API'],
   ['sso.enabled', 'boolean', 'Single sign-on'],
   ['portfolios.max', 'integer', 'Portfolios allowed'],
-  ['users.max', 'integer', 'Named users allowed'],
   ['exports.monthly', 'integer', 'Exports included each month'],
+  ['users.max', 'integer', 'Named users allowed'],
   ['support.tier', 'enum', 'Support level', ['community', 'standard', 'priority']],
   ['data.refresh', 'enum', 'Data refresh cadence', ['daily', 'hourly', 'realtime']],
   ['region.hosting', 'enum', 'Hosting region', ['us', 'eu', 'apac']],
 ];
+const DEMO_PLAN_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  free: 'A no-cost way for a small team to try portfolio tracking before committing.',
+  pro: 'For growing investment teams that report regularly and need up-to-date data.',
+  enterprise:
+    'For large institutions managing many portfolios and connecting them to their own systems.',
+};
+/** Each plan gives at least what the one before it gives. */
+const DEMO_GRANTS: Readonly<Record<string, Readonly<Record<string, BenefitValue>>>> = {
+  free: {
+    'portfolios.max': 3,
+    'exports.monthly': 0,
+    'support.tier': 'community',
+    'data.refresh': 'daily',
+  },
+  pro: {
+    'portfolios.max': 25,
+    'exports.monthly': 100,
+    'users.max': 10,
+    'reports.export': true,
+    'support.tier': 'standard',
+    'data.refresh': 'hourly',
+  },
+  enterprise: {
+    'portfolios.max': 500,
+    'exports.monthly': 1000,
+    'users.max': 250,
+    'reports.export': true,
+    'api.access': true,
+    'sso.enabled': true,
+    'support.tier': 'priority',
+    'data.refresh': 'realtime',
+    'region.hosting': 'us',
+  },
+};
+/** What the per-type example account is given on top of the Free plan. */
+const DEMO_EXAMPLE_GRANTS: Readonly<Record<string, BenefitValue>> = {
+  'reports.export': true,
+  'portfolios.max': 10,
+  'support.tier': 'priority',
+};
+const DEMO_SMALLEST_LIMITS: Readonly<Record<string, number>> = {
+  'portfolios.max': 10,
+  'exports.monthly': 25,
+  'users.max': 5,
+};
 const FIRST = ['Alder', 'Birch', 'Cedar', 'Delta', 'Ember', 'Fjord', 'Granite', 'Harbor'];
 const SECOND = ['Capital', 'Partners', 'Advisors', 'Holdings', 'Foundation', 'Trust'];
 const KINDS = ['boolean', 'integer', 'enum'] as const;
@@ -113,16 +163,34 @@ function valueFor(capability: Capability, next: (below: number) => number): Bene
   return at(capability.enumOptions, next(capability.enumOptions.length));
 }
 
+/** More than the plan gives, or `undefined` when there is nothing to add. */
+function demoUpgrade(
+  capability: Capability,
+  given: BenefitValue | undefined,
+): BenefitValue | undefined {
+  if (capability.type === 'boolean') return given === undefined ? true : undefined;
+  if (capability.type === 'integer') {
+    const smallest = DEMO_SMALLEST_LIMITS[capability.key] ?? 1;
+    return Math.max(smallest, typeof given === 'number' ? given * 2 : 0);
+  }
+  // Regions are alternatives, not steps: give another one.
+  if (capability.key === 'region.hosting') return given === 'eu' ? 'apac' : 'eu';
+  // The other demo options are listed from least to most.
+  return capability.enumOptions[capability.enumOptions.indexOf(String(given)) + 1];
+}
+
 export const accountId = (sequence: number): string => `acct_${String(sequence).padStart(6, '0')}`;
 
 export function generateSeed(profile: Profile): Seed {
   const size = PROFILES[profile];
   const next = random(SEED);
   const capabilities = capabilitiesFor(profile);
-  const plans = PLAN_IDS.slice(0, size.plans).map((id, index) => ({
-    id,
-    name: at(PLAN_NAMES, index),
-  }));
+  const demo = profile === 'demo';
+  const plans = PLAN_IDS.slice(0, size.plans).map((id, index) => {
+    const plan = { id, name: at(PLAN_NAMES, index) };
+    const description = demo ? DEMO_PLAN_DESCRIPTIONS[id] : undefined;
+    return description === undefined ? plan : { ...plan, description };
+  });
   const keyOfType = (type: Capability['type'], nth: number): string =>
     at(
       capabilities.filter((capability) => capability.type === type),
@@ -134,22 +202,30 @@ export function generateSeed(profile: Profile): Seed {
   const controlPlanId = 'free';
   const hotCapabilityKey = keyOfType('integer', 0);
   const zeroCapabilityKey = keyOfType('integer', 1);
-  const controlCapabilityKey = keyOfType('boolean', 0);
+  // Something the control plan grants: the demo's Free plan grants no feature.
+  const controlCapabilityKey = demo ? keyOfType('enum', 0) : keyOfType('boolean', 0);
   const revokedCapabilityKey = keyOfType('enum', 0);
   const deniedCapabilityKey = keyOfType('boolean', 1);
 
   const grants = new Map<string, BenefitValue>();
   const grant = (planId: string, key: string, value: BenefitValue) =>
     grants.set(`${planId} ${key}`, value);
-  grant(hotPlanId, hotCapabilityKey, 25);
-  grant(hotPlanId, zeroCapabilityKey, 0);
-  // The first enum option: any member will do for a grant that gets revoked.
-  grant(hotPlanId, revokedCapabilityKey, profile === 'demo' ? 'community' : 'bronze');
-  grant(controlPlanId, controlCapabilityKey, true);
+  if (demo) {
+    // Written out in full, so the generator below adds nothing to them.
+    for (const [planId, values] of Object.entries(DEMO_GRANTS)) {
+      for (const [key, value] of Object.entries(values)) grant(planId, key, value);
+    }
+  } else {
+    grant(hotPlanId, hotCapabilityKey, 25);
+    grant(hotPlanId, zeroCapabilityKey, 0);
+    // The first enum option: any member will do for a grant that gets revoked.
+    grant(hotPlanId, revokedCapabilityKey, 'bronze');
+    grant(controlPlanId, controlCapabilityKey, true);
+  }
 
   // Account 6 shows one case of each kind per type, on a plan that does not
   // grant the capabilities it is meant to lack.
-  const matrixPlanId = 'enterprise';
+  const matrixPlanId = demo ? 'free' : 'enterprise';
   const matrixKeys = KINDS.map((type) => ({
     type,
     grant: keyOfType(type, 0),
@@ -172,6 +248,8 @@ export function generateSeed(profile: Profile): Seed {
   // Accounts 1–3 inherit the hot grant, 4 overrides it, 5 is the control, 6 is
   // the per-type example.
   const fixedPlans = [hotPlanId, hotPlanId, hotPlanId, hotPlanId, controlPlanId, matrixPlanId];
+  // The demo also shows a limit set to zero for one account, as when pausing it.
+  if (demo) fixedPlans.push(hotPlanId);
   const accounts = Array.from({ length: size.accounts }, (_, index): [string, string, string] => {
     const sequence = index + 1;
     const name = `${at(FIRST, next(FIRST.length))} ${at(SECOND, next(SECOND.length))} ${String(sequence)}`;
@@ -184,10 +262,13 @@ export function generateSeed(profile: Profile): Seed {
   override([accountId(4), hotCapabilityKey, 'grant', 100]);
   override([accountId(1), revokedCapabilityKey, 'revoke']);
   override([accountId(2), deniedCapabilityKey, 'grant', true]);
+  if (demo) override([accountId(7), zeroCapabilityKey, 'grant', 0]);
   for (const { grant: granted, revoke } of matrixKeys) {
     const capability = capabilities.find((item) => item.key === granted);
     if (capability === undefined) throw new Error('missing capability');
-    override([accountId(6), granted, 'grant', valueFor(capability, next)]);
+    const value = demo ? DEMO_EXAMPLE_GRANTS[granted] : valueFor(capability, next);
+    if (value === undefined) throw new Error('missing example value');
+    override([accountId(6), granted, 'grant', value]);
     override([accountId(6), revoke, 'revoke']);
   }
   // Accounts 1–6 get no random overrides, so what they demonstrate stays put.
@@ -195,17 +276,30 @@ export function generateSeed(profile: Profile): Seed {
     const id = accountId(7 + next(size.accounts - 6));
     const capability = at(capabilities, next(capabilities.length));
     if (overrides.has(`${id} ${capability.key}`)) continue;
-    override(
-      next(10) < 3
-        ? [id, capability.key, 'revoke']
-        : [id, capability.key, 'grant', valueFor(capability, next)],
-    );
+    const revoke = next(10) < 3;
+    if (!demo) {
+      override(
+        revoke
+          ? [id, capability.key, 'revoke']
+          : [id, capability.key, 'grant', valueFor(capability, next)],
+      );
+      continue;
+    }
+    const planId = accounts.find(([account]) => account === id)?.[2] ?? '';
+    const given = grants.get(`${planId} ${capability.key}`);
+    if (revoke) {
+      // Only something the plan gives can be taken away.
+      if (given !== undefined) override([id, capability.key, 'revoke']);
+      continue;
+    }
+    const more = demoUpgrade(capability, given);
+    if (more !== undefined) override([id, capability.key, 'grant', more]);
   }
 
   const manifest: SeedManifest = {
     format: MANIFEST_FORMAT,
     formatVersion: MANIFEST_FORMAT_VERSION,
-    identity: { generatorVersion: GENERATOR_VERSION, seed: SEED, profile },
+    identity: { generatorVersion: GENERATOR_VERSIONS[profile], seed: SEED, profile },
     capabilities,
     plans,
     accounts,
@@ -227,7 +321,8 @@ export function generateSeed(profile: Profile): Seed {
       overrideGrant: { accountId: accountId(2), capabilityKey: deniedCapabilityKey },
       overrideRevoke: { accountId: accountId(1), capabilityKey: revokedCapabilityKey },
       defaultDeny: { accountId: accountId(3), capabilityKey: deniedCapabilityKey },
-      zeroGrant: { accountId: accountId(3), capabilityKey: zeroCapabilityKey },
+      // In the demo the zero is on the Free plan, which is the control account’s.
+      zeroGrant: { accountId: accountId(demo ? 5 : 3), capabilityKey: zeroCapabilityKey },
     },
     byType: Object.fromEntries(
       matrixKeys.map(({ type, grant: granted, revoke, absent }) => [

@@ -23,8 +23,10 @@ export function insertSeed(db: Database, manifest: SeedManifest): void {
         throw new InvalidSeedError(`Refusing to seed: ${table} is not empty`);
       }
     }
-    const plan = db.prepare('INSERT INTO plans (id, name) VALUES (?, ?)');
-    for (const { id, name } of manifest.plans) plan.run(id, name);
+    const plan = db.prepare('INSERT INTO plans (id, name, description) VALUES (?, ?, ?)');
+    for (const { id, name, description } of manifest.plans) {
+      plan.run(id, name, description ?? null);
+    }
 
     const capability = db.prepare(
       'INSERT INTO capabilities (key, type, enum_options, description) VALUES (?, ?, ?, ?)',

@@ -210,7 +210,7 @@ describe('an edit', () => {
 });
 
 describe('a read', () => {
-  const plans = { items: [{ id: 'pro', name: 'Pro' }] };
+  const plans = { items: [{ id: 'pro', name: 'Pro', description: null }] };
 
   async function answered(status: number, body: unknown) {
     const server = fakeServer();

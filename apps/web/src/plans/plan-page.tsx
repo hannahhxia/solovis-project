@@ -36,6 +36,9 @@ function Grants({ planId }: { readonly planId: string }) {
         <Title>{plan.data === null ? `Plan ${planId}` : `${plan.data.name} plan`}</Title>
         <span className="text-sm text-slate-600">{planId}</span>
       </div>
+      {plan.data === null || plan.data.description === null ? null : (
+        <p className="text-slate-700">{plan.data.description}</p>
+      )}
       <Loaded read={plan} what="the plan">
         {(detail) => (
           <>

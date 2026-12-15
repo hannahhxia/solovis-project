@@ -4,7 +4,7 @@ import { current, expect, history, row, setValue, test, choose } from './support
 
 test('adds, changes and removes a plan grant, and it stays after a reload', async ({ page }) => {
   await page.goto('/plans');
-  await page.getByRole('link', { name: 'Enterprise' }).click();
+  await page.getByRole('link', { name: 'Free' }).click();
   await expect(current(page, 'users.max')).toHaveText('Current value: Not granted');
 
   // A new entry is answered 201, which must read as saved.
@@ -84,17 +84,14 @@ test('overrides an account, and the check explains each result', async ({ page }
     explanation: { plan: { id: string; grant: { value: number } } };
     policyRevision: number;
   };
+  await expect(result).toContainText('Resolved value0Set by the account’s override.');
   await expect(result.locator('dt')).toHaveText([
-    'Value',
-    'Decided by',
     'Plan',
     'Plan grant',
     'Account override',
     'Policy revision',
   ]);
   await expect(result.locator('dd')).toHaveText([
-    '0',
-    'The account’s override',
     answer.explanation.plan.id,
     String(answer.explanation.plan.grant.value),
     'Grant 0',
@@ -123,7 +120,7 @@ test('overrides an account, and the check explains each result', async ({ page }
     `Created ${key}: No override (plan applies) → Override: 0`,
   );
   result = await check();
-  await expect(result).toContainText('Decided byThe plan’s grant');
+  await expect(result).toContainText('Given by the plan’s grant.');
 });
 
 test('does not overwrite an edit made elsewhere', async ({ page, context }) => {

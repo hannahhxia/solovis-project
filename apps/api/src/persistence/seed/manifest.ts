@@ -24,12 +24,19 @@ export type SeedOverride =
   | [accountId: string, capabilityKey: string, effect: 'grant', value: BenefitValue]
   | [accountId: string, capabilityKey: string, effect: 'revoke'];
 
+/** A plan as seeded. An absent description is stored as SQL NULL. */
+export interface SeedPlan {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+}
+
 export interface SeedManifest {
   readonly format: typeof MANIFEST_FORMAT;
   readonly formatVersion: typeof MANIFEST_FORMAT_VERSION;
   readonly identity: SeedIdentity;
   readonly capabilities: Capability[];
-  readonly plans: PlanSummary[];
+  readonly plans: SeedPlan[];
   readonly accounts: [id: string, name: string, planId: string][];
   readonly planGrants: [planId: string, capabilityKey: string, value: BenefitValue][];
   readonly overrides: SeedOverride[];
@@ -83,7 +90,8 @@ export function validateSeed(manifest: SeedManifest): void {
   const plans = new Set<string>();
   const planNames = new Set<string>();
   for (const plan of manifest.plans) {
-    require(Value.Check(PlanSummary, plan), `plan ${plan.id}`);
+    const summary = { description: null, ...plan };
+    require(Value.Check(PlanSummary, summary), `plan ${plan.id}`);
     unique(plans, plan.id, 'plan');
     unique(planNames, plan.name, 'plan name');
   }

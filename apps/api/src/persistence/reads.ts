@@ -46,9 +46,12 @@ interface EntryRow extends CapabilityRow {
 interface PlanRow {
   id: unknown;
   name: Buffer;
+  description: Buffer | null;
 }
 
-interface AccountRow extends PlanRow {
+interface AccountRow {
+  id: unknown;
+  name: Buffer;
   plan_id: unknown;
   known_plan_id: unknown;
 }
@@ -57,7 +60,9 @@ const planCheck = Compile(PlanSummary);
 const accountCheck = Compile(AccountSummary);
 
 function mapPlan(row: PlanRow): PlanSummary {
-  const plan = { id: row.id, name: decodeText(row.name, 'plan name') };
+  const description =
+    row.description === null ? null : decodeText(row.description, 'plan description');
+  const plan = { id: row.id, name: decodeText(row.name, 'plan name'), description };
   if (!planCheck.Check(plan)) throw new InvalidStoredDataError('plan');
   return plan;
 }
@@ -96,10 +101,12 @@ export function createReadRepository(db: Database) {
     `SELECT ${CAPABILITY_COLUMNS} FROM capabilities c ORDER BY c.key`,
   );
   const plans = db.prepare<[], PlanRow>(
-    'SELECT id, CAST(name AS BLOB) AS name FROM plans ORDER BY id',
+    `SELECT id, CAST(name AS BLOB) AS name, CAST(description AS BLOB) AS description
+     FROM plans ORDER BY id`,
   );
-  const plan = db.prepare<[string], EntryRow>(
-    `SELECT p.id, CAST(p.name AS BLOB) AS name, g.capability_key,
+  const plan = db.prepare<[string], EntryRow & { plan_description: Buffer | null }>(
+    `SELECT p.id, CAST(p.name AS BLOB) AS name,
+            CAST(p.description AS BLOB) AS plan_description, g.capability_key,
             CAST(g.value AS BLOB) AS value, g.revision, ${CAPABILITY_COLUMNS}
      FROM plans p
      LEFT JOIN plan_grants g ON g.plan_id = p.id
@@ -155,7 +162,8 @@ export function createReadRepository(db: Database) {
           revision: mapRevision(row.revision, 'entry revision'),
         });
       }
-      return { ...mapPlan(first), grants };
+      // `description` in these rows is the capability’s, so the plan’s has its own name.
+      return { ...mapPlan({ ...first, description: first.plan_description }), grants };
     },
 
     /** `limit + 1` rows at most, so the caller can tell whether more exist. */

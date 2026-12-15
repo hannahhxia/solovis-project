@@ -23,7 +23,7 @@ required and no others are allowed.
 | `format`, `formatVersion` | `"solovis-seed-manifest"`, `1` |
 | `identity` | `{generatorVersion, seed, profile}`; `seed` is a non-negative safe integer |
 | `capabilities` | `{key, type, enumOptions, description}`; `enumOptions` is `null` unless `type` is `enum`; `description` may be `null` |
-| `plans` | `{id, name}`; names unique |
+| `plans` | `{id, name}` or `{id, name, description}`; names unique; a description is nonblank text |
 | `accounts` | `[accountId, name, planId]` |
 | `planGrants` | `[planId, capabilityKey, value]` |
 | `overrides` | `[accountId, capabilityKey, "grant", value]` or `[accountId, capabilityKey, "revoke"]` |

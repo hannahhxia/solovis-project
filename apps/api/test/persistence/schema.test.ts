@@ -29,7 +29,7 @@ beforeEach(() => {
   db = openDatabase(file, { create: true });
   applyMigrations(db);
   db.exec(`
-    INSERT INTO plans VALUES ('pro', 'Pro'), ('basic', 'Basic');
+    INSERT INTO plans VALUES ('pro', 'Pro', NULL), ('basic', 'Basic', NULL);
     INSERT INTO capabilities VALUES ('portfolios.max', 'integer', NULL, NULL);
     INSERT INTO capabilities VALUES ('support.tier', 'enum', '["gold","silver"]', NULL);
     INSERT INTO accounts VALUES ('acct_000001', 'One', 'pro');
@@ -175,18 +175,18 @@ describe('migrations', () => {
         'seed_metadata',
       ].map((name) => ({ name, strict: 1 })),
     );
-    expect(db.prepare('SELECT count(*) FROM schema_migrations').pluck().get()).toBe(2);
+    expect(db.prepare('SELECT count(*) FROM schema_migrations').pluck().get()).toBe(3);
   });
 
   it('refuses a database carrying a migration this build does not know', () => {
-    db.exec("INSERT INTO schema_migrations VALUES (3, '003-later.sql', 'now')");
+    db.exec("INSERT INTO schema_migrations VALUES (4, '004-later.sql', 'now')");
     expect(() => applyMigrations(db)).toThrow(UnsupportedSchemaError);
   });
 
   it('leaves nothing behind when a migration fails', () => {
     const broken = [
       ...loadMigrations(),
-      { version: 3, name: '003-x.sql', sql: 'CREATE TABLE t(a); nonsense' },
+      { version: 4, name: '004-x.sql', sql: 'CREATE TABLE t(a); nonsense' },
     ];
     expect(() => applyMigrations(db, broken)).toThrow();
     expect(db.prepare("SELECT count(*) FROM sqlite_master WHERE name = 't'").pluck().get()).toBe(0);
@@ -262,8 +262,8 @@ describe('stored values', () => {
   });
 
   it.each([
-    "INSERT INTO plans VALUES ('other', 'Pro')",
-    "INSERT INTO plans VALUES (NULL, 'Null')",
+    "INSERT INTO plans VALUES ('other', 'Pro', NULL)",
+    "INSERT INTO plans VALUES (NULL, 'Null', NULL)",
     "INSERT INTO capabilities VALUES ('a', 'number', NULL, NULL)",
     "INSERT INTO capabilities VALUES ('a', 'enum', NULL, NULL)",
     "INSERT INTO capabilities VALUES ('a', 'enum', '[]', NULL)",

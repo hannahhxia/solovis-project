@@ -4,7 +4,7 @@
  * generator writes it; the reference model reads it.
  */
 import { readFileSync } from 'node:fs';
-import type { BenefitValue, Capability, PlanSummary } from '@solovis/shared';
+import type { BenefitValue, Capability } from '@solovis/shared';
 
 export const MANIFEST_FORMAT = 'solovis-seed-manifest';
 export const MANIFEST_FORMAT_VERSION = 1;
@@ -15,6 +15,11 @@ export interface SeedIdentity {
   profile: string;
 }
 
+export interface ManifestPlan {
+  id: string;
+  name: string;
+  description?: string;
+}
 export type ManifestAccount = [accountId: string, name: string, planId: string];
 export type ManifestPlanGrant = [planId: string, capabilityKey: string, value: BenefitValue];
 export type ManifestOverride =
@@ -26,7 +31,7 @@ export interface SeedManifest {
   formatVersion: typeof MANIFEST_FORMAT_VERSION;
   identity: SeedIdentity;
   capabilities: Capability[];
-  plans: PlanSummary[];
+  plans: ManifestPlan[];
   accounts: ManifestAccount[];
   planGrants: ManifestPlanGrant[];
   overrides: ManifestOverride[];
@@ -186,13 +191,15 @@ export function parseSeedManifest(input: unknown): SeedManifest {
 
   const planIds = new Set<string>();
   const planNames = new Set<string>();
-  const plans = list(root['plans'], '/plans', (entry, path): PlanSummary => {
-    const plan = record(entry, path, ['id', 'name']);
+  const plans = list(root['plans'], '/plans', (entry, path): ManifestPlan => {
+    const described = isRecord(entry) && Object.hasOwn(entry, 'description');
+    const plan = record(entry, path, described ? ['id', 'name', 'description'] : ['id', 'name']);
     const id = identifier(plan['id'], `${path}/id`);
     const name = nonblank(plan['name'], `${path}/name`, 200);
     unique(planIds, id, `${path}/id`);
     unique(planNames, name, `${path}/name`);
-    return { id, name };
+    if (!described) return { id, name };
+    return { id, name, description: nonblank(plan['description'], `${path}/description`, 1000) };
   });
 
   const planReference = (value: unknown, path: string): string => {

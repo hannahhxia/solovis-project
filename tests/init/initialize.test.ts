@@ -385,7 +385,7 @@ describe('startup check', () => {
     ['a dropped trigger', 'DROP TRIGGER policy_history_no_update'],
     ['a dropped index', 'DROP INDEX accounts_by_name'],
     ['an extra table', 'CREATE TABLE extra (a)'],
-    ['an unknown migration', "INSERT INTO schema_migrations VALUES (3, '003-x.sql', 'now')"],
+    ['an unknown migration', "INSERT INTO schema_migrations VALUES (4, '004-x.sql', 'now')"],
     ['a missing migration record', 'DELETE FROM schema_migrations WHERE version = 2'],
     ['no seed', 'DELETE FROM seed_metadata'],
     ['an unknown profile', "UPDATE seed_metadata SET profile = 'other'"],

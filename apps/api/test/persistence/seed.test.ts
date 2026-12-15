@@ -30,8 +30,8 @@ function fresh(name: string) {
 const EXPECTED: [Profile, string, Record<string, number>][] = [
   [
     'demo',
-    '8502b50692010450cb10f7d2127dfcefd73ac68140564c5f32dd052f6bbfd396',
-    { plans: 3, capabilities: 9, accounts: 40, plan_grants: 16, account_overrides: 24 },
+    '68ac1236a5026abd20a5ce31c9f582e2da3cdea102699914d0aa9ba33e8dc335',
+    { plans: 3, capabilities: 9, accounts: 40, plan_grants: 19, account_overrides: 24 },
   ],
   [
     'acceptance',
@@ -156,6 +156,50 @@ describe.each(EXPECTED)('%s profile', (profile, fingerprint, counts) => {
   });
 });
 
+describe('the demo seed', () => {
+  const { manifest } = generateSeed('demo');
+  const levels: Record<string, readonly unknown[]> = {
+    'support.tier': ['community', 'standard', 'priority'],
+    'data.refresh': ['daily', 'hourly', 'realtime'],
+  };
+  const grantsOf = (planId: string) =>
+    new Map(manifest.planGrants.filter(([p]) => p === planId).map(([, key, v]) => [key, v]));
+  /** Whether `more` gives at least as much as `less`, for the demo’s own capabilities. */
+  const covers = (key: string, more: unknown, less: unknown): boolean => {
+    if (more === undefined) return false;
+    const order = levels[key];
+    if (order !== undefined) return order.indexOf(more) >= order.indexOf(less);
+    return typeof less === 'number' ? Number(more) >= less : true;
+  };
+
+  it('describes every plan', () => {
+    for (const { description } of manifest.plans) expect(description?.trim()).toBeTruthy();
+  });
+
+  it('steps up: each plan gives at least what the one below it gives', () => {
+    for (const [lower, higher] of [
+      ['free', 'pro'],
+      ['pro', 'enterprise'],
+    ] as const) {
+      const above = grantsOf(higher);
+      for (const [key, value] of grantsOf(lower)) {
+        expect(covers(key, above.get(key), value), `${higher} ${key}`).toBe(true);
+      }
+      expect(above.size).toBeGreaterThan(grantsOf(lower).size);
+    }
+  });
+
+  it('revokes only what the account’s plan gives', () => {
+    const planOf = new Map(manifest.accounts.map(([id, , planId]) => [id, planId]));
+    // Account 6 is left out: it exists to show every kind of case on one account.
+    for (const [accountId, key, effect] of manifest.overrides) {
+      if (effect !== 'revoke' || accountId === 'acct_000006') continue;
+      const given = grantsOf(planOf.get(accountId) ?? '').has(key);
+      expect(given, `${accountId} ${key}`).toBe(true);
+    }
+  });
+});
+
 describe('seed validation', () => {
   const { manifest } = generateSeed('demo');
   const change = (patch: Partial<SeedManifest>): SeedManifest => ({ ...manifest, ...patch });
@@ -229,7 +273,7 @@ describe('seed validation', () => {
   });
 
   it.each([
-    ["INSERT INTO plans VALUES ('p', 'P')", 'plans'],
+    ["INSERT INTO plans VALUES ('p', 'P', NULL)", 'plans'],
     ["INSERT INTO capabilities VALUES ('c', 'boolean', NULL, NULL)", 'capabilities'],
   ])('refuses to seed over existing rows in %s', (sql, table) => {
     const db = fresh(`not-empty-${table}.sqlite3`);

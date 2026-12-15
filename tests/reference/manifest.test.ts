@@ -23,6 +23,7 @@ describe('seed manifest', () => {
   it.each<[string, string, unknown]>([
     ['unknown property', 'extra', 1],
     ['wrong format version', 'formatVersion', 2],
+    ['blank plan description', 'plans', [{ id: 'pro', name: 'Pro', description: ' ' }]],
     ['incomplete identity', 'identity', { seed: 1, profile: 'demo' }],
     ['fractional seed', 'identity', { generatorVersion: '1', seed: 1.5, profile: 'demo' }],
     ['duplicate capability', 'capabilities', [boolean, boolean]],

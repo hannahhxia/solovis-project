@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { useRead } from '../src/api/use-read';
 import { fakeServer, refusal } from './server';
 
-const plan = (id: string) => ({ id, name: id, grants: [] });
+const plan = (id: string) => ({ id, name: id, description: null, grants: [] });
 
 const settle = () =>
   act(async () => {

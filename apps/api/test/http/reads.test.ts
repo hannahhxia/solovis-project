@@ -66,18 +66,20 @@ describe('catalog reads', () => {
   it('lists plans sorted by ID and the fixed actors in their order', async () => {
     const items = [...h.manifest.plans]
       .sort((a, b) => byText(a.id, b.id))
-      .map(({ id, name }) => ({ id, name }));
+      .map(({ id, name, description }) => ({ id, name, description: description ?? null }));
     expect((await h.get('/v1/plans')).text).toBe(JSON.stringify({ items }));
     expect((await h.get('/v1/actors')).text).toBe(JSON.stringify({ items: ACTORS }));
   });
 
   it('returns each plan with its grants in key order and their tokens', async () => {
-    for (const { id, name } of h.manifest.plans) {
+    for (const { id, name, description } of h.manifest.plans) {
       const grants = h.manifest.planGrants
         .filter(([plan]) => plan === id)
         .map(([, capabilityKey, value]) => ({ capabilityKey, value, revision: 0 }))
         .sort((a, b) => byText(a.capabilityKey, b.capabilityKey));
-      expect((await h.get(`/v1/plans/${id}`)).text).toBe(JSON.stringify({ id, name, grants }));
+      expect((await h.get(`/v1/plans/${id}`)).text).toBe(
+        JSON.stringify({ id, name, description: description ?? null, grants }),
+      );
     }
   });
 
@@ -206,6 +208,11 @@ describe('catalog reads', () => {
       '/v1/plans/pro',
     ],
     ['a blank plan name', "UPDATE plans SET name = ' ' WHERE id = 'pro'", '/v1/plans'],
+    [
+      'a plan description over the limit',
+      "UPDATE plans SET description = printf('%01001d', 0) WHERE id = 'pro'",
+      '/v1/plans/pro',
+    ],
     [
       'an account on a missing plan',
       "UPDATE accounts SET plan_id = 'gone' WHERE id = 'acct_000001'",

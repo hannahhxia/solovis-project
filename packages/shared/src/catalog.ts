@@ -20,7 +20,7 @@ export const CapabilityType = Type.Union([
 ]);
 export type CapabilityType = Static<typeof CapabilityType>;
 
-const NullableDescription = Type.Union([Description, Type.Null()]);
+export const NullableDescription = Type.Union([Description, Type.Null()]);
 
 /** Boolean capability. `enumOptions` is always `null`. */
 export const BooleanCapability = strictObject({
@@ -53,8 +53,12 @@ export type EnumCapability = Static<typeof EnumCapability>;
 export const Capability = Type.Union([BooleanCapability, IntegerCapability, EnumCapability]);
 export type Capability = Static<typeof Capability>;
 
-/** D14 `PlanSummary`. */
-export const PlanSummary = strictObject({ id: PlanId, name: Name });
+/** D14 `PlanSummary`. The description is read-only text, not policy. */
+export const PlanSummary = strictObject({
+  id: PlanId,
+  name: Name,
+  description: NullableDescription,
+});
 export type PlanSummary = Static<typeof PlanSummary>;
 
 /** D14 `AccountSummary`. Account names need not be unique (D13). */

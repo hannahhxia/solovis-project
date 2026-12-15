@@ -27,11 +27,11 @@ test('a saved edit whose answer is lost is unknown, and is not sent again', asyn
   page,
 }, info) => {
   const key = 'region.hosting';
-  const url = `**/v1/plans/enterprise/grants/${key}`;
+  const url = `**/v1/plans/free/grants/${key}`;
   const sent = editsFrom(page);
   // A clock the test can run forward, to catch a resend that waits.
   await page.clock.install();
-  await page.goto('/plans/enterprise');
+  await page.goto('/plans/free');
   // The server commits; the browser never hears.
   await page.route(url, async (route) => {
     await route.fetch();
@@ -56,20 +56,20 @@ test('a saved edit whose answer is lost is unknown, and is not sent again', asyn
   await page.clock.runFor(60_000);
   await row(page, key).getByRole('button', { name: 'Review my draft against this' }).click();
   await expect(row(page, key).getByRole('button', { name: 'Save' })).toBeVisible();
-  expect(sent).toEqual([`PUT /v1/plans/enterprise/grants/${key}`]);
-  expect(await stored(page, 'plans', 'enterprise', key)).toMatchObject({ value: 'eu' });
+  expect(sent).toEqual([`PUT /v1/plans/free/grants/${key}`]);
+  expect(await stored(page, 'plans', 'free', key)).toMatchObject({ value: 'eu' });
 });
 
 test('an edit that never arrives is unknown until the person sends it again', async ({ page }) => {
-  const key = 'exports.monthly';
-  const url = `**/v1/plans/enterprise/grants/${key}`;
+  const key = 'users.max';
+  const url = `**/v1/plans/free/grants/${key}`;
   const sent = editsFrom(page);
-  await page.goto('/plans/enterprise');
+  await page.goto('/plans/free');
   await page.route(url, (route) => route.abort('connectionreset'));
   await setValue(page, key, '40', /^Add grant/);
 
   await expect(row(page, key).getByRole('alert')).toContainText('Now on the server: Not granted');
-  expect(await stored(page, 'plans', 'enterprise', key)).toBeNull();
+  expect(await stored(page, 'plans', 'free', key)).toBeNull();
 
   await page.unroute(url);
   await row(page, key).getByRole('button', { name: 'Review my draft as a new grant' }).click();
@@ -83,8 +83,8 @@ test('no answer within five seconds is unknown', async ({ page }) => {
   const key = 'sso.enabled';
   const release = gate();
   const sent = editsFrom(page);
-  await page.goto('/plans/enterprise');
-  await page.route(`**/v1/plans/enterprise/grants/${key}`, async (route) => {
+  await page.goto('/plans/free');
+  await page.route(`**/v1/plans/free/grants/${key}`, async (route) => {
     await release.opened;
     await route.abort();
   });
@@ -205,7 +205,7 @@ async function tabTo(page: Page, target: Locator) {
 
 test('a feature grant can be added and removed from the keyboard alone', async ({ page }) => {
   const key = 'reports.export';
-  await page.goto('/plans/enterprise');
+  await page.goto('/plans/free');
   await expect(row(page, key)).toBeVisible();
   await tabTo(page, row(page, key).getByRole('button', { name: /^Add grant/ }));
   await page.keyboard.press('Enter');
@@ -218,14 +218,14 @@ test('a feature grant can be added and removed from the keyboard alone', async (
   await expect(current(page, key)).toHaveText('Current value: Granted');
   await expect(row(page, key).getByRole('status')).toHaveText(`${key} was saved`);
   await expect(row(page, key).getByRole('button', { name: 'Edit' })).toBeFocused();
-  expect(await stored(page, 'plans', 'enterprise', key)).toMatchObject({ value: true });
+  expect(await stored(page, 'plans', 'free', key)).toMatchObject({ value: true });
 
   await tabTo(page, row(page, key).getByRole('button', { name: 'Remove grant' }));
   await page.keyboard.press('Enter');
   await tabTo(page, row(page, key).getByRole('button', { name: 'Confirm removal' }));
   await page.keyboard.press('Enter');
   await expect(current(page, key)).toHaveText('Current value: Not granted');
-  expect(await stored(page, 'plans', 'enterprise', key)).toBeNull();
+  expect(await stored(page, 'plans', 'free', key)).toBeNull();
 });
 
 test('records the chosen simulated identity', async ({ page }) => {

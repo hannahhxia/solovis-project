@@ -2,7 +2,7 @@
  * Management reads, mutation requests and mutation responses (D5, D14, O08–O11, O16, O17).
  */
 import { Type, type Static } from 'typebox';
-import { AccountSummary, Capability, PlanSummary } from './catalog.js';
+import { AccountSummary, Capability, NullableDescription, PlanSummary } from './catalog.js';
 import { GrantEntry, HistoryEntry, OverrideEntry } from './policy.js';
 import {
   AccountId,
@@ -35,6 +35,7 @@ export type PlanListResponse = Static<typeof PlanListResponse>;
 export const PlanDetailResponse = strictObject({
   id: PlanId,
   name: Name,
+  description: NullableDescription,
   grants: Type.Array(GrantEntry),
 });
 export type PlanDetailResponse = Static<typeof PlanDetailResponse>;

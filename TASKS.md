@@ -42,11 +42,11 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M0-T04 | Enforce base quality gates and CI | M0-T02 | Medium | Supporting | [x] Verified |
 | M0-T05 | Define shared wire/domain contracts | M0-T02 | Medium | Core | [x] Verified |
 | M1-T01 | Implement pure resolver and value rules | M0-T05 | Medium | Core | [x] Verified |
-| M1-T02 | Build independent reference model | M0-T05 | Medium | Supporting | [x] Verified |
+| M1-T02 | Build independent reference model | M0-T05 | Medium | Supporting | [ ] Ready for verification |
 | M1-T03 | Property-test domain and isolation | M1-T01, M1-T02 | Medium | Supporting | [x] Verified               |
-| M1-T04 | Create STRICT schema and connection settings | M0-T03 | Medium | Core | [x] Verified |
-| M1-T05 | Generate versioned demo and acceptance fixtures | M1-T01, M1-T02, M1-T04 | Medium | Core | [x] Verified               |
-| M1-T06 | Implement safe offline initialization | M1-T04, M1-T05 | Large | Core | [x] Verified               |
+| M1-T04 | Create STRICT schema and connection settings | M0-T03 | Medium | Core | [ ] Ready for verification |
+| M1-T05 | Generate versioned demo and acceptance fixtures | M1-T01, M1-T02, M1-T04 | Medium | Core | [ ] Ready for verification |
+| M1-T06 | Implement safe offline initialization | M1-T04, M1-T05 | Large | Core | [ ] Ready for verification |
 | M1-T07 | Implement coherent evaluation query and mapping | M1-T04, M1-T05 | Medium | Core | [x] Verified               |
 | M2-T01 | Compose minimal Fastify app and evaluation route | M0-T04, M0-T05, M1-T01, M1-T06, M1-T07 | Medium | Core | [x] Verified |
 | M2-T02 | Implement atomic single-entry mutation transaction | M1-T01, M1-T04, M1-T06 | Large | Core | [x] Verified |

@@ -307,7 +307,7 @@ Six domain tables in SQLite STRICT mode; sparse current policy and unified appen
 
 | Table | Columns | Keys and constraints |
 |---|---|---|
-| `plans` | id TEXT, name TEXT | PK id, name unique, both required. |
+| `plans` | id TEXT, name TEXT, description TEXT nullable | PK id, name unique, id and name required; description is read-only text of at most 1000 code points, not policy. |
 | `capabilities` | key TEXT, type TEXT, enum_options TEXT nullable, description TEXT nullable | PK key; type required and one of boolean/integer/enum; enum_options required JSON array for enum and SQL NULL otherwise. Domain validates option contents. |
 | `accounts` | id TEXT, name TEXT, plan_id TEXT | PK id; all required; FK plan_id → plans.id; stable assignment. |
 | `plan_grants` | plan_id TEXT, capability_key TEXT, value TEXT, revision INTEGER | Required composite PK (plan_id, capability_key); FKs to plans/capabilities; supported non-null scalar JSON value; revision 0..MAX_SAFE_INTEGER. |
@@ -381,8 +381,8 @@ REST JSON under `/v1`; TypeBox shared schemas and strict request validation (O03
 | Method and path | Response |
 |---|---|
 | `GET /v1/capabilities` | `{items: Capability[]}`; capability = key, type, enumOptions (array or null), description (string or null), sorted by key. |
-| `GET /v1/plans` | `{items: PlanSummary[]}`; id/name, sorted by id. |
-| `GET /v1/plans/{planId}` | `{id,name,grants: GrantEntry[]}`; grants sorted by capabilityKey. |
+| `GET /v1/plans` | `{items: PlanSummary[]}`; id/name/description (string or null), sorted by id. |
+| `GET /v1/plans/{planId}` | `{id,name,description,grants: GrantEntry[]}`; grants sorted by capabilityKey. |
 | `GET /v1/accounts?search=&limit=&offset=` | `{items: AccountSummary[],nextOffset: number|null}`; each id/name/planId. |
 | `GET /v1/accounts/{accountId}` | `{id,name,planId,overrides: OverrideEntry[],current: CurrentValue[]}`; both sorted by capabilityKey and read from one committed state. `current` has every capability as `{capabilityKey,source,allowed,value}`, decided by the same resolver as an evaluation. |
 | `GET /v1/history?subjectKind=&subjectId=&before=&limit=` | `{items: HistoryEntry[],nextBefore: number|null}`. |
@@ -698,3 +698,5 @@ Include discoverable tests and rationale, runnable evidence for claims that cann
 - v0.8.4 — Owner accepted the Node HTTP agent as the M5 load client, amending O23.
 
 - v0.8.5 — Owner approved, after trying the app: the account detail response carries each capability’s current value from the evaluation resolver (D14), and the identity picker starts on the first configured identity instead of offering None (O13).
+
+- v0.8.6 — Owner approved: plans carry a read-only description (D13, D14, migration 003), and the demo seed (generator version 2) is written so that its plans step up from Free to Enterprise. The acceptance seed is byte-for-byte unchanged, at generator version 1.

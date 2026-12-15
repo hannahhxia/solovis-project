@@ -735,6 +735,19 @@ Accepted as they are: conflict and unknown-outcome notices still say “No overr
 account page fail for every account on that plan, rather than show part of it;
 open pages do not refresh when someone else edits, as before.
 
+## Plan descriptions, demo data and check result
+
+A schema change (migration 003), a new demo seed and three screen changes, asked
+for by the owner. M1-T02, T04, T05 and T06 are back to Ready for verification.
+
+- `npm run verify`: exit 0, 2084 tests in 54 files and 18 browser tests.
+- Acceptance seed fingerprint unchanged, `93ba6248…`; demo is now `68ac1236…`.
+- New checks: descriptions served and shown; an over-long one fails closed; the
+  demo’s plans step up; its revokes take only what a plan gives.
+- A database from before this change is refused at startup and must be created
+  anew; there is no in-place upgrade.
+- Not done: CI and benchmark. The schema changed, so M8’s run is on the new one.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.

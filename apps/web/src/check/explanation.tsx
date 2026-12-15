@@ -1,13 +1,19 @@
 /** Every part of the server's answer, in words (R5, O13). */
 import type { EvaluationResponse } from '@solovis/shared';
 
-const DECIDED_BY = {
-  plan: 'The plan’s grant',
-  override: 'The account’s override',
-  default: 'Nothing grants it, so it is denied by default',
-} as const;
-
 const inWords = (value: true | number | string) => (value === true ? 'Granted' : String(value));
+
+/** Why the value is what it is, in one sentence. */
+function decidedBy({ explanation, allowed }: EvaluationResponse): string {
+  switch (explanation.source) {
+    case 'plan':
+      return 'Given by the plan’s grant.';
+    case 'override':
+      return allowed ? 'Set by the account’s override.' : 'Revoked by the account’s override.';
+    case 'default':
+      return 'Nothing grants it, so it is denied by default.';
+  }
+}
 
 export function Explanation({
   result,
@@ -16,10 +22,8 @@ export function Explanation({
   readonly result: EvaluationResponse;
   readonly stale: boolean;
 }) {
-  const { plan, override, source } = result.explanation;
+  const { plan, override } = result.explanation;
   const rows: readonly (readonly [string, string])[] = [
-    ['Value', result.value === null ? 'None' : inWords(result.value)],
-    ['Decided by', DECIDED_BY[source]],
     ['Plan', plan.id],
     ['Plan grant', plan.grant === null ? 'None' : inWords(plan.grant.value)],
     [
@@ -32,6 +36,7 @@ export function Explanation({
     ],
     ['Policy revision', String(result.policyRevision)],
   ];
+  const tone = result.allowed ? 'bg-green-100 text-green-900' : 'bg-slate-200 text-slate-800';
   return (
     <section
       aria-label="Result"
@@ -48,14 +53,19 @@ export function Explanation({
           Out of date: policy has changed since this check. Check again.
         </p>
       ) : null}
-      <p className="text-lg font-semibold">
+      <p className={`inline-block rounded-full px-3 py-0.5 font-semibold ${tone}`}>
         {stale ? 'Was: ' : ''}
         {result.allowed ? 'Allowed' : 'Denied'}
       </p>
+      <p className="mt-3 text-sm text-slate-600">Resolved value</p>
+      <p className="text-4xl font-bold break-words">
+        {result.value === null ? 'No access' : inWords(result.value)}
+      </p>
+      <p>{decidedBy(result)}</p>
       <p className="text-sm text-slate-600">
         {result.accountId}, {result.capability}
       </p>
-      <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+      <dl className="mt-3 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 border-t border-slate-200 pt-2 text-sm">
         {rows.map(([term, detail]) => (
           <div key={term} className="contents">
             <dt className="text-slate-600">{term}</dt>

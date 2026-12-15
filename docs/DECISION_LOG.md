@@ -174,3 +174,18 @@ how are routine choices within D14 and O13.
   Granted, Not granted or Revoked badge, account results without “Select”, a
   two-column check page with no capability list until an account is picked, and
   plainer wording for “Current value” and the result’s age.
+
+## Plan descriptions, demo data and the check result (14 December 2026)
+
+Asked for by the owner.
+
+- **Plans have a read-only description**, saying who the plan is for rather than
+  listing features, so that it stays true when grants are edited. It is stored
+  beside the name (migration 003) and is not policy.
+- **The demo seed is written by hand** so that each plan gives at least what the
+  one below it gives, and overrides add to or take from the account’s plan.
+  Account 6 still shows every kind of case on one account. The zero grant is now
+  Free’s monthly exports, and account 7 shows a limit set to zero by an override.
+- **Only the demo’s generator version moved (to 2).** The acceptance seed is what
+  the benchmark runs on, and its bytes are unchanged.
+- **The check result leads with the resolved value** in large type, then why.
