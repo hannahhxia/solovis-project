@@ -566,7 +566,8 @@ T07 commit; benchmark rows are from `69bbbea`.
 | Q1.1 what the tests cover and why | Files above and their header comments; **open:** a written test strategy (M6-T01) |
 | Q2.2 another person can run and release | **Open:** M6-T01 and M6-T03 |
 | Q2.3 definition of done | `TASKS.md` section 11; **open:** the release checklist (M6, M8) |
-| S1 to S3, B1 | Not selected; no claim |
+| S3.1 two instances agree (added 14 December 2026) | `npm run test:s3`; [report](evidence/m7-t01/report.json), see M7-T01 below |
+| S1, S2, B1 | Not done; no claim |
 
 The selected design guarantees that `TASKS.md` asks this index to keep (test
 paths without a prefix are under `apps/api/test/`):
@@ -823,22 +824,28 @@ The benchmark rerun is a separate task. The tasks reopened by the later changes
 
 ## M7-T01 — two instances agree (S3)
 
+Commit `1293020`, macOS 14.4.1 arm64, Node 26.15.0: exit 0, 7 tests passed.
 `npm run test:s3` builds, initializes one demo database, starts two server
 processes on it and runs seven tests ([report](evidence/m7-t01/report.json)):
 
 - both give the same whole answer, matching the independent reference model, for
   all 360 account and capability pairs;
 - an edit made through either one is seen by both once acknowledged;
-- during 60 alternating edits, every answer matches the committed state at the
+- during 60 alternating plan edits (override edits are checked one at a time), every answer matches the committed state at the
   revision it reports, which is never older than the last acknowledged edit;
 - of two competing saves exactly one commits; with the database locked neither
   writes and both still answer;
 - both list the same history, holding exactly the accepted edits.
 
-Five runs in a row passed. As a check that it can fail, the second process was
+Five runs in a row passed before the review fixes. As a check that it can fail, the second process was
 pointed at a copy of the database: five of the seven tests failed (the two that
 involve no edit passed), and the change was then removed. One machine only; this
 says nothing about several hosts. Not part of `npm run verify` or CI.
+
+A separate agent reviewed `9a5d79c`: accept after fixes, all minor. It broke the
+built server in a copy (cached results, stale policy, a token check outside the
+write transaction) and the test failed each time. Its five findings are fixed in
+`1293020`, which was not reviewed again.
 
 ## Actual time
 
