@@ -22,6 +22,10 @@ describe('the optional cloud server', () => {
   it('installs the Node.js version the project pins', () => {
     expect(read('infra/cloud-init.sh')).toContain(`version=${read('.nvmrc').trim()}\n`);
     expect(read('infra/cloud-init.sh')).toContain('sha256sum --check --strict');
+    // The Ubuntu image lacks a library Node.js needs; found on the first real deploy.
+    expect(read('infra/cloud-init.sh')).toContain(
+      'install -y --no-install-recommends libatomic1\n',
+    );
     expect(read('infra/deploy.sh')).toContain('version="v$(cat .nvmrc)"\n');
   });
 
