@@ -861,12 +861,13 @@ section; the fixes were not reviewed again.
 
 ## M7-T05 — private cloud server (B1)
 
-Deployed once on 14 December 2026 and checked: [record](evidence/m7-t05/deployment.md).
-`infra/check.sh` 8 of 8 PASS on the server built at `a9d1e5f`. The first deploy
-failed on a missing system library, fixed in that commit. **Teardown is not yet
-done,** so M7-T05 is still in progress. Earlier, a separate agent reviewed
-`dba3fb3` (accept after fixes, nothing more open than approved); the later fixes
-were not reviewed again.
+[Record](evidence/m7-t05/deployment.md). Deployed on 14 December 2026; the first
+deploy failed on a missing system library, fixed in `a9d1e5f`. Then from a fresh
+clone at `781a873`, on a second temporary server: deployed, `infra/check.sh` 8 of
+8 PASS, and `terraform destroy` removed all 5 resources. The first server is kept.
+A separate agent reviewed `dba3fb3` (accept after fixes) and later `a9d1e5f`; the
+fixes to the first review were not reviewed again. **Ready for verification;** the
+owner decides.
 
 ## Actual time
 

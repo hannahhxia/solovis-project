@@ -30,4 +30,22 @@ Differences from `infra/README.md`: the SSH key was made without a passphrase (a
 throwaway key for this server), so `ssh-add` was not needed, and a saved plan was
 applied instead of answering `yes`.
 
-Not done: `terraform destroy` (teardown), and a second run from a clean checkout.
+Not done in that run: teardown, and a run from a clean checkout. Both follow.
+
+## Clean-clone deployment and teardown
+
+14 December 2026, on a second, temporary server beside the first (the owner keeps
+the first). A fresh `git clone` at `781a873`; the only file added was
+`infra/terraform.tfvars`.
+
+| Step | Result |
+| --- | --- |
+| `terraform init` | From the committed lock file. The provider came from the copy already downloaded on this machine (`-plugin-dir`), not the registry |
+| `terraform apply` | 5 added |
+| `infra/deploy.sh` | Passed first time: built on the server, database initialized (seed `fffc6410…`), running and ready |
+| `infra/check.sh` | 8 of 8 PASS |
+| `terraform destroy` | 5 destroyed; nothing left in the state |
+| AWS afterwards | The temporary instance `terminated`, its security group not found; one instance, key pair and security group of this project remain, the kept server's |
+
+Same machine, AWS account and SSH key as the first run. The first server was not
+destroyed.
