@@ -235,8 +235,9 @@ ignored `var/`.
 From a clean clone of the candidate commit: run the four setup commands,
 `npx playwright install chromium` and `npm run verify`; confirm CI passed on that
 commit; rerun the benchmark on that exact commit; review security advisories for
-the dependencies, Node and SQLite; record the commit and results in the evidence
-index; then tag it. The release checklist is in `TASKS.md` (M6-T03, M8).
+the dependencies, Node and SQLite; then tag the benchmarked commit. Record the
+commit and results in the evidence index in a later, documents-only commit. The
+release checklist is in `TASKS.md` (M6-T03, M8).
 
 ## Optional cloud server
 

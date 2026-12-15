@@ -1,6 +1,6 @@
 /**
  * Trace schema v2, written by capture (`benchmarks/load`) and read by the
- * checker (D18 O23, O26; DECISIONS "M5 plan and trace version 2"). JSON Lines:
+ * checker (D18 O23, O26; the working decision log before commit 0c49701). JSON Lines:
  * one header, then one initial record, then one record per request in any
  * order, then one final record.
  *

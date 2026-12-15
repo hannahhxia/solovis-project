@@ -224,13 +224,25 @@ test('a feature grant can be added and removed from the keyboard alone', async (
   const remove = row(page, key).getByRole('button', { name: 'Remove grant' });
   await expect(remove).toBeVisible();
   await expect(remove).not.toBeFocused();
+  await expect(row(page, key).locator(':focus')).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(row(page, key).getByRole('button', { name: 'Confirm removal' })).toHaveCount(0);
   expect(await stored(page, 'plans', 'free', key)).toMatchObject({ value: true });
 
+  // The removal opens on Cancel, so a second Enter backs out of it.
+  const confirm = row(page, key).getByRole('button', { name: 'Confirm removal' });
   await tabTo(page, remove);
   await page.keyboard.press('Enter');
-  await tabTo(page, row(page, key).getByRole('button', { name: 'Confirm removal' }));
+  await expect(row(page, key).getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(confirm).toHaveCount(0);
+  await expect(row(page, key).locator(':focus')).toHaveCount(1);
+  expect(await stored(page, 'plans', 'free', key)).toMatchObject({ value: true });
+
+  await tabTo(page, remove);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Shift+Tab');
+  await expect(confirm).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(current(page, key)).toHaveText('Current value: Not granted');
   expect(await stored(page, 'plans', 'free', key)).toBeNull();

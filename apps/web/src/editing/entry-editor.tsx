@@ -60,9 +60,11 @@ function useKeepFocus(phase: EntryEditorState['phase'], doubtful: boolean) {
     if (within === null || !held.current || phase.name === 'saving') return;
     const active = document.activeElement;
     if (active !== null && active !== document.body && !within.contains(active)) return;
-    // Never onto a removal by itself: pressing Enter again would open and confirm it.
+    // Never onto a removal, and a removal opens on its Cancel: pressing Enter again
+    // must not be able to open and confirm one.
     const safe = 'input,select,button:not(:disabled):not([data-removes])';
-    (within.querySelector<HTMLElement>(safe) ?? within).focus();
+    const cancel = within.querySelector<HTMLElement>('[data-cancels-removal]');
+    (cancel ?? within.querySelector<HTMLElement>(safe) ?? within).focus();
   }, [controls, phase.name]);
   const onFocus = () => {
     held.current = true;
@@ -412,7 +414,13 @@ function Form({ capability, target, draft, editor }: ControlsProps & { readonly 
         <button type="submit" className={PRIMARY} disabled={saving || actor === null}>
           {saving ? 'Saving…' : label}
         </button>
-        <button type="button" className={BUTTON} disabled={saving} onClick={editor.cancel}>
+        <button
+          type="button"
+          data-cancels-removal={removing ? true : undefined}
+          className={BUTTON}
+          disabled={saving}
+          onClick={editor.cancel}
+        >
           Cancel
         </button>
       </div>

@@ -43,7 +43,7 @@ This is the single index of verification evidence (AGENTS.md §5; TASKS.md §1 a
 | M0-T05 canonical integer, reason and query helpers | `helpers.test.ts` (fast-check properties) | E1 | 59 tests pass: exact safe-integer round trip; no rounding above 2^53−1; canonical spelling only; path builders reject non-identifiers | [m0-t05-shared-contracts.md](evidence/m0-t05-shared-contracts.md) | `5d784e4`, `74b7df5` | Approved by owner 2026-12-13 |
 | M0-T05 source resolution without `dist` | `rm -rf packages/shared/dist`; shared tests; `npm run typecheck` | E1 | 669/669 pass; typecheck exit 0 | [m0-t05-shared-contracts.md](evidence/m0-t05-shared-contracts.md) | `5d784e4`, `74b7df5` | Approved by owner 2026-12-13 |
 | M0-T05 full gate | `npm run verify` | E1 | exit 0; Vitest 8 files / 730 tests; ESLint 0 problems | [m0-t05-shared-contracts.md](evidence/m0-t05-shared-contracts.md) | `5d784e4`, `74b7df5` | Approved by owner 2026-12-13 |
-| M0 independent review | Fresh-context review agent over the M0 batch | E1 | Recommended **corrections required**: F1–F2 Medium, F3–F7 Low, F8–F9 Info. F1–F7 corrected (F6 startup constant deferred to M1-T04); F8 contract additions approved by the owner with clarifications (DECISIONS.md); F9 commit email still open. The gate audit then re-checked the corrections | Evidence reports for T01, T03, T04, T05 | `c112e8b`–`74b7df5` | F8 approved by owner; F9 open |
+| M0 independent review | Fresh-context review agent over the M0 batch | E1 | Recommended **corrections required**: F1–F2 Medium, F3–F7 Low, F8–F9 Info. F1–F7 corrected (F6 startup constant deferred to M1-T04); F8 contract additions approved by the owner with clarifications (working decision log, in Git history); F9 commit email still open. The gate audit then re-checked the corrections | Evidence reports for T01, T03, T04, T05 | `c112e8b`–`74b7df5` | F8 approved by owner; F9 open |
 | M0-T02 strict install-script policy | `npm ci` in a throwaway copy, with and without the recorded denials | E1 | exit 0 with denials (SQLite 3.54.1 loads); exit 1 `ESTRICTALLOWSCRIPTS` without them | [m0-t02 report](evidence/m0-t02-runtime-and-dependencies.md) | `676b033` | Owner approved policy |
 | M0-T05 owner clarifications (Unicode, timeout outcome) | `npx vitest run packages/shared` | E1 | 707/707; unpaired surrogates rejected; mutation timeout may be `unknown` | [m0-t05-shared-contracts.md](evidence/m0-t05-shared-contracts.md) | `8b0ef96` | Owner approved contract |
 | M0 gate audit (AGENT_PROMPTS §4) | Independent agent at `2363fe2`, in a clone: `npm ci --offline`, `verify` (768 tests), `verify:negative` 7/7, `test:coverage`, probes, `npm audit` and signatures, action SHAs | E1 | **Recommends PASS, subject to owner approval.** Linux x64 and CI accepted by the gate wording as explicitly pending. Findings: (1) Medium, four oracle loader bypasses, since fixed and not re-audited; (2) Low, `dev`/`start` commands not implemented; (3) Low, stale records, since fixed | This index | `2363fe2` | Approved by owner 2026-12-13 |
@@ -413,7 +413,7 @@ were settled. Those fixes (`a164a48`), the `--correctness-only` option
 Limits: no Linux x64 run; the checker assumes one serialized writer and treats an
 unknown edit outcome as invalid evidence; it does not judge the 2 s deadline,
 coverage minima or catalog tables (the report judges the first two); the load
-client is `node:http`, not the `fetch` that O23 names (see the decision log).
+client is `node:http`, not the `fetch` that O23 names (see the working decision log, in Git history: `git show 0c49701^:docs/DECISION_LOG.md`).
 
 ## M5-T01 to T05 decision
 
@@ -563,11 +563,12 @@ T07 commit; benchmark rows are from `69bbbea`.
 | Q2 enforced quality | `npm run verify`, `verify:negative`, `.github/workflows/ci.yml` |
 | R3.4 first README line | `npm run check:readme`, `tests/tooling/readme-first-line.test.ts` |
 | R3.1 to R3.3, R3.5 to R3.7 | `README.md`, `DECISIONS.md`, Git history, time below; **open:** sending the repository link (M8) |
-| Q1.1 what the tests cover and why | Files above and their header comments; **open:** a written test strategy (M6-T01) |
-| Q2.2 another person can run and release | **Open:** M6-T01 and M6-T03 |
-| Q2.3 definition of done | `TASKS.md` section 11; **open:** the release checklist (M6, M8) |
+| Q1.1 what the tests cover and why | Files above, their header comments and README “What the tests cover, and why” |
+| Q2.2 another person can run and release | README “Run it” and “Releasing”; clean-checkout records (M6-T03, M8-T01 below) |
+| Q2.3 definition of done | `TASKS.md` section 11 and README “Releasing”; **open:** the final release (M8) |
 | S3.1 two instances agree (added 14 December 2026) | `npm run test:s3`; [report](evidence/m7-t01/report.json), see M7-T01 below |
-| S1, S2, B1 | Not done; no claim |
+| S1, S2 | Not done; no claim |
+| B1 | Private server defined in `infra/`; [record](evidence/m7-t05/deployment.md), see M7-T05 below |
 
 The selected design guarantees that `TASKS.md` asks this index to keep (test
 paths without a prefix are under `apps/api/test/`):
@@ -696,7 +697,7 @@ the exact final commit, final CI, tag, reviewer access, and sending the link
 
 ## Owner UI fixes after M6-T03 was marked ready
 
-The owner asked for eleven changes (listed in the decision log). Ten are screen
+The owner asked for eleven changes (listed in the working decision log, in Git history: `git show 0c49701^:docs/DECISION_LOG.md`). Ten are screen
 changes; one changes the account detail response. They touch verified M3-T01 and
 M4 work, so those tasks are back to Ready for verification. `9494076` is no
 longer the core candidate, so M6-T03 is back to In progress.
@@ -883,6 +884,18 @@ advisory page are fixed in 3.54.0 or earlier. 3.55.0 exists; `better-sqlite3`
 **Not done:** the final commit is not frozen; no CI run on it; no benchmark on it;
 no tag; the cloud server has not been redeployed with it.
 
+## Final review before release (14 December 2026)
+
+A separate agent reviewed `5b06ea2`, including what had not been reviewed before:
+accept after fixes. It re-ran `npm run verify`, `verify:negative` (8 PASS) and
+`test:s3` on a fresh clone. Fixed afterwards, and not reviewed again: a removal
+now opens on Cancel, so two presses of Enter cannot carry it through; the focus
+test; stale rows here; dangling references to the removed decision log; the order
+of tagging in the README. **Open, for the owner:** the repository’s default branch
+is `m0-foundation`; `DECISIONS.md` (length, the OpenAPI and 500-account cuts, two
+statements about how agents were directed); D19 and `TASKS.md` still say only
+cut 1 is applied; D14 does not list `route_not_found` or `unsupported_media_type`.
+
 ## Reopened tasks — owner approval (14 December 2026)
 
 The owner approved M1-T02, T04, T05, T06, M3-T01 and M4-T01 to T07 as Verified
@@ -906,4 +919,5 @@ M5-T01 to T05, including review and fixes: commits from 13:19 to 14:31 on 14 Dec
 M5-T06 to M6-T02: commits continue to the evening of 14 December 2026. Over the
 whole implementation, counting gaps of up to 45 minutes between commits, about 14
 hours of activity including agent runs and waits; planning before the first
-commit is not included. Accepted by the owner with M6-T02.
+commit is not included. Accepted by the owner with M6-T02. Counted the same way
+after the later work that day, it is about 17 hours, the figure in `DECISIONS.md`.
