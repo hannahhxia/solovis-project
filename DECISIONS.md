@@ -95,9 +95,8 @@ and an accessibility pass.
 - **Metering and unlimited values.** Metering needs usage events and counters.
   Unlimited values need a separate representation and agreement with callers
   about how to enforce them.
-- **OpenAPI and a 500-account benchmark.** Shared schemas and contract tests
-  already describe and exercise the API. A second benchmark would add a run
-  and report while leaving the 100,000-account acceptance target unchanged.
+- **500-account benchmark.** A second benchmark would add a run and report
+  while leaving the 100,000-account acceptance target unchanged.
 
 ## Optional work done
 
