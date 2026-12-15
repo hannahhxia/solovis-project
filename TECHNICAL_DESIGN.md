@@ -699,4 +699,4 @@ Include discoverable tests and rationale, runnable evidence for claims that cann
 
 - v0.8.5 — Owner approved, after trying the app: the account detail response carries each capability’s current value from the evaluation resolver (D14), and the identity picker starts on the first configured identity instead of offering None (O13).
 
-- v0.8.6 — Owner approved: plans carry a read-only description (D13, D14, migration 003), and the demo seed (generator version 2) is written so that its plans step up from Free to Enterprise. The acceptance seed is byte-for-byte unchanged, at generator version 1.
+- v0.8.6 — Owner approved: plans carry a read-only description (D13, D14, migration 003), and the demo seed (generator version 3) is written so that its plans step up from Free to Enterprise. The acceptance seed is byte-for-byte unchanged, at generator version 1.

@@ -62,7 +62,7 @@ test('a saved edit whose answer is lost is unknown, and is not sent again', asyn
 });
 
 test('an edit that never arrives is unknown until the person sends it again', async ({ page }) => {
-  const key = 'users.max';
+  const key = 'exports.monthly';
   const url = `**/v1/plans/free/grants/${key}`;
   const sent = editsFrom(page);
   await page.goto('/plans/free');

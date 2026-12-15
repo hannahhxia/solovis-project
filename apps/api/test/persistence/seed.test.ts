@@ -30,7 +30,7 @@ function fresh(name: string) {
 const EXPECTED: [Profile, string, Record<string, number>][] = [
   [
     'demo',
-    '68ac1236a5026abd20a5ce31c9f582e2da3cdea102699914d0aa9ba33e8dc335',
+    'fffc641098515b7b6d19991bf094fb42c8e21594087f74ad4d7ecc37213cd304',
     { plans: 3, capabilities: 9, accounts: 40, plan_grants: 19, account_overrides: 24 },
   ],
   [
@@ -147,7 +147,8 @@ describe.each(EXPECTED)('%s profile', (profile, fingerprint, counts) => {
       for (const type of ['boolean', 'integer', 'enum'])
         expect(seen).toContain(`${source} ${type}`);
     }
-    expect(manifest.planGrants.some(([, , value]) => value === 0)).toBe(true);
+    // The demo shows zero only as an override: each of its plans gives a real limit.
+    expect(manifest.planGrants.some(([, , value]) => value === 0)).toBe(profile === 'acceptance');
     expect(manifest.overrides.some((o) => o[2] === 'grant' && o[3] === 0)).toBe(true);
   });
 

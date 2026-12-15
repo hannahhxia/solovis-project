@@ -5,12 +5,12 @@ import { current, expect, history, row, setValue, test, choose } from './support
 test('adds, changes and removes a plan grant, and it stays after a reload', async ({ page }) => {
   await page.goto('/plans');
   await page.getByRole('link', { name: 'Free' }).click();
-  await expect(current(page, 'users.max')).toHaveText('Current value: Not granted');
+  await expect(current(page, 'exports.monthly')).toHaveText('Current value: Not granted');
 
   // A new entry is answered 201, which must read as saved.
-  await setValue(page, 'users.max', '25', /^Add grant/);
-  await expect(row(page, 'users.max').getByText('Saved.')).toBeVisible();
-  await expect(current(page, 'users.max')).toHaveText('Current value: 25');
+  await setValue(page, 'exports.monthly', '25', /^Add grant/);
+  await expect(row(page, 'exports.monthly').getByText('Saved.')).toBeVisible();
+  await expect(current(page, 'exports.monthly')).toHaveText('Current value: 25');
 
   // A reason that would run as markup if it were not shown as text.
   const reason = '<img src=x onerror=alert(1)>';
@@ -19,23 +19,23 @@ test('adds, changes and removes a plan grant, and it stays after a reload', asyn
     dialogs.push(dialog.message());
     void dialog.dismiss();
   });
-  await row(page, 'users.max').getByRole('button', { name: 'Edit' }).click();
-  await row(page, 'users.max').getByLabel('Value').fill('0');
-  await row(page, 'users.max').getByLabel('Reason (optional)').fill(reason);
-  await row(page, 'users.max').getByRole('button', { name: 'Save' }).click();
-  await expect(current(page, 'users.max')).toHaveText('Current value: 0');
-  await expect(history(page).first()).toContainText('Changed users.max: 25 → 0');
+  await row(page, 'exports.monthly').getByRole('button', { name: 'Edit' }).click();
+  await row(page, 'exports.monthly').getByLabel('Value').fill('0');
+  await row(page, 'exports.monthly').getByLabel('Reason (optional)').fill(reason);
+  await row(page, 'exports.monthly').getByRole('button', { name: 'Save' }).click();
+  await expect(current(page, 'exports.monthly')).toHaveText('Current value: 0');
+  await expect(history(page).first()).toContainText('Changed exports.monthly: 25 → 0');
   await expect(history(page).first()).toContainText(`Reason: ${reason}`);
   await expect(page.locator('img')).toHaveCount(0);
   expect(dialogs).toEqual([]);
   await page.reload();
-  await expect(current(page, 'users.max')).toHaveText('Current value: 0');
+  await expect(current(page, 'exports.monthly')).toHaveText('Current value: 0');
 
-  await row(page, 'users.max').getByRole('button', { name: 'Remove grant' }).click();
-  await row(page, 'users.max').getByRole('button', { name: 'Confirm removal' }).click();
-  await expect(current(page, 'users.max')).toHaveText('Current value: Not granted');
+  await row(page, 'exports.monthly').getByRole('button', { name: 'Remove grant' }).click();
+  await row(page, 'exports.monthly').getByRole('button', { name: 'Confirm removal' }).click();
+  await expect(current(page, 'exports.monthly')).toHaveText('Current value: Not granted');
   await expect(history(page)).toHaveCount(3);
-  await expect(history(page).first()).toContainText('Removed users.max: 0 → Not granted');
+  await expect(history(page).first()).toContainText('Removed exports.monthly: 0 → Not granted');
 });
 
 test('searches and pages through accounts', async ({ page }) => {

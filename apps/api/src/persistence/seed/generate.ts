@@ -18,7 +18,7 @@ import {
 } from './manifest.js';
 
 /** Per profile, so that changing the demo leaves the benchmark’s data as it was. */
-export const GENERATOR_VERSIONS = { demo: '2', acceptance: '1' } as const;
+export const GENERATOR_VERSIONS = { demo: '3', acceptance: '1' } as const;
 export const SEED = 20261213;
 
 export const PROFILES = {
@@ -85,8 +85,8 @@ const DEMO_CAPABILITIES: [string, Capability['type'], string, string[]?][] = [
   ['api.access', 'boolean', 'Use the public API'],
   ['sso.enabled', 'boolean', 'Single sign-on'],
   ['portfolios.max', 'integer', 'Portfolios allowed'],
-  ['exports.monthly', 'integer', 'Exports included each month'],
   ['users.max', 'integer', 'Named users allowed'],
+  ['exports.monthly', 'integer', 'Exports included each month'],
   ['support.tier', 'enum', 'Support level', ['community', 'standard', 'priority']],
   ['data.refresh', 'enum', 'Data refresh cadence', ['daily', 'hourly', 'realtime']],
   ['region.hosting', 'enum', 'Hosting region', ['us', 'eu', 'apac']],
@@ -101,7 +101,7 @@ const DEMO_PLAN_DESCRIPTIONS: Readonly<Record<string, string>> = {
 const DEMO_GRANTS: Readonly<Record<string, Readonly<Record<string, BenefitValue>>>> = {
   free: {
     'portfolios.max': 3,
-    'exports.monthly': 0,
+    'users.max': 3,
     'support.tier': 'community',
     'data.refresh': 'daily',
   },
@@ -201,7 +201,8 @@ export function generateSeed(profile: Profile): Seed {
   const hotPlanId = 'pro';
   const controlPlanId = 'free';
   const hotCapabilityKey = keyOfType('integer', 0);
-  const zeroCapabilityKey = keyOfType('integer', 1);
+  // The demo's zero is monthly exports, which its Free plan does not include.
+  const zeroCapabilityKey = keyOfType('integer', demo ? 2 : 1);
   // Something the control plan grants: the demo's Free plan grants no feature.
   const controlCapabilityKey = demo ? keyOfType('enum', 0) : keyOfType('boolean', 0);
   const revokedCapabilityKey = keyOfType('enum', 0);
@@ -321,8 +322,8 @@ export function generateSeed(profile: Profile): Seed {
       overrideGrant: { accountId: accountId(2), capabilityKey: deniedCapabilityKey },
       overrideRevoke: { accountId: accountId(1), capabilityKey: revokedCapabilityKey },
       defaultDeny: { accountId: accountId(3), capabilityKey: deniedCapabilityKey },
-      // In the demo the zero is on the Free plan, which is the control account’s.
-      zeroGrant: { accountId: accountId(demo ? 5 : 3), capabilityKey: zeroCapabilityKey },
+      // In the demo the zero is account 7’s own override; no demo plan grants one.
+      zeroGrant: { accountId: accountId(demo ? 7 : 3), capabilityKey: zeroCapabilityKey },
     },
     byType: Object.fromEntries(
       matrixKeys.map(({ type, grant: granted, revoke, absent }) => [

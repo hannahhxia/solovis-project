@@ -64,7 +64,7 @@ The demo seed is deterministic, so these are the same on every fresh database.
    | Account | Capability | What it shows |
    | --- | --- | --- |
    | `acct_000003` | `portfolios.max` | Allowed 25, from the `pro` plan |
-   | `acct_000005` | `exports.monthly` | Allowed with a limit of 0: zero is a grant |
+   | `acct_000007` | `exports.monthly` | Allowed with a limit of 0: zero is a grant |
    | `acct_000003` | `api.access` | Denied by default: nothing grants it |
    | `acct_000002` | `api.access` | Granted by an override |
    | `acct_000001` | `support.tier` | Revoked by an override |

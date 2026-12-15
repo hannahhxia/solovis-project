@@ -15,7 +15,7 @@ export class DatabaseNotReadyError extends Error {
 
 // Manifest digests for each profile’s generator version. Validate identity without regenerating or scanning policy.
 const SEED_FINGERPRINTS: Readonly<Record<Profile, string>> = {
-  demo: '68ac1236a5026abd20a5ce31c9f582e2da3cdea102699914d0aa9ba33e8dc335',
+  demo: 'fffc641098515b7b6d19991bf094fb42c8e21594087f74ad4d7ecc37213cd304',
   acceptance: '93ba624894ab67bb725f5b6f2e7df9e7ad5fcbb3898598e760a3f8f859c20f53',
 };
 

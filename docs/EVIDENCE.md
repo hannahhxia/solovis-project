@@ -774,6 +774,14 @@ Left for the owner to decide:
 - account 39 revokes Free’s export limit of zero, which takes nothing away;
 - a blank plan description would be served as blank (nothing can write one).
 
+## Free plan user limit — not tested
+
+At the owner’s request the Free plan now gives three named users and no monthly
+exports (demo generator version 3, fingerprint `fffc6410…`; the acceptance
+fingerprint is unchanged). Expected values in the tests and the README were
+updated, but **no test was run**, at the owner’s request, and there was no review.
+The results above are for the earlier demo seed.
+
 ## Actual time
 
 M0 implementation, review, corrections and gate audit: about 1.75 hours of elapsed session time on 13 December 2026, from about 18:00 to 19:45 EST, including the gate audit and waits for the owner. This excludes planning done before the session and owner time.

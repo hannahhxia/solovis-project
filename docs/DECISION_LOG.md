@@ -184,8 +184,8 @@ Asked for by the owner.
   beside the name (migration 003) and is not policy.
 - **The demo seed is written by hand** so that each plan gives at least what the
   one below it gives, and overrides add to or take from the account’s plan.
-  Account 6 still shows every kind of case on one account. The zero grant is now
-  Free’s monthly exports, and account 7 shows a limit set to zero by an override.
+  Account 6 still shows every kind of case on one account. Free gives three named
+  users and no monthly exports; the zero grant is account 7’s export override.
 - **Only the demo’s generator version moved (to 2).** The acceptance seed is what
   the benchmark runs on, and its bytes are unchanged.
 - **The check result leads with the resolved value** in large type, then why.
