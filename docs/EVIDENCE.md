@@ -893,8 +893,8 @@ now opens on Cancel, so two presses of Enter cannot carry it through; the focus
 test; stale rows here; dangling references to the removed decision log; the order
 of tagging in the README. **Open, for the owner:** the repository’s default branch
 is `m0-foundation`; `DECISIONS.md` (length, the OpenAPI and 500-account cuts, two
-statements about how agents were directed); D19 and `TASKS.md` still say only
-cut 1 is applied; D14 does not list `route_not_found` or `unsupported_media_type`.
+statements about how agents were directed). D19, `TASKS.md` and D14 were then
+brought up to date at the owner’s request (design v0.8.10).
 
 ## Reopened tasks — owner approval (14 December 2026)
 

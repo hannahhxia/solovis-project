@@ -973,14 +973,14 @@ These are selected design guarantees, not additional Solovis requirements. Keep 
 
 ## 9. Approved scope reduction mapping
 
-Only the human owner may approve additional D19 cuts, in sequence and as actual remaining time requires; agents may propose cuts with evidence. Do not invent a budget. Record actual cuts in DECISIONS and preserve all canonical evidence. No cuts beyond item 1 are applied by this plan.
+Only the human owner may approve additional D19 cuts, in sequence and as actual remaining time requires; agents may propose cuts with evidence. Do not invent a budget. Record actual cuts in DECISIONS and preserve all canonical evidence. This plan applied item 1; the owner later approved item 4 (M3-T06, 14 December 2026). Items 2, 3 and 5 are not applied.
 
 | Order | Approved reduction | Impacted tasks | Non-negotiable remainder |
 |---|---|---|---|
 | 1 (already applied) | Drop secondary 500-account acceptance/illustrative benchmark | M1-T05, M2-T05, M5-T02/T06 | Exploratory small fixtures remain allowed; only 100k acceptance workload. |
 | 2 | Reduce outcome-unknown UI to one refreshed state | M4-T02/T03/T04/T07 | Actual refresh before label, refresh failure distinguished, no blind retry, server classification unchanged. |
 | 3 | Drop additional Sec-Fetch-Site check | M3-T05, M5-T07 | Retain Host, Origin, strict JSON, no permissive CORS and corresponding security tests. |
-| 4 | Drop optional OpenAPI | M3-T06 | Shared schema contracts and actual response/API verification remain. |
+| 4 (applied) | Drop optional OpenAPI | M3-T06 | Shared schema contracts and actual response/API verification remain. |
 | 5 | Reduce browser matrix to three R7 flows and conflict review | M4-T07, M5-T07/T08 | Keep every AC and additional guarantee supported through other suitable tests/demos, real Chromium smoke. |
 
 Never cut the independent checker, zero-incorrect-decisions guarantee, complete request accounting, atomicity, or canonical AC evidence. If performance cannot meet documented targets, use M2 escalation rather than silently redefine success. Do not cut S3 verification if claiming S3; simply omit the optional claim and work if needed.
