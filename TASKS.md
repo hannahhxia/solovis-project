@@ -82,7 +82,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M7-T02 | Reassess outage stretch independently (S2) | M7-T01 | Small | Conditional | [ ] Deferred |
 | M7-T03 | Reassess cloud bonus independently (B1) | M7-T01 | Small | Conditional | [x] Verified |
 | M7-T04 | Implement and verify approved outage design (S2) | M7-T02 | Large | Conditional | [ ] Deferred |
-| M7-T05 | Implement and verify approved cloud deployment (B1) | M7-T03 | Large | Conditional | [ ] Ready for verification |
+| M7-T05 | Implement and verify approved cloud deployment (B1) | M7-T03 | Large | Conditional | [x] Verified |
 | M8-T01 | Verify final committed release and scope disposition | M6-T03 | Medium | Core | [ ] Not started |
 | M8-T02 | Prepare reviewer access and submit repository link | M8-T01 | Small | Core | [ ] Not started |
 

@@ -866,8 +866,9 @@ deploy failed on a missing system library, fixed in `a9d1e5f`. Then from a fresh
 clone at `781a873`, on a second temporary server: deployed, `infra/check.sh` 8 of
 8 PASS, and `terraform destroy` removed all 5 resources. The first server is kept.
 A separate agent reviewed `dba3fb3` (accept after fixes) and later `a9d1e5f`; the
-fixes to the first review were not reviewed again. **Ready for verification;** the
-owner decides.
+fixes to the first review were not reviewed again. **Verified:** on 14 December 2026
+the owner approved M7-T05 (“Yes, record it”), with those limits and those in the
+record.
 
 ## Actual time
 
