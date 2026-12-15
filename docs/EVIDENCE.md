@@ -925,7 +925,15 @@ recomputed the rate and latency, and found zero decision mismatches across
   omits the OpenAPI and 500-account cuts, and is at or slightly over two pages.
   This audit is the agent’s own, not an independent one.
 
-**Not done:** no tag; the cloud server runs an earlier commit.
+**Reviewer shortcuts (after the tag):** `npm run demo`, `check` and `check:all` were
+added in `package.json` and `scripts/demo.ts`. On a fresh clone, `npm ci` exit 0 and
+`npm run check:all` exit 0 (verify with 2,115 tests including the new script-name
+test and 18 browser tests, 8 negative checks, 7 S3 tests); `npm run demo` served
+the page and an evaluation on a new database, then reused that database on a second
+run, and Ctrl-C stopped it. CI on this commit is not yet seen. The application and
+benchmark code are unchanged from `8832d5d`.
+
+**Not done:** the cloud server runs an earlier commit.
 
 ## Final review before release (14 December 2026)
 

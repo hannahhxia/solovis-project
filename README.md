@@ -27,7 +27,8 @@ not built. See
 - **Linux CI:** passed at `8832d5d`, the benchmarked commit.
 - **Release candidate:** `8832d5d` passed CI, the benchmark and a fresh-clone run
   on the reference Mac ([record](docs/EVIDENCE.md)). Later commits change
-  documents only.
+  documents and add the shortcut scripts (`npm run demo`, `check`, `check:all`);
+  the application and benchmark code are unchanged.
 
 ## Run it
 
@@ -41,12 +42,12 @@ npm ci
 ```
 
 ```bash
-npm run db:init
+npm run demo
 ```
 
-```bash
-npm run build
-```
+`demo` builds, creates the demo database only if there is none (it never replaces
+one), and starts the server. To do each step yourself, run `npm run db:init`,
+`npm run build` and `npm start`.
 
 Startup requires a database with this build’s schema and seed identity. If you
 have an incompatible database, set `ENTITLEMENTS_DB_PATH` to a new file before
@@ -58,7 +59,7 @@ npm start
 ```
 
 Open <http://127.0.0.1:3000>. Stop with Ctrl-C. `ENTITLEMENTS_PORT` changes the
-port. Dependency install scripts are blocked on purpose; `better-sqlite3` ships
+port (it applies to `npm run demo` too). Dependency install scripts are blocked on purpose; `better-sqlite3` ships
 prebuilt binaries.
 
 ## A short walkthrough
@@ -110,12 +111,13 @@ back edit is never visible; if the outcome of a write cannot be established the 
 ## Verify it
 
 ```bash
-npx playwright install chromium
+npm run check
 ```
 
-```bash
-npm run verify
-```
+`check` installs the Chromium browser, then runs `npm run verify`. For the whole
+set of checks in one go, `npm run check:all` adds `verify:negative` and `test:s3`
+(a few minutes more). Without the shortcut: `npx playwright install chromium`,
+then `npm run verify`.
 
 `verify` is the same gate CI runs: README first line, formatting, types, lint,
 unit, integration, property and process tests, SQLite and parser probes, build and

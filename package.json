@@ -35,7 +35,10 @@
     "check:readme": "node scripts/check-readme-first-line.ts",
     "probes": "node scripts/probes/sqlite-compat.ts && node scripts/probes/json-source-parser.ts && node scripts/probes/stack-smoke.ts",
     "verify": "npm run check:readme && npm run format:check && npm run typecheck && npm run lint && npm test && npm run probes && npm run build && npm run test:smoke",
-    "verify:negative": "node scripts/tooling/verify-negative-checks.ts"
+    "verify:negative": "node scripts/tooling/verify-negative-checks.ts",
+    "demo": "node scripts/demo.ts",
+    "check": "playwright install chromium && npm run verify",
+    "check:all": "npm run check && npm run verify:negative && npm run test:s3"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
