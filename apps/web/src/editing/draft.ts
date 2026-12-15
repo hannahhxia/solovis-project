@@ -36,7 +36,7 @@ export function draftFrom(entry: Entry | null, action?: 'remove'): Draft {
   };
 }
 
-export type Built =
+type Built =
   { readonly ok: true; readonly edit: Edit } | { readonly ok: false; readonly message: string };
 
 type Value = { ok: true; value: BenefitValue } | { ok: false; message: string };

@@ -28,12 +28,10 @@ export type Phase =
   | { readonly name: 'viewing' }
   | { readonly name: 'editing'; readonly draft: Draft; readonly problem: string | null }
   | { readonly name: 'saving'; readonly draft: Draft }
-  /** `entry` is what the server confirmed, shown until a fresh read replaces it. */
   | {
       readonly name: 'saved';
       readonly save: number;
       readonly changed: boolean;
-      readonly entry: Entry | null;
       readonly refresh: 'pending' | 'done' | 'failed';
     }
   | { readonly name: 'conflict'; readonly draft: Draft }
@@ -176,7 +174,6 @@ export function useEntryEditor(
           name: 'saved',
           save: number,
           changed: result.changed,
-          entry: result.entry,
           refresh: 'pending',
         });
         await refreshSaved(number);

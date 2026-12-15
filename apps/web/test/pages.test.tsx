@@ -261,6 +261,7 @@ describe('account search', () => {
     click('Next page');
     // Loading: the same button keeps the keyboard, and cannot skip a page.
     expect(document.activeElement).toBe(next);
+    expect(next.hasAttribute('disabled')).toBe(false);
     click('Next page');
     expect(urls(server)).toHaveLength(2);
     expect(urls(server).at(-1)).toBe('/v1/accounts?limit=20&offset=20');

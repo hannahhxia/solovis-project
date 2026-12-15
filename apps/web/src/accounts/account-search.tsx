@@ -11,7 +11,7 @@ import { useRead } from '../api/use-read';
 import { Loaded } from '../reading';
 import { Empty } from '../states';
 
-export const SEARCH_DELAY_MS = 250;
+const SEARCH_DELAY_MS = 250;
 
 function PageButton({
   off,

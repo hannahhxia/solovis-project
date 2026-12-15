@@ -13,7 +13,7 @@ import {
 import type { Draft, Target } from './draft';
 import { useEntryEditor, type EntryEditorState, type Refresh } from './use-entry-editor';
 
-export interface EntryEditorProps {
+interface EntryEditorProps {
   readonly capability: Capability;
   readonly target: Target;
   /** As last read by the page. */

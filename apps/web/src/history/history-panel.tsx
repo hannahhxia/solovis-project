@@ -12,7 +12,7 @@ import type { HistoryPanelProps } from '../history-contract';
 import { describeFailure, Loaded } from '../reading';
 import { Empty, Failure } from '../states';
 
-export const HISTORY_PAGE = 20;
+const HISTORY_PAGE = 20;
 
 const BUTTON = 'rounded border border-slate-500 bg-white px-3 py-1 aria-disabled:opacity-50';
 const OPERATIONS = { create: 'Created', update: 'Changed', delete: 'Removed' } as const;
