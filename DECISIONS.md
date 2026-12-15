@@ -84,9 +84,9 @@ and an accessibility pass.
 
 ## Left out
 
-- **Time-based entitlements (S1).** Scheduling and expiry would require rules
+- **Time-based entitlements.** Scheduling and expiry would require rules
   for overlapping effective periods and tests for decisions at each boundary.
-- **Outage evaluation (S2).** Serving cached policy needs a freshness limit and
+- **Outage evaluation.** Serving cached policy needs a freshness limit and
   recovery rules. A stale answer could let an account use a revoked capability.
 - **Catalog and account administration, plus bulk edits.** The seeded catalog
   supports the individual edit workflows. Creating and deleting records would
@@ -98,7 +98,7 @@ and an accessibility pass.
 
 ## Optional work done
 
-**Agreement across instances (S3).** `npm run test:s3` shows it for two processes
+**Agreement across instances.** `npm run test:s3` shows it for two processes
 on one database and one machine, which says nothing about scaling across
 machines.
 
