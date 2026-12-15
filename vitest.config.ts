@@ -1,5 +1,5 @@
 import { defaultClientConditions, defaultServerConditions } from 'vite';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // Unit, property, integration and tooling tests. Browser workflows (Playwright)
 // and the sustained benchmark have their own entry points (O28).
@@ -21,6 +21,8 @@ export default defineConfig({
       'tests/**/*.test.ts',
       'benchmarks/**/*.test.ts',
     ],
+    // Needs the built server: `npm run test:s3`.
+    exclude: [...configDefaults.exclude, 'tests/s3/**'],
     environment: 'node',
     allowOnly: false,
     passWithNoTests: false,

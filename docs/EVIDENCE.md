@@ -821,6 +821,25 @@ M6”). Not recorded here at that time: a CI result for `79d3ef1` or `21453fe`.
 The benchmark rerun is a separate task. The tasks reopened by the later changes
 (M1-T02, T04, T05, T06, M3-T01 and M4-T01 to T07) are unchanged by this entry.
 
+## M7-T01 — two instances agree (S3)
+
+`npm run test:s3` builds, initializes one demo database, starts two server
+processes on it and runs seven tests ([report](evidence/m7-t01/report.json)):
+
+- both give the same whole answer, matching the independent reference model, for
+  all 360 account and capability pairs;
+- an edit made through either one is seen by both once acknowledged;
+- during 60 alternating edits, every answer matches the committed state at the
+  revision it reports, which is never older than the last acknowledged edit;
+- of two competing saves exactly one commits; with the database locked neither
+  writes and both still answer;
+- both list the same history, holding exactly the accepted edits.
+
+Five runs in a row passed. As a check that it can fail, the second process was
+pointed at a copy of the database: five of the seven tests failed (the two that
+involve no edit passed), and the change was then removed. One machine only; this
+says nothing about several hosts. Not part of `npm run verify` or CI.
+
 ## Actual time
 
 M6-T03 takeover, review, clean-checkout walkthrough and evidence update: about

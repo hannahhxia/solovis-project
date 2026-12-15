@@ -78,8 +78,10 @@ and an accessibility pass.
 
 Time-based entitlements (S1, which needs effective-date rules), outage
 evaluation (S2, which needs an agreed limit
-on staleness), agreement across instances (S3) and cloud deployment (B1): the core
-came first and all are optional. Also plan, capability and account management,
+on staleness) and, so far, cloud deployment (B1): the core came first and all are
+optional. Agreement across instances (S3) was added after the core:
+`npm run test:s3` shows it for two processes on one database and one machine,
+which says nothing about scaling across machines. Also plan, capability and account management,
 bulk edits, metering, unlimited values, OpenAPI and a 500-account benchmark.
 
 ## How the agents were directed

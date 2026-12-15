@@ -5,7 +5,9 @@ reqs not read
 Answers "may this account use this capability, and at what value?" from plans and
 per-account overrides, explains the answer, keeps a history of every change and
 has an admin UI. It is a **local demonstration on synthetic data with no
-authentication**. The optional stretch goals are not built. See [`DECISIONS.md`](DECISIONS.md) for why, and
+authentication**. Of the optional goals, agreement between two instances on one
+machine is demonstrated (`npm run test:s3`); the others are not built. See
+[`DECISIONS.md`](DECISIONS.md) for why, and
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md) for what was actually run.
 
 ## What has been verified, and at which commit
@@ -120,6 +122,7 @@ the browser tests.
 | `npm test`, `npm run test:coverage` | Vitest, and with V8 coverage in `coverage/` |
 | `npm run test:e2e` | Build, then browser tests in Chromium on a throwaway database |
 | `npm run test:concurrency` | Competing writers in separate server processes, and injected faults |
+| `npm run test:s3` | Optional: build, then two server processes on one database must answer identically, also during edits |
 | `npm run verify:negative` | Shows the gate failing on deliberate violations, in a temporary copy |
 | `npm run benchmark` | Build, then the 60 s load test with every answer checked (about two minutes) |
 | `npm run benchmark -- --correctness-only` | Checks answers during edits at a low rate, for slower machines |

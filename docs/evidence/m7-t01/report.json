@@ -1,0 +1,39 @@
+{
+  "manifestSha256": "fffc641098515b7b6d19991bf094fb42c8e21594087f74ad4d7ecc37213cd304",
+  "node": "v26.15.0",
+  "platform": "darwin arm64",
+  "unchangedState": {
+    "pairs": 360,
+    "cases": {
+      "type boolean": 120,
+      "source plan": 230,
+      "source default": 106,
+      "type integer": 120,
+      "type enum": 120,
+      "source override": 24,
+      "revoked": 7,
+      "zero grant": 1
+    }
+  },
+  "afterEdits": {
+    "pairs": 30,
+    "writers": 2
+  },
+  "whileEditing": {
+    "edits": 60,
+    "answers": 1044,
+    "pairsAtOneRevision": 403,
+    "revisionsSeen": 61
+  },
+  "competingSaves": {
+    "ordered": 2,
+    "simultaneous": 25,
+    "loserStatuses": {
+      "409": 25
+    }
+  },
+  "history": {
+    "entries": 96,
+    "subjects": 2
+  }
+}

@@ -29,6 +29,7 @@
     "test:e2e": "npm run build && npm run test:smoke",
     "test:smoke": "playwright test",
     "test:concurrency": "vitest run tests/concurrency tests/failure",
+    "test:s3": "npm run build && vitest run --config vitest.s3.config.ts",
     "benchmark": "node benchmarks/run.ts",
     "benchmark:checkpoint": "node benchmarks/checkpoint/run.ts",
     "check:readme": "node scripts/check-readme-first-line.ts",

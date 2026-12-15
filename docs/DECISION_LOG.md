@@ -190,6 +190,14 @@ Asked for by the owner.
   the benchmark runs on, and its bytes are unchanged.
 - **The check result leads with the resolved value** in large type, then why.
 
+## Optional work chosen (14 December 2026)
+
+After approving M6 the owner chose S3, then B1 as a private cloud server on the
+AWS free plan, reached through a secure tunnel, with the application still
+listening only on the server itself. S1 and S2 were not chosen. B1 is not
+started: O19–O20 rule out cloud use without sign-in, so it needs an amendment the
+owner has yet to see.
+
 ## Stretch ideas (not planned)
 
 - **Plan changes in an account’s history.** Today an account’s history lists only

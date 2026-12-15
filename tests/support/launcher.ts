@@ -78,6 +78,48 @@ export async function launch(options: LaunchOptions = {}): Promise<RunningServer
     throw new Error(`db:init failed: ${init.output()}`);
   }
 
+  const server = await serve(databasePath, env, fromSource, remove);
+  return {
+    ...server,
+    databasePath,
+    manifestPath,
+    manifestSha256,
+    dispose: async () => {
+      await server.stop();
+      remove();
+    },
+  };
+}
+
+/**
+ * A second server process on the database of a running one, with its own
+ * connection and port. Disposing it stops it and leaves the files to the first.
+ */
+export async function launchBeside(
+  first: RunningServer,
+  options: Pick<LaunchOptions, 'fromSource' | 'env'> = {},
+): Promise<RunningServer> {
+  const { databasePath, manifestPath, manifestSha256 } = first;
+  const env = { ...process.env, ...options.env };
+  const server = await serve(databasePath, env, options.fromSource ?? false, () => {});
+  return {
+    ...server,
+    databasePath,
+    manifestPath,
+    manifestSha256,
+    dispose: async () => {
+      await server.stop();
+    },
+  };
+}
+
+/** Starts one server process and waits until it is ready. */
+async function serve(
+  databasePath: string,
+  env: NodeJS.ProcessEnv,
+  fromSource: boolean,
+  onFailure: () => void,
+) {
   const server = run('main', [], fromSource, {
     ...env,
     ENTITLEMENTS_DB_PATH: databasePath,
@@ -88,10 +130,6 @@ export async function launch(options: LaunchOptions = {}): Promise<RunningServer
       server.child.kill('SIGTERM');
     }
     return server.exited;
-  };
-  const dispose = async () => {
-    await stop();
-    remove();
   };
 
   const deadline = performance.now() + START_TIMEOUT_MS;
@@ -104,21 +142,12 @@ export async function launch(options: LaunchOptions = {}): Promise<RunningServer
         () => false,
       ));
     if (ready && baseUrl !== undefined && server.child.pid !== undefined) {
-      return {
-        baseUrl,
-        pid: server.child.pid,
-        databasePath,
-        manifestPath,
-        manifestSha256,
-        output: server.output,
-        stop,
-        dispose,
-      };
+      return { baseUrl, pid: server.child.pid, output: server.output, stop };
     }
     if (server.child.exitCode !== null || performance.now() > deadline) {
       server.child.kill('SIGKILL');
       await server.exited;
-      remove();
+      onFailure();
       throw new Error(`server did not start: ${server.output()}`);
     }
     await new Promise((settle) => setTimeout(settle, 20));
