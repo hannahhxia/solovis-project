@@ -78,11 +78,11 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 | M6-T01 | Complete reviewer README and reproducibility guide | M5-T08 | Medium | Core | [x] Verified |
 | M6-T02 | Finalize concise decisions and core evidence package | M5-T08 | Medium | Supporting | [x] Verified |
 | M6-T03 | Freeze verified core release candidate | M6-T01, M6-T02 | Small | Core | [x] Verified |
-| M7-T01 | Demonstrate independent-instance agreement (S3) | M6-T03 | Medium | Stretch | [ ] Ready for verification |
+| M7-T01 | Demonstrate independent-instance agreement (S3) | M6-T03 | Medium | Stretch | [x] Verified |
 | M7-T02 | Reassess outage stretch independently (S2) | M7-T01 | Small | Conditional | [ ] Not started |
-| M7-T03 | Reassess cloud bonus independently (B1) | M7-T01 | Small | Conditional | [ ] Not started |
+| M7-T03 | Reassess cloud bonus independently (B1) | M7-T01 | Small | Conditional | [x] Verified |
 | M7-T04 | Implement and verify approved outage design (S2) | M7-T02 | Large | Conditional | [ ] Not started |
-| M7-T05 | Implement and verify approved cloud deployment (B1) | M7-T03 | Large | Conditional | [ ] Not started |
+| M7-T05 | Implement and verify approved cloud deployment (B1) | M7-T03 | Large | Conditional | [ ] In progress |
 | M8-T01 | Verify final committed release and scope disposition | M6-T03 | Medium | Core | [ ] Not started |
 | M8-T02 | Prepare reviewer access and submit repository link | M8-T01 | Small | Core | [ ] Not started |
 
@@ -804,6 +804,7 @@ Milestone gates remain binding: M0 → M1 → M2 → M3 → M4 → M5 → M6 →
 
 #### M7-T05 — Implement and verify approved cloud deployment (B1)
 
+- **Approved form (owner, 14 December 2026):** one private AWS server set up with Terraform, open only to SSH from one address, the application bound to loopback and reached by SSH tunnel; synthetic data only. Nothing is publicly exposed, so the sign-in, tenant scoping, TLS, CSRF and rate-limit work below is not part of this form; the checks are on what is closed and what the tunnel reaches.
 - **Priority:** Conditional · **Complexity:** Large (multiple related invariants or substantial evidence work; stage internally and review proportionately).
 - **Objective:** Deliver reproducible secure optional deployment.
 - **Requirements / ACs:** B1.1 Q1.2.

@@ -52,3 +52,10 @@ credentials.json
 .idea/
 .vscode/
 *.swp
+
+# Terraform state and local choices for the optional cloud server (infra/)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+infra/known_hosts

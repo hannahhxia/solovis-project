@@ -194,9 +194,10 @@ Asked for by the owner.
 
 After approving M6 the owner chose S3, then B1 as a private cloud server on the
 AWS free plan, reached through a secure tunnel, with the application still
-listening only on the server itself. S1 and S2 were not chosen. B1 is not
-started: O19–O20 rule out cloud use without sign-in, so it needs an amendment the
-owner has yet to see.
+listening only on the server itself. S1 and S2 were not chosen. The owner then
+approved S3 (M7-T01) and the B1 design wording: O19–O20 amended (design v0.8.7),
+so M7-T03 is decided and M7-T05 is under way. The old line against exposing the
+local app by port forwarding now names the SSH tunnel as its one exception.
 
 ## Stretch ideas (not planned)
 

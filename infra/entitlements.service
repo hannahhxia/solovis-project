@@ -1,0 +1,21 @@
+[Unit]
+Description=Entitlements demo (loopback only)
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/opt/entitlements/current
+Environment=ENTITLEMENTS_DB_PATH=/var/lib/entitlements/db.sqlite3
+# Not 3000, so that the tunnel does not collide with a copy running on the laptop.
+# The server checks the Host header, so both ends of the tunnel use this port.
+Environment=ENTITLEMENTS_PORT=3100
+ExecStart=/usr/local/bin/node apps/api/dist/main.js
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/entitlements
+
+[Install]
+WantedBy=multi-user.target

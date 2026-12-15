@@ -235,6 +235,11 @@ commit; rerun the benchmark on that exact commit; review security advisories for
 the dependencies, Node and SQLite; record the commit and results in the evidence
 index; then tag it. The release checklist is in `TASKS.md` (M6-T03, M8).
 
+## Optional cloud server
+
+[`infra/`](infra/README.md) defines a private, single AWS server for the demo,
+reached only through an SSH tunnel. It has **not been deployed yet**.
+
 ## Project documents
 
 | Document | Role |
