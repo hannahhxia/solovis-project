@@ -2,7 +2,7 @@
 // M4-T03 to T05: the plan, account and check pages inside the whole app.
 import './dom';
 import type { Capability, EvaluationResponse } from '@solovis/shared';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app';
@@ -483,6 +483,14 @@ describe('after a conflict or a lost answer', () => {
 });
 
 describe('the account page', () => {
+  it('says that account history leaves out plan changes, and plan history needs no such note', async () => {
+    await open('/accounts/acct_1');
+    expect(screen.getByText(/Changes to its plan are not included/)).toBeTruthy();
+    cleanup();
+    await open('/plans/pro');
+    expect(screen.queryByText(/Changes to its plan are not included/)).toBeNull();
+  });
+
   it('tells a revocation from a plan that simply does not grant', async () => {
     await open('/accounts/acct_1');
     expect(screen.getByRole('link', { name: 'pro' })).toBeTruthy();

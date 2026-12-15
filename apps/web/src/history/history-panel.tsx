@@ -37,6 +37,12 @@ export function HistoryPanel({ subject, refreshKey }: HistoryPanelProps) {
       <h2 id="history-heading" className="text-lg font-semibold">
         History
       </h2>
+      {subject.kind === 'account' ? (
+        <p className="rounded-md border border-blue-200 bg-blue-50 p-2 text-sm">
+          Only changes to this account’s own overrides are listed. Changes to its plan are not
+          included: see the plan’s page.
+        </p>
+      ) : null}
       <p className="text-sm text-slate-600">
         As last read. Changes made elsewhere appear when you refresh. Who made a change is
         simulated: there is no sign-in.
