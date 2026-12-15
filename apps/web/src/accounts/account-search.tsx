@@ -1,4 +1,4 @@
-/** Finding an account by name prefix or exact ID, a page at a time (O11, O13). */
+/** Finding an account by part of its name or ID, a page at a time (O11, O13). */
 import {
   AccountListResponse,
   DEFAULT_PAGE_LIMIT,

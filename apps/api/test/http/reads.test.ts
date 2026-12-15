@@ -300,20 +300,23 @@ describe('account search', () => {
     expect(await page('?limit=1&offset=100')).toMatchObject({ nextOffset: null });
   });
 
-  it('matches a name prefix ignoring ASCII case, or an exact account ID', async () => {
+  it('matches text anywhere in the name or the account ID, ignoring ASCII case', async () => {
     addAccount('p1', 'Quartz Capital');
     addAccount('p2', 'quartzite');
     addAccount('p3', 'The Quartz');
     addAccount('p4', 'Éclair');
-    expect(await search('qUaRtZ')).toEqual(['Quartz Capital', 'quartzite']);
-    addAccount('p5', 'quartz A');
-    expect(await search('quartz')).toEqual(['quartz A', 'Quartz Capital', 'quartzite']);
-    expect(await search('  quartz  ')).toEqual(['quartz A', 'Quartz Capital', 'quartzite']);
-    expect(await search('p3')).toEqual(['The Quartz']);
-    expect(await search('P3')).toEqual([]);
-    expect(await search('p')).not.toContain('The Quartz');
+    addAccount('zz-777', 'Harbour 41');
+    expect(await search('qUaRtZ')).toEqual(['Quartz Capital', 'quartzite', 'The Quartz']);
+    expect(await search('  capital  ')).toContain('Quartz Capital');
+    expect(await search('tz cap')).toEqual(['Quartz Capital']);
+    // A number in the name, part of an ID, and a whole ID in the other case.
+    expect(await search('41')).toContain('Harbour 41');
+    expect(await search('777')).toEqual(['Harbour 41']);
+    expect(await search('ZZ-777')).toEqual(['Harbour 41']);
+    // Only ASCII case is ignored.
     expect(await search('Écl')).toEqual(['Éclair']);
     expect(await search('écl')).toEqual([]);
+    expect(await search('quartz capital ltd')).toEqual([]);
     expect((await page('?search=%20%20&limit=100')).items.length).toBeGreaterThan(20);
     expect((await page('?search=quartz+cap')).items.map((a) => a.id)).toEqual(['p1']);
   });
@@ -336,7 +339,7 @@ describe('account search', () => {
   });
 
   it('orders equal names by ID, even when one is found by its ID', async () => {
-    // `p9` is reached through the ID index first, but sorts second.
+    // `p9` matches by its ID as well as its name, but sorts second.
     addAccount('p9', 'p9');
     addAccount('a-p9', 'p9');
     expect((await page('?search=p9')).items.map((account) => account.id)).toEqual(['a-p9', 'p9']);
@@ -350,10 +353,12 @@ describe('account search', () => {
     addAccount('w5', 'back\\slash');
     addAccount('w6', '%lead');
     expect(await search('100%')).toEqual(['100% Fund']);
-    expect(await search('%')).toEqual(['%lead']);
+    expect(await search('%')).toEqual(['%lead', '100% Fund']);
     expect(await search('a_')).toEqual(['a_b']);
     expect(await search('back\\')).toEqual(['back\\slash']);
-    expect(await search('_')).toEqual([]);
+    // Every seeded ID has an underscore, so `_` finds those, but not as “any character”.
+    expect(await search('_')).toContain('a_b');
+    expect(await search('_')).not.toContain('axb');
   });
 
   it('accepts the largest offset and search and returns nothing beyond the end', async () => {

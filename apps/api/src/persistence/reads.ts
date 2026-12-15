@@ -90,10 +90,10 @@ export const ACCOUNT_BROWSE_QUERY = `
   SELECT ${ACCOUNT_COLUMNS} FROM accounts a
   ${ACCOUNT_PAGE}`;
 
-/** A name prefix, ignoring ASCII case, or one exact ID. */
+/** Text found anywhere in the name or the ID, ignoring ASCII case. */
 export const ACCOUNT_SEARCH_QUERY = `
   SELECT ${ACCOUNT_COLUMNS} FROM accounts a
-  WHERE a.id = :search OR a.name LIKE :prefix ESCAPE '\\'
+  WHERE a.name LIKE :pattern ESCAPE '\\' OR a.id LIKE :pattern ESCAPE '\\'
   ${ACCOUNT_PAGE}`;
 
 export function createReadRepository(db: Database) {
@@ -115,10 +115,9 @@ export function createReadRepository(db: Database) {
      ORDER BY g.capability_key`,
   );
   const browse = db.prepare<[{ limit: number; offset: number }], AccountRow>(ACCOUNT_BROWSE_QUERY);
-  const matching = db.prepare<
-    [{ search: string; prefix: string; limit: number; offset: number }],
-    AccountRow
-  >(ACCOUNT_SEARCH_QUERY);
+  const matching = db.prepare<[{ pattern: string; limit: number; offset: number }], AccountRow>(
+    ACCOUNT_SEARCH_QUERY,
+  );
   // Every capability, so that overrides and what the plan gives come from one
   // statement and so from one committed state. The count catches an override
   // that joins no capability, which would otherwise be left out unnoticed.
@@ -172,7 +171,7 @@ export function createReadRepository(db: Database) {
       const rows = readFrom(db, () =>
         search === ''
           ? browse.all(bounds)
-          : matching.all({ ...bounds, search, prefix: `${literal(search)}%` }),
+          : matching.all({ ...bounds, pattern: `%${literal(search)}%` }),
       );
       return rows.map(mapAccount);
     },

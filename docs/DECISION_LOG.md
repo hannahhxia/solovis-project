@@ -199,6 +199,14 @@ approved S3 (M7-T01) and the B1 design wording: O19–O20 amended (design v0.8.7
 so M7-T03 is decided and M7-T05 is under way. The old line against exposing the
 local app by port forwarding now names the SSH tunnel as its one exception.
 
+## Account search matches anywhere (14 December 2026)
+
+Trying the app, the owner could only find an account by the start of its name or
+its complete ID. Search now matches text anywhere in either, ignoring ASCII case
+(design v0.8.8). It can no longer stop early in the name index: on 100,000
+synthetic rows in memory, a term matching almost nothing took about 9 ms, which
+holds up that one server process for as long. The benchmark does not search.
+
 ## Stretch ideas (not planned)
 
 - **Plan changes in an account’s history.** Today an account’s history lists only
