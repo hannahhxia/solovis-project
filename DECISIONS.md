@@ -84,10 +84,20 @@ and an accessibility pass.
 
 ## Left out
 
-Time-based entitlements (S1, which needs effective-date rules) and outage
-evaluation (S2, which needs an agreed limit on staleness): the core came first
-and both are optional. Also plan, capability and account management, bulk edits,
-metering, unlimited values, OpenAPI and a 500-account benchmark.
+- **Time-based entitlements (S1).** Scheduling and expiry would require rules
+  for overlapping effective periods and tests for decisions at each boundary.
+- **Outage evaluation (S2).** Serving cached policy needs a freshness limit and
+  recovery rules. A stale answer could let an account use a revoked capability.
+- **Catalog and account administration, plus bulk edits.** The seeded catalog
+  supports the individual edit workflows. Creating and deleting records would
+  add rules for affected grants and assignments. Bulk edits would also need
+  conflict handling and a clear policy for partial failure.
+- **Metering and unlimited values.** Metering needs usage events and counters.
+  Unlimited values need a separate representation and agreement with callers
+  about how to enforce them.
+- **OpenAPI and a 500-account benchmark.** Shared schemas and contract tests
+  already describe and exercise the API. A second benchmark would add a run
+  and report while leaving the 100,000-account acceptance target unchanged.
 
 ## Optional work done
 
