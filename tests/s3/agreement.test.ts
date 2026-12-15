@@ -12,10 +12,11 @@ import {
   type RemoveMutationResponse,
 } from '@solovis/shared';
 import Database from 'better-sqlite3';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { readSeedManifest, type SeedManifest } from '../reference/manifest.ts';
 import { ReferenceModel, type Edit, type ExpectedHistory } from '../reference/model.ts';
 import { launch, launchBeside, type RunningServer } from '../support/launcher.ts';
@@ -26,6 +27,7 @@ type MutationResponse =
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ACTORS = ['demo-admin-1', 'demo-admin-2'];
 const PLAN = 'pro';
+const TESTS = 7;
 const KEY = 'portfolios.max';
 
 let a: RunningServer;
@@ -37,19 +39,41 @@ const committed: ExpectedHistory[] = [];
 /** What was compared, written out as the report. */
 const report: Record<string, unknown> = {};
 
+/** Whatever did start, so that a failed start leaves nothing running. */
+const started: RunningServer[] = [];
+const outcomes: boolean[] = [];
+
 beforeAll(async () => {
   a = await launch();
+  started.push(a);
   b = await launchBeside(a);
+  started.push(b);
   manifest = readSeedManifest(a.manifestPath);
   model = new ReferenceModel(manifest, ACTORS);
 }, 60_000);
 
+afterEach(({ task }) => {
+  outcomes.push(task.result?.state !== 'fail');
+});
+
+const git = (...args: string[]) =>
+  execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+
 afterAll(async () => {
-  await b.dispose();
-  await a.dispose();
+  // The first owns the files, so it goes last.
+  for (const server of [...started].reverse()) await server.dispose();
   const directory = path.join(root, 'var', 's3');
   mkdirSync(directory, { recursive: true });
-  writeFileSync(path.join(directory, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+  const run = {
+    passed: outcomes.length === TESTS && outcomes.every(Boolean),
+    at: new Date().toISOString(),
+    commit: git('rev-parse', 'HEAD'),
+    uncommittedChanges: git('status', '--porcelain', '--untracked-files=no') !== '',
+  };
+  writeFileSync(
+    path.join(directory, 'report.json'),
+    `${JSON.stringify({ ...run, ...report }, null, 2)}\n`,
+  );
 });
 
 interface Answer<T> {
@@ -149,6 +173,7 @@ describe('two server processes on one database', () => {
   it('are separate processes on separate ports', () => {
     expect(new Set([a.pid, b.pid, process.pid]).size).toBe(3);
     expect(a.baseUrl).not.toBe(b.baseUrl);
+    report['processes'] = [a, b].map(({ pid, baseUrl }) => ({ pid, baseUrl }));
     report['manifestSha256'] = a.manifestSha256;
     report['node'] = process.version;
     report['platform'] = `${process.platform} ${process.arch}`;
@@ -242,8 +267,17 @@ describe('two server processes on one database', () => {
     let done = false;
     const observed: { account: string; sentAfter: number; bodies: EvaluationResponse[] }[] = [];
 
+    // One failure stops everyone, so nothing keeps editing under a later test.
+    const stopping = async (work: () => Promise<void>) => {
+      try {
+        await work();
+      } finally {
+        done = true;
+      }
+    };
+    const stopped = () => done;
     const reader = async (first: number) => {
-      for (let turn = first; !done; turn += 1) {
+      for (let turn = first; !stopped(); turn += 1) {
         const account = watched[turn % watched.length] ?? '';
         const sentAfter = acknowledged;
         const [left, right] = await Promise.all([
@@ -255,19 +289,23 @@ describe('two server processes on one database', () => {
       }
     };
     const writer = async () => {
-      try {
-        for (let round = 0; round < 60; round += 1) {
-          // Reads keep running; this only stops the writes outrunning them.
-          const before = observed.length;
-          while (observed.length < before + 2) await new Promise((r) => setTimeout(r, 1));
-          acknowledged = await commit(round % 2 === 0 ? a : b, planEdit(100 + round));
-          states.set(acknowledged, snapshot());
+      for (let round = 0; round < 60 && !stopped(); round += 1) {
+        // Reads keep running; this only stops the writes outrunning them.
+        const before = observed.length;
+        while (observed.length < before + 2 && !stopped()) {
+          await new Promise((r) => setTimeout(r, 1));
         }
-      } finally {
-        done = true;
+        acknowledged = await commit(round % 2 === 0 ? a : b, planEdit(100 + round));
+        states.set(acknowledged, snapshot());
       }
     };
-    await Promise.all([writer(), reader(0), reader(3), reader(5)]);
+    // A reader ends only when the writer has, or on a failure of its own.
+    const results = await Promise.allSettled(
+      [writer, () => reader(0), () => reader(3), () => reader(5)].map(stopping),
+    );
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason;
+    }
 
     let samePairs = 0;
     const revisions = new Set<number>();
@@ -303,10 +341,10 @@ describe('two server processes on one database', () => {
       // and would leave the other save's token current.
       const stale = planEdit(200 + index);
       await commit(first, { ...stale, value: 250 + index } as Edit);
-      const before = committed.length;
       const refused = await put(second, stale);
       expect([refused.status, refused.body.error?.code]).toEqual([409, 'revision_conflict']);
-      expect(committed).toHaveLength(before);
+      // The refused save wrote nothing: value and revision are still the model's.
+      await agree(accountsOn(PLAN)[0] ?? '', KEY);
     }
 
     const losers: Record<string, number> = {};
