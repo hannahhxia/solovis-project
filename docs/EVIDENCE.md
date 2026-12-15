@@ -909,9 +909,23 @@ recomputed the rate and latency, and found zero decision mismatches across
 [Report](evidence/m8-t01/report.md) · [JSON](evidence/m8-t01/report.json) ·
 [Raw file SHA-256 hashes](evidence/m8-t01/raw-sha256.txt)
 
-Final release checks still pending here include freezing the release commit,
-CI on the candidate and tagging. The cloud server has yet to be redeployed with
-the candidate.
+### Release candidate `8832d5d`: the other checks
+
+- **CI:** run #16 passed on Ubuntu 24.04, seen on GitHub by the agent.
+- **Fresh clone, macOS:** `npm ci` exit 0; `npm run verify` exit 0 (2094 tests, 18
+  browser tests); `npm run test:s3` 7 of 7; `db:init` and start answered ready and
+  served the page. `npm audit`: 0 vulnerabilities.
+- **Benchmark record:** the four raw files match their listed hashes, and a second
+  run of the recount exited 0 with no decision or history mismatch. The log grew
+  from 0 to 1,170,112 bytes, as in the earlier official run.
+- **Acceptance criteria:** read again against this record. R1, R2 and R4 to R7,
+  Q1, Q2 and S3 have passing evidence at this commit; B1 was proven at `781a873`
+  (`infra/`, `apps/api` and `packages` unchanged since). **Open under R3:** the
+  link has not been sent; `DECISIONS.md` still quotes the earlier run’s figures,
+  omits the OpenAPI and 500-account cuts, and is at or slightly over two pages.
+  This audit is the agent’s own, not an independent one.
+
+**Not done:** no tag; the cloud server runs an earlier commit.
 
 ## Final review before release (14 December 2026)
 
@@ -940,8 +954,8 @@ The account page shows a plan’s ID until its name arrives; the test copied the
 card’s text in that interval and later compared “pro” with “Pro”. Reproduced
 locally by delaying only the first plan read, which gave the same message. The
 test now waits for the name; the application is unchanged. Afterwards, locally:
-`npm run verify` exit 0, `npm run verify:negative` 8 PASS. No CI run on the fix
-yet.
+`npm run verify` exit 0, `npm run verify:negative` 8 PASS. CI then passed on the
+fix, `8832d5d` (run #16).
 
 ## Actual time
 

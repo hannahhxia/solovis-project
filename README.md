@@ -24,15 +24,16 @@ not built. See
   Mac with 2,049.93 evaluations per second during edits. Dispatch p50 / p95 / p99
   were 0.51 / 0.88 / 1.46 ms. The checker found zero incorrect decisions.
   [Benchmark report](docs/evidence/m8-t01/report.md)
-- **Linux CI:** the passing runs were on earlier revisions (the latest at
-  `9494076`), as reported by the owner.
-- **The final release candidate:** verification is **still pending**.
+- **Linux CI:** passed at `8832d5d`, the benchmarked commit.
+- **Release candidate:** `8832d5d` passed CI, the benchmark and a fresh-clone run
+  on the reference Mac ([record](docs/EVIDENCE.md)). Later commits change
+  documents only.
 
 ## Run it
 
 You need Node.js 26.15.0 (in [`.nvmrc`](.nvmrc), bundled with npm 11.21.3); other
 major versions are refused. No Docker, database server or account is needed.
-Tested on macOS 14.4.1 (Apple M1 Pro) and, for earlier revisions, in CI on
+Tested on macOS 14.4.1 (Apple M1 Pro) and in CI on
 Ubuntu 24.04 x64. Windows is untested.
 
 ```bash
