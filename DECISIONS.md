@@ -76,14 +76,23 @@ and an accessibility pass.
 
 ## Left out
 
-Time-based entitlements (S1, which needs effective-date rules), outage
-evaluation (S2, which needs an agreed limit
-on staleness) and, so far, cloud deployment (B1, chosen as a private server reached
-by SSH tunnel, deployed and checked once): the core came first and all are
-optional. Agreement across instances (S3) was added after the core:
-`npm run test:s3` shows it for two processes on one database and one machine,
-which says nothing about scaling across machines. Also plan, capability and account management,
-bulk edits, metering, unlimited values, OpenAPI and a 500-account benchmark.
+Time-based entitlements (S1, which needs effective-date rules) and outage
+evaluation (S2, which needs an agreed limit on staleness): the core came first
+and both are optional. Also plan, capability and account management, bulk edits,
+metering, unlimited values, OpenAPI and a 500-account benchmark.
+
+## Optional work done
+
+**Agreement across instances (S3).** `npm run test:s3` shows it for two processes
+on one database and one machine, which says nothing about scaling across
+machines.
+
+**Cloud deployment (B1).** One AWS server, defined in [`infra/`](infra/README.md)
+and **private on purpose**. The application has no sign-in, so a public address
+would let anyone who found it read and change every plan and account. It listens
+only on the server itself and is reached through an SSH tunnel, which is why the
+browser shows `127.0.0.1` and there is no public link. A public one would first
+need authentication, TLS and rate limits.
 
 ## How the agents were directed
 
